@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -13,26 +15,82 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+const String _smsDraftNotificationChannelId = 'smsDrafts';
+const int _smsDraftNotificationIdBase = 52000;
+
+/// Shared by [initializeNotifications] and SMS background isolate so `show` works everywhere.
+Future<void> ensureFlutterLocalNotificationsInitialized() async {
+  if (kIsWeb) return;
+  if (Platform.isIOS) return;
+  const AndroidInitializationSettings initializationSettingsAndroid =
+      AndroidInitializationSettings('notification_icon_android2');
+  final DarwinInitializationSettings initializationSettingsDarwin =
+      DarwinInitializationSettings(
+          onDidReceiveLocalNotification: (_, __, ___, ____) {});
+
+  final InitializationSettings initializationSettings =
+      InitializationSettings(
+    android: initializationSettingsAndroid,
+    iOS: initializationSettingsDarwin,
+  );
+  await flutterLocalNotificationsPlugin.initialize(
+    initializationSettings,
+    onDidReceiveBackgroundNotificationResponse: onSelectNotification,
+    onDidReceiveNotificationResponse: onSelectNotification,
+  );
+}
+
+/// Immediate notification when an SMS rule creates a draft transaction (Android).
+Future<void> showSmsDraftNotification({
+  required String senderName,
+  required double amount,
+  required String transactionPk,
+}) async {
+  if (kIsWeb || !Platform.isAndroid) return;
+  await ensureFlutterLocalNotificationsInitialized();
+
+  final androidPlugin = flutterLocalNotificationsPlugin
+      .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+  await androidPlugin?.createNotificationChannel(const AndroidNotificationChannel(
+    _smsDraftNotificationChannelId,
+    'SMS drafts',
+    description: 'Review transactions created from SMS rules',
+    importance: Importance.high,
+  ));
+
+  final String amountLabel = (amount % 1.0).abs() < 1e-9
+      ? amount.round().toString()
+      : amount.toStringAsFixed(2);
+  final String body = '$senderName: $amountLabel RWF — tap to review';
+  const androidDetails = AndroidNotificationDetails(
+    _smsDraftNotificationChannelId,
+    'SMS drafts',
+    channelDescription: 'Review transactions created from SMS rules',
+    importance: Importance.high,
+    priority: Priority.high,
+  );
+  const iosDetails = DarwinNotificationDetails();
+  final details =
+      NotificationDetails(android: androidDetails, iOS: iosDetails);
+  final payload = 'openTransaction?transactionPk=$transactionPk';
+  final int id = _smsDraftNotificationIdBase +
+      (transactionPk.hashCode.abs() % 8000) +
+      (DateTime.now().millisecondsSinceEpoch % 1000);
+  await flutterLocalNotificationsPlugin.show(
+    id,
+    senderName,
+    body,
+    details,
+    payload: payload,
+  );
+}
+
 Future<String?> initializeNotifications() async {
   // Since iOS cannot send scheduled notifications when the app is open
   // There is no need to listen to incoming notification payloads
   if (getPlatform(ignoreEmulation: true) != PlatformOS.isIOS) {
-    const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('notification_icon_android2');
-    final DarwinInitializationSettings initializationSettingsDarwin =
-        DarwinInitializationSettings(
-            onDidReceiveLocalNotification: (_, __, ___, ____) {});
-
-    final InitializationSettings initializationSettings =
-        InitializationSettings(
-      android: initializationSettingsAndroid,
-      iOS: initializationSettingsDarwin,
-    );
-    await flutterLocalNotificationsPlugin.initialize(
-      initializationSettings,
-      onDidReceiveBackgroundNotificationResponse: onSelectNotification,
-      onDidReceiveNotificationResponse: onSelectNotification,
-    );
+    await ensureFlutterLocalNotificationsInitialized();
   }
 
   final NotificationAppLaunchDetails? notificationAppLaunchDetails =
@@ -90,7 +148,7 @@ Future<bool> runNotificationPayLoads(context) async {
       return false;
     String transactionPk =
         notificationPayloadUri.queryParameters["transactionPk"] ?? "";
-    Transaction? transaction =
+    final Transaction transaction =
         await database.getTransactionFromPk(transactionPk);
     pushRoute(
       context,

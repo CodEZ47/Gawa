@@ -1,13 +1,14 @@
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/models/transaction_item.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addCategoryPage.dart';
 import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
-import 'package:budget/pages/premiumPage.dart';
+import 'package:budget/pages/groups/split_expense_sheet.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/sharedBudgetSettings.dart';
 import 'package:budget/pages/transactionsListPage.dart';
@@ -42,6 +43,7 @@ import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/selectChips.dart';
 import 'package:budget/widgets/saveBottomButton.dart';
+import 'package:budget/widgets/transaction_items_editor.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntryTypeButton.dart';
 import 'package:budget/widgets/transactionEntry/transactionLabel.dart';
@@ -156,6 +158,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   String selectedWalletPk = appStateSettings["selectedWalletPk"];
   bool notesInputFocused = false;
   bool showMoreOptions = false;
+  SplitExpenseDraft? pendingSplitExpense;
+  List<TransactionItem> _transactionLineItems = [];
   List<String> selectedExcludedBudgetPks = [];
   late bool isAddedToLoanObjective =
       widget.selectedObjective?.type == ObjectiveType.loan ||
@@ -197,6 +201,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     setState(() {
       if (selectedCategory != category) selectedSubCategory = null;
       selectedCategory = category;
+      if (category.categoryPk == "0") {
+        pendingSplitExpense = null;
+      }
     });
     return;
   }
@@ -252,6 +259,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   void setSelectedType(String type) {
     setState(() {
       selectedType = transactionTypeDisplayToEnum[type];
+      if (selectedType != null) {
+        pendingSplitExpense = null;
+      }
       if (selectedType == TransactionSpecialType.credit) {
         selectedIncome = false;
       } else if (selectedType == TransactionSpecialType.debt) {
@@ -352,6 +362,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     setState(() {
       selectedIncome = value;
       initiallySettingSelectedIncome = initiallySetting;
+      if (value == true) {
+        pendingSplitExpense = null;
+      }
 
       // Flip credit/debt selection if income/expense changed
       if (selectedType == TransactionSpecialType.credit &&
@@ -368,6 +381,86 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     setState(() {
       selectedWalletPk = selectedWalletPkPassed;
     });
+  }
+
+  Future<void> _loadPendingSplitFromDb() async {
+    if (widget.transaction == null) return;
+    final se = await database.getSharedExpenseForTransactionPk(
+        widget.transaction!.transactionPk);
+    if (!mounted) return;
+    if (se == null) return;
+    final draft = await SplitExpenseDraft.fromSharedExpense(se);
+    if (!mounted || draft == null) return;
+    setState(() => pendingSplitExpense = draft);
+  }
+
+  bool _showSplitWithGroupOption() {
+    return selectedIncome == false &&
+        selectedType == null &&
+        selectedCategory != null &&
+        selectedCategory!.categoryPk != "0";
+  }
+
+  static const double _lineItemsTotalEpsilon = 0.009;
+
+  /// True when sum of line items is greater than the entered transaction amount.
+  bool _lineItemsExceedTransactionTotal() {
+    final cap = (selectedAmount ?? 0).abs();
+    return sumTransactionItemAmounts(_transactionLineItems) >
+        cap + _lineItemsTotalEpsilon;
+  }
+
+  /// Amount a pending split is expected to match (group-tagged lines or full tx).
+  double _expectedSplitTotalForTransaction(Transaction t) {
+    final items = parseTransactionItemsJson(t.itemsJson);
+    if (items.isEmpty) return t.amount.abs();
+    final groupSum = sumGroupTaggedItemAmounts(items);
+    if (groupSum <= _lineItemsTotalEpsilon) return t.amount.abs();
+    return groupSum;
+  }
+
+  String _splitButtonLabel() {
+    if (pendingSplitExpense?.removeSplit == true) {
+      return "split-expense-remove-on-save".tr();
+    }
+    if (pendingSplitExpense != null) {
+      return "split-with-group-configured"
+          .tr(namedArgs: {'group': pendingSplitExpense!.groupName});
+    }
+    return "split-with-group".tr();
+  }
+
+  Future<void> _openSplitExpenseSheet() async {
+    final total = (selectedAmount ?? 0).abs();
+    if (total <= 0) {
+      openSnackbar(SnackbarMessage(
+        title: "split-expense-enter-amount-first".tr(),
+        icon: appStateSettings["outlinedIcons"]
+            ? Icons.info_outline
+            : Icons.info_rounded,
+      ));
+      return;
+    }
+    final initial = pendingSplitExpense != null &&
+            pendingSplitExpense!.removeSplit != true &&
+            pendingSplitExpense!.groupId.isNotEmpty
+        ? pendingSplitExpense
+        : null;
+    final draft = await openSplitExpenseSheet(
+      context,
+      totalAmountAbs: total,
+      walletPk: selectedWalletPk,
+      initialDraft: initial,
+      transactionLineItems: _transactionLineItems.isEmpty
+          ? null
+          : List<TransactionItem>.from(_transactionLineItems),
+      onTransactionLineItemsChanged: (list) {
+        if (!mounted) return;
+        setState(() => _transactionLineItems = List<TransactionItem>.from(list));
+      },
+    );
+    if (!mounted || draft == null) return;
+    setState(() => pendingSplitExpense = draft);
   }
 
   Future<Transaction> addDefaultMissingValues(Transaction transaction) async {
@@ -455,6 +548,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       );
     }
     try {
+      if (_lineItemsExceedTransactionTotal()) {
+        return false;
+      }
       print("Added transaction");
       if (selectedTitle != null &&
           selectedCategory != null &&
@@ -468,6 +564,22 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       }
 
       Transaction createdTransaction = await createTransaction();
+
+      if (pendingSplitExpense != null && !pendingSplitExpense!.removeSplit) {
+        final expectedSplit =
+            _expectedSplitTotalForTransaction(createdTransaction);
+        if ((expectedSplit - pendingSplitExpense!.totalAmount).abs() >
+            0.009) {
+          openSnackbar(SnackbarMessage(
+            title: "split-expense-mismatch-title".tr(),
+            description: "split-expense-mismatch-description".tr(),
+            icon: appStateSettings["outlinedIcons"]
+                ? Icons.warning_amber_outlined
+                : Icons.warning_amber_rounded,
+          ));
+          return false;
+        }
+      }
 
       if (widget.transaction != null) {
         // Only ask if changes were made that will affect other balance correction
@@ -562,6 +674,36 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         print("Transaction just added:");
         print(transactionJustAdded);
 
+        if (pendingSplitExpense != null) {
+          try {
+            if (pendingSplitExpense!.removeSplit) {
+              await database.deleteSharedExpensesForTransactionPk(
+                  transactionJustAdded.transactionPk);
+            } else {
+              await database.upsertSharedExpenseForTransaction(
+                transactionPk: transactionJustAdded.transactionPk,
+                groupId: pendingSplitExpense!.groupId,
+                payerMemberId: pendingSplitExpense!.payerMemberId,
+                splitsJson: pendingSplitExpense!.splitsJson,
+                totalAmount: pendingSplitExpense!.totalAmount,
+              );
+            }
+            if (mounted) {
+              setState(() {
+                pendingSplitExpense = null;
+              });
+            }
+          } catch (e) {
+            openSnackbar(SnackbarMessage(
+              title: "split-expense-save-error".tr(),
+              description: e.toString(),
+              icon: appStateSettings["outlinedIcons"]
+                  ? Icons.warning_amber_outlined
+                  : Icons.warning_amber_rounded,
+            ));
+          }
+        }
+
         // Do the flash animation only if the date was changed
         if (transactionJustAdded.dateCreated !=
             widget.transaction?.dateCreated) {
@@ -590,13 +732,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       }
 
       // recentlyAddedTransactionID.value =
-
-      if (widget.transaction == null &&
-          appStateSettings["purchaseID"] == null) {
-        updateSettings("premiumPopupAddTransactionCount",
-            (appStateSettings["premiumPopupAddTransactionCount"] ?? 0) + 1,
-            updateGlobalState: false);
-      }
 
       return true;
     } catch (e) {
@@ -701,6 +836,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       objectiveLoanFk: selectedObjectiveLoanPk,
       budgetFksExclude:
           selectedExcludedBudgetPks.isEmpty ? null : selectedExcludedBudgetPks,
+      itemsJson: _transactionLineItems.isEmpty
+          ? null
+          : transactionItemsToJson(_transactionLineItems),
     );
 
     return createdTransaction;
@@ -755,6 +893,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       selectedObjectivePk = widget.transaction!.objectiveFk;
       selectedObjectiveLoanPk = widget.transaction!.objectiveLoanFk;
       selectedExcludedBudgetPks = widget.transaction!.budgetFksExclude ?? [];
+      _transactionLineItems =
+          parseTransactionItemsJson(widget.transaction!.itemsJson);
       // var amountString = widget.transaction!.amount.toStringAsFixed(2);
       // if (amountString.substring(amountString.length - 2) == "00") {
       //   selectedAmountCalculation =
@@ -766,6 +906,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         updateInitial();
+        _loadPendingSplitFromDb();
       });
     } else {
       if (widget.selectedType != null) {
@@ -780,7 +921,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
           openTransferBalancePopup();
           return;
         }
-        await premiumPopupAddTransaction(context);
         if (widget.startInitialAddTransactionSequence == false) return;
         if (appStateSettings["askForTransactionTitle"]) {
           openBottomSheet(
@@ -1091,6 +1231,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             },
             setSelectedNoteController: setSelectedNoteController,
           ),
+        ),
+        Container(height: 10),
+        TransactionItemsEditor(
+          items: _transactionLineItems,
+          onItemsChanged: (list) =>
+              setState(() => _transactionLineItems = list),
+          transactionTotalAbs: (selectedAmount ?? 0).abs(),
+          walletPk: selectedWalletPk,
         ),
       ],
     );
@@ -1571,6 +1719,22 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                       ),
                     ],
                   )),
+              if (_showSplitWithGroupOption())
+                HorizontalBreakAbove(
+                  enabled: enableDoubleColumn(context),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 22,
+                      end: 22,
+                      bottom: 4,
+                      top: 5,
+                    ),
+                    child: LowKeyButton(
+                      onTap: _openSplitExpenseSheet,
+                      text: _splitButtonLabel(),
+                    ),
+                  ),
+                ),
               AnimatedSizeSwitcher(
                 child: showMoreOptions == false
                     ? Padding(
@@ -1625,6 +1789,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                           ? Icons.file_copy_outlined
                                           : Icons.file_copy_rounded,
                                       label: "duplicate".tr(),
+                                      disabled:
+                                          _lineItemsExceedTransactionTotal(),
                                       onTap: () async {
                                         bool result = await addTransaction();
                                         if (result) popRoute(context);
@@ -1664,6 +1830,19 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                             selectedExcludedBudgetPks:
                                 selectedExcludedBudgetPks,
                           ),
+                          if (_showSplitWithGroupOption())
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 22,
+                                end: 22,
+                                top: 8,
+                                bottom: 4,
+                              ),
+                              child: LowKeyButton(
+                                onTap: _openSplitExpenseSheet,
+                                text: _splitButtonLabel(),
+                              ),
+                            ),
                         ],
                       ),
               ),
@@ -2123,6 +2302,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                               label: widget.transaction != null
                                   ? "save-changes".tr()
                                   : textAddTransaction ?? "",
+                              disabled:
+                                  _lineItemsExceedTransactionTotal(),
                               onTap: () async {
                                 bool result = await addTransaction();
                                 if (result) popRoute(context);
@@ -2137,6 +2318,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                           padding: EdgeInsetsDirectional.only(start: 5),
                           child: Button(
                             hasBottomExtraSafeArea: true,
+                            disabled:
+                                _lineItemsExceedTransactionTotal(),
                             color: isTransactionActionDealtWith(
                                     createTransaction())
                                 ? Theme.of(context)

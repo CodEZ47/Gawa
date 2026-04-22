@@ -23,6 +23,7 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:budget/branding.dart';
 import 'package:budget/colors.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
@@ -50,10 +51,7 @@ class AboutPageState extends State<AboutPage> {
       spacing: 10,
       runSpacing: 10,
       children: [
-        Image(
-          image: AssetImage("assets/icon/icon-small.png"),
-          height: 70,
-        ),
+        GawaBranding.logo(height: 70),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.start,

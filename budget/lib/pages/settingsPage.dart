@@ -9,7 +9,6 @@ import 'package:budget/pages/editHomePage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
 import 'package:budget/pages/objectivesListPage.dart';
-import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/transactionsListPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
@@ -22,6 +21,8 @@ import 'package:budget/widgets/exportDB.dart';
 import 'package:budget/widgets/importCSV.dart';
 import 'package:budget/widgets/exportCSV.dart';
 import 'package:budget/pages/autoTransactionsPageEmail.dart';
+import 'package:budget/pages/groups/groupsListPage.dart';
+import 'package:budget/pages/smsRules/smsRulesListPage.dart';
 import 'package:budget/pages/activityPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editBudgetPage.dart';
@@ -114,10 +115,6 @@ class MoreActionsPageState extends State<MoreActionsPage> {
           ),
         ],
         listWidgets: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: 8.0),
-            child: PremiumBanner(),
-          ),
           MorePages()
         ],
       );
@@ -562,6 +559,16 @@ class SettingsPageContent extends StatelessWidget {
               : Icons.app_registration_rounded,
         ),
 
+        SettingsHeader(title: "gawa".tr()),
+        SettingsContainerOpenPage(
+          openPage: GroupsListPage(),
+          title: "gawa-groups".tr(),
+          description: "gawa-groups-description".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.groups_outlined
+              : Icons.groups_rounded,
+        ),
+
         SettingsHeader(title: "tools-and-extras".tr()),
         // SettingsContainerOpenPage(
         //   openPage: AutoTransactionsPage(),
@@ -578,6 +585,14 @@ class SettingsPageContent extends StatelessWidget {
                     : Icons.mark_email_unread_rounded,
               )
             : SizedBox.shrink(),
+
+        SettingsContainerOpenPage(
+          openPage: SmsRulesListPage(),
+          title: "sms-rules".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.sms_outlined
+              : Icons.sms_rounded,
+        ),
 
         appStateSettings["notificationScanningDebug"] &&
                 getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid

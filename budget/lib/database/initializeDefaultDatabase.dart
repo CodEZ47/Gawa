@@ -1,9 +1,12 @@
+import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultCategories.dart';
+import 'package:budget/struct/settlement_category.dart';
+import 'package:flutter/material.dart';
 
 //Initialize default values in database
 Future<bool> initializeDefaultDatabase() async {
@@ -13,13 +16,38 @@ Future<bool> initializeDefaultDatabase() async {
     await createDefaultCategories();
   }
 
+  await ensureSettlementCategoryExists();
+
   if ((await database.getAllWallets()).length <= 0) {
     await database.createOrUpdateWallet(
       defaultWallet(),
       customDateTimeModified: DateTime(0),
     );
   }
+
+  await database.pruneOrphanedSharedExpenses();
   return true;
+}
+
+/// Ensures the dedicated category used for group settlement transactions exists.
+Future<void> ensureSettlementCategoryExists() async {
+  final existing =
+      await database.getCategoryInstanceOrNull(SettlementCategory.categoryPk);
+  if (existing != null) return;
+  await database.createOrUpdateCategory(
+    TransactionCategory(
+      categoryPk: SettlementCategory.categoryPk,
+      name: "default-category-settlement".tr(),
+      colour: toHexString(const Color(0xFF1565C0)),
+      iconName: "exchange-arrows.png",
+      dateCreated: DateTime.now(),
+      dateTimeModified: null,
+      order: 12,
+      income: false,
+    ),
+    customDateTimeModified: DateTime(0),
+    updateSharedEntry: false,
+  );
 }
 
 Future<bool> createDefaultCategories() async {

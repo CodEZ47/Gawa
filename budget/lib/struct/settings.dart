@@ -12,6 +12,7 @@ import 'package:drift/isolate.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
+import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/colors.dart';
 import 'package:flutter/material.dart';
@@ -78,6 +79,13 @@ Future<bool> initializeSettings() async {
   appStateSettings = userSettings;
   print(
       "App settings loaded: if logging is enabled, logs will now be captured");
+
+  // Upgrade legacy default bottom bar (home / transactions / budgets) to show Groups.
+  if (appStateSettings["customNavBarShortcut0"] == "home" &&
+      appStateSettings["customNavBarShortcut1"] == "transactions" &&
+      appStateSettings["customNavBarShortcut2"] == "budgets") {
+    appStateSettings["customNavBarShortcut2"] = "groups";
+  }
 
   // Do some actions based on loaded settings
   if (appStateSettings["accentSystemColor"] == true) {
@@ -155,6 +163,9 @@ Future<bool> initializeSettings() async {
         e.toString());
   }
 
+  // Refresh nav bar metadata after settings (e.g. outlined icons) are loaded.
+  navBarIconsData = getNavBarIconsData();
+
   return true;
 }
 
@@ -200,7 +211,6 @@ Future<bool> updateSettings(
       } else if (page == 3) {
         settingsPageStateKey.currentState?.refreshState();
         settingsPageFrameworkStateKey.currentState?.refreshState();
-        purchasesStateKey.currentState?.refreshState();
       }
     }
   }

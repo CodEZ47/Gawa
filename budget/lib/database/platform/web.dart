@@ -21,6 +21,9 @@ Future<FinanceDatabase> constructDb(String dbName,
 }
 
 Future<DBFileInfo> getCurrentDBFileInfo() async {
+  // Full DB snapshot for download; includes sync-sensitive group/sync tables.
+  // For cross-user export, strip `groups`, `group_members`, `shared_expenses`,
+  // `sync_logs` (see tables.dart).
   Uint8List dbFileBytes;
   late Stream<List<int>> mediaStream;
   bool supportIndexedDb = await DriftWebStorage.supportsIndexedDb();

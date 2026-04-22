@@ -1,2 +1,5 @@
 # Miscellaneous
 /.vscode/
+
+# Agent session handoff (local only; next agent reads agentshandoff/README.md)
+/agentshandoff/

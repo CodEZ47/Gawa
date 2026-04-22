@@ -152,8 +152,9 @@ Future<bool> createSyncBackup(
   return true;
 }
 
-class SyncLog {
-  SyncLog({
+/// In-memory entry for Google Drive client sync (not the Drift `SyncLog` table).
+class CloudSyncLog {
+  CloudSyncLog({
     this.deleteLogType,
     this.updateLogType,
     required this.transactionDateTime,
@@ -169,7 +170,7 @@ class SyncLog {
 
   @override
   String toString() {
-    return "SyncLog(deleteLogType: $deleteLogType, updateLogType: $updateLogType, transactionDateTime: $transactionDateTime, pk: $pk, itemToUpdate: $itemToUpdate)";
+    return "CloudSyncLog(deleteLogType: $deleteLogType, updateLogType: $updateLogType, transactionDateTime: $transactionDateTime, pk: $pk, itemToUpdate: $itemToUpdate)";
   }
 }
 
@@ -270,7 +271,7 @@ Future<bool> _syncData(BuildContext context) async {
 
   print("LOADING SYNC DB");
   DateTime syncStarted = DateTime.now();
-  List<SyncLog> syncLogs = [];
+  List<CloudSyncLog> syncLogs = [];
   List<drive.File> filesSyncing = [];
 
   int currentFileIndex = 0;
@@ -359,7 +360,7 @@ Future<bool> _syncData(BuildContext context) async {
       List<TransactionWallet> newWallets =
           await databaseSync.getAllNewWallets(lastSynced);
       for (TransactionWallet newEntry in newWallets) {
-        syncLogs.add(SyncLog(
+        syncLogs.add(CloudSyncLog(
           deleteLogType: null,
           updateLogType: UpdateLogType.TransactionWallet,
           pk: newEntry.walletPk,
@@ -373,7 +374,7 @@ Future<bool> _syncData(BuildContext context) async {
       List<TransactionCategory> newCategories =
           await databaseSync.getAllNewCategories(lastSynced);
       for (TransactionCategory newEntry in newCategories) {
-        syncLogs.add(SyncLog(
+        syncLogs.add(CloudSyncLog(
           deleteLogType: null,
           updateLogType: UpdateLogType.TransactionCategory,
           pk: newEntry.categoryPk,
@@ -386,7 +387,7 @@ Future<bool> _syncData(BuildContext context) async {
 
       List<Budget> newBudgets = await databaseSync.getAllNewBudgets(lastSynced);
       for (Budget newEntry in newBudgets) {
-        syncLogs.add(SyncLog(
+        syncLogs.add(CloudSyncLog(
           deleteLogType: null,
           updateLogType: UpdateLogType.Budget,
           pk: newEntry.budgetPk,
@@ -400,7 +401,7 @@ Future<bool> _syncData(BuildContext context) async {
       List<CategoryBudgetLimit> newCategoryBudgetLimits =
           await databaseSync.getAllNewCategoryBudgetLimits(lastSynced);
       for (CategoryBudgetLimit newEntry in newCategoryBudgetLimits) {
-        syncLogs.add(SyncLog(
+        syncLogs.add(CloudSyncLog(
           deleteLogType: null,
           updateLogType: UpdateLogType.CategoryBudgetLimit,
           pk: newEntry.categoryLimitPk,
@@ -414,7 +415,7 @@ Future<bool> _syncData(BuildContext context) async {
       List<Transaction> newTransactions =
           await databaseSync.getAllNewTransactions(lastSynced);
       for (Transaction newEntry in newTransactions) {
-        syncLogs.add(SyncLog(
+        syncLogs.add(CloudSyncLog(
           deleteLogType: null,
           updateLogType: UpdateLogType.Transaction,
           pk: newEntry.transactionPk,
@@ -428,7 +429,7 @@ Future<bool> _syncData(BuildContext context) async {
       List<TransactionAssociatedTitle> newTitles =
           await databaseSync.getAllNewAssociatedTitles(lastSynced);
       for (TransactionAssociatedTitle newEntry in newTitles) {
-        syncLogs.add(SyncLog(
+        syncLogs.add(CloudSyncLog(
           deleteLogType: null,
           updateLogType: UpdateLogType.TransactionAssociatedTitle,
           pk: newEntry.associatedTitlePk,
@@ -441,7 +442,7 @@ Future<bool> _syncData(BuildContext context) async {
 
       for (ScannerTemplate newEntry
           in (await databaseSync.getAllNewScannerTemplates(lastSynced))) {
-        syncLogs.add(SyncLog(
+        syncLogs.add(CloudSyncLog(
           deleteLogType: null,
           updateLogType: UpdateLogType.ScannerTemplate,
           pk: newEntry.scannerTemplatePk,
@@ -453,7 +454,7 @@ Future<bool> _syncData(BuildContext context) async {
       List<Objective> newObjectives =
           await databaseSync.getAllNewObjectives(lastSynced);
       for (Objective newEntry in newObjectives) {
-        syncLogs.add(SyncLog(
+        syncLogs.add(CloudSyncLog(
           deleteLogType: null,
           updateLogType: UpdateLogType.Objective,
           pk: newEntry.objectivePk,
@@ -468,7 +469,7 @@ Future<bool> _syncData(BuildContext context) async {
           await databaseSync.getAllNewDeleteLogs(lastSynced);
 
       for (DeleteLog deleteLog in deleteLogs) {
-        syncLogs.add(SyncLog(
+        syncLogs.add(CloudSyncLog(
           deleteLogType: deleteLog.type,
           updateLogType: null,
           pk: deleteLog.entryPk,

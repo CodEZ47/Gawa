@@ -28,6 +28,8 @@ import 'package:budget/widgets/transactionEntry/swipeToSelectTransactions.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntryAmount.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntryNote.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntryTag.dart';
+import 'package:budget/widgets/transactionEntry/transaction_entry_line_items.dart';
+import 'package:budget/pages/groups/split_expense_sheet.dart';
 
 ValueNotifier<Map<String, List<String>>> globalSelectedID =
     ValueNotifier<Map<String, List<String>>>({});
@@ -401,6 +403,40 @@ class TransactionEntry extends StatelessWidget {
         objectiveLoan: objectiveLoan,
         showExcludedBudgetTag: showExcludedBudgetTag,
       );
+      Widget sharedExpenseSummary =
+          StreamBuilder<SharedExpense?>(
+        stream: database.watchSharedExpenseForTransactionPk(
+            transaction.transactionPk),
+        builder: (context, snap) {
+          final se = snap.data;
+          if (se == null) return const SizedBox.shrink();
+          return FutureBuilder<String>(
+            key: ValueKey('${se.id}:${se.splitsJson}'),
+            future: describeSharedExpenseSummary(context, se),
+            builder: (context, fSnap) {
+              if (fSnap.connectionState != ConnectionState.done ||
+                  !fSnap.hasData ||
+                  fSnap.data!.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(top: 4, bottom: 2),
+                child: TextFont(
+                  text: fSnap.data!,
+                  fontSize: fontSize - 4,
+                  maxLines: 2,
+                  textColor:
+                      getColor(context, "textLight").withOpacity(0.85),
+                ),
+              );
+            },
+          );
+        },
+      );
+      Widget lineItems = TransactionEntryLineItems(
+        transaction: transaction,
+        fontSize: fontSize,
+      );
       Widget noteIcon = TransactionEntryNote(
         transaction: transaction,
         iconColor: iconColor,
@@ -511,6 +547,8 @@ class TransactionEntry extends StatelessWidget {
                                     ],
                                   ),
                                 tags,
+                                sharedExpenseSummary,
+                                lineItems,
                               ],
                             ),
                           )
@@ -549,6 +587,8 @@ class TransactionEntry extends StatelessWidget {
                           child: transactionLabel,
                         ),
                         tags,
+                        sharedExpenseSummary,
+                        lineItems,
                       ],
                     ),
                   ),

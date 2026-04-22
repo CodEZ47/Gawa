@@ -4,14 +4,12 @@ import 'package:budget/pages/homePage/homePageLineGraph.dart';
 import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/databaseGlobal.dart';
-import 'package:budget/struct/firebaseAuthGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/shareBudget.dart';
 import 'package:budget/struct/syncClient.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/periodCyclePicker.dart';
 import 'package:budget/widgets/walletEntry.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 import 'package:async/async.dart';
 import 'package:drift/drift.dart';
@@ -26,7 +24,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 46;
+int schemaVersionGlobal = 49;
 
 // To update and migrate the database, check the README
 
@@ -334,6 +332,8 @@ class Transactions extends Table {
       text().references(Objectives, #objectivePk).nullable()();
   TextColumn get budgetFksExclude =>
       text().map(const StringListInColumnConverter()).nullable()();
+  /// JSON array of line items: name, amount, categoryId?, isGroupItem. Null/empty = none.
+  TextColumn get itemsJson => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {transactionPk};
@@ -361,7 +361,7 @@ class Categories extends Table {
       .nullable()();
 
   // Attributes to configure sharing of transactions:
-  // sharedKey will have the key referencing the entry in the firebase database, if this is null, it is not shared
+  // sharedKey referenced shared cloud data when enabled; if null, the budget is not shared
   // TextColumn get sharedKey => text().nullable()();
   // IntColumn get sharedOwnerMember => intEnum<SharedOwnerMember>().nullable()();
   // DateTimeColumn get sharedDateUpdated => dateTime().nullable()();
@@ -459,7 +459,7 @@ class Budgets extends Table {
       .withDefault(const Constant(null))
       .map(const StringListInColumnConverter())();
   // Attributes to configure sharing of transactions:
-  // sharedKey will have the key referencing the entry in the firebase database, if this is null, it is not shared
+  // sharedKey referenced shared cloud data when enabled; if null, the budget is not shared
   TextColumn get sharedKey => text().nullable()();
   IntColumn get sharedOwnerMember => intEnum<SharedOwnerMember>().nullable()();
   DateTimeColumn get sharedDateUpdated => dateTime().nullable()();
@@ -536,6 +536,81 @@ class Objectives extends Table {
 
   @override
   Set<Column> get primaryKey => {objectivePk};
+}
+
+@DataClassName('SmsRule')
+class SmsRules extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  TextColumn get senderName => text().withLength(max: NAME_LIMIT)();
+  TextColumn get regexPattern => text()();
+  TextColumn get captureMapJson => text()();
+  TextColumn get transactionType => text()();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get dateCreated =>
+      dateTime().clientDefault(() => new DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// Shared expense groups (local + future sync). SYNC-SENSITIVE — see @DriftDatabase.
+@DataClassName('Group')
+class Groups extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  TextColumn get name => text().withLength(max: NAME_LIMIT)();
+  TextColumn get groupKey => text().clientDefault(() => uuid.v4())();
+  TextColumn get colorHex => text().withLength(max: COLOUR_LIMIT)();
+  DateTimeColumn get dateCreated =>
+      dateTime().clientDefault(() => new DateTime.now())();
+  DateTimeColumn get dateTimeModified =>
+      dateTime().withDefault(Constant(DateTime.now())).nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('GroupMember')
+class GroupMembers extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  TextColumn get groupId => text().references(Groups, #id)();
+  TextColumn get name => text().withLength(max: NAME_LIMIT)();
+  TextColumn get deviceIdHash => text()();
+  BoolColumn get isCurrentDevice =>
+      boolean().withDefault(const Constant(false))();
+  DateTimeColumn get dateJoined =>
+      dateTime().clientDefault(() => new DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('SharedExpense')
+class SharedExpenses extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  TextColumn get groupId => text().references(Groups, #id)();
+  TextColumn get transactionId =>
+      text().references(Transactions, #transactionPk)();
+  TextColumn get payerId => text().references(GroupMembers, #id)();
+  TextColumn get splitsJson => text()();
+  RealColumn get totalAmount => real()();
+  DateTimeColumn get dateCreated =>
+      dateTime().clientDefault(() => new DateTime.now())();
+  DateTimeColumn get dateTimeModified =>
+      dateTime().withDefault(Constant(DateTime.now())).nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('SyncLog')
+class SyncLogs extends Table {
+  TextColumn get id => text().clientDefault(() => uuid.v4())();
+  TextColumn get groupId => text().references(Groups, #id)();
+  TextColumn get deviceIdHash => text()();
+  DateTimeColumn get lastSyncedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 class TransactionWithCategory {
@@ -676,6 +751,8 @@ class CategoryWithTotal {
 // all relevant delete queries create delete logs
 // Modify processSyncLogs to process the update/creation and delete!
 // Modify syncData to process the newly created!
+// SYNC-SENSITIVE (exclude from Google Drive / cross-user sqlite restore):
+// Groups, GroupMembers, SharedExpenses, SyncLogs — see table comments above.
 @DriftDatabase(tables: [
   Wallets,
   Transactions,
@@ -688,6 +765,11 @@ class CategoryWithTotal {
   ScannerTemplates,
   DeleteLogs,
   Objectives,
+  SmsRules,
+  Groups,
+  GroupMembers,
+  SharedExpenses,
+  SyncLogs,
 ])
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -1161,6 +1243,54 @@ class FinanceDatabase extends _$FinanceDatabase {
               } catch (e) {
                 print(
                     "Migration Error: Error creating column objectives.type " +
+                        e.toString());
+              }
+            },
+            from46To47: (m, schema) async {
+              try {
+                await m.createTable($SmsRulesTable(database));
+              } catch (e) {
+                print(
+                    "Migration Error: Error creating table sms_rules " +
+                        e.toString());
+              }
+            },
+            from47To48: (m, schema) async {
+              try {
+                await m.createTable($GroupsTable(database));
+              } catch (e) {
+                print(
+                    "Migration Error: Error creating table groups " +
+                        e.toString());
+              }
+              try {
+                await m.createTable($GroupMembersTable(database));
+              } catch (e) {
+                print(
+                    "Migration Error: Error creating table group_members " +
+                        e.toString());
+              }
+              try {
+                await m.createTable($SharedExpensesTable(database));
+              } catch (e) {
+                print(
+                    "Migration Error: Error creating table shared_expenses " +
+                        e.toString());
+              }
+              try {
+                await m.createTable($SyncLogsTable(database));
+              } catch (e) {
+                print(
+                    "Migration Error: Error creating table sync_logs " +
+                        e.toString());
+              }
+            },
+            from48To49: (m, schema) async {
+              try {
+                await m.addColumn(transactions, transactions.itemsJson);
+              } catch (e) {
+                print(
+                    "Migration Error: Error adding transactions.items_json " +
                         e.toString());
               }
             },
@@ -3387,6 +3517,92 @@ class FinanceDatabase extends _$FinanceDatabase {
         .getSingle();
   }
 
+  Future<SharedExpense?> getSharedExpenseForTransactionPk(
+      String transactionPk) {
+    return (select(sharedExpenses)
+          ..where((t) => t.transactionId.equals(transactionPk)))
+        .getSingleOrNull();
+  }
+
+  Future<int> deleteSharedExpensesForTransactionPk(String transactionPk) {
+    return (delete(sharedExpenses)
+          ..where((t) => t.transactionId.equals(transactionPk)))
+        .go();
+  }
+
+  /// Deletes split rows whose transaction row is missing (e.g. deleted outside this app).
+  Future<void> pruneOrphanedSharedExpenses() async {
+    await customStatement(
+      'DELETE FROM shared_expenses WHERE transaction_id NOT IN (SELECT transaction_pk FROM transactions)',
+    );
+  }
+
+  Future<void> upsertSharedExpenseForTransaction({
+    required String transactionPk,
+    required String groupId,
+    required String payerMemberId,
+    required String splitsJson,
+    required double totalAmount,
+  }) async {
+    await deleteSharedExpensesForTransactionPk(transactionPk);
+    await into(sharedExpenses).insert(
+      SharedExpensesCompanion.insert(
+        groupId: groupId,
+        transactionId: transactionPk,
+        payerId: payerMemberId,
+        splitsJson: splitsJson,
+        totalAmount: totalAmount,
+      ),
+    );
+  }
+
+  /// Emits `null` when no row exists for this transaction.
+  Stream<SharedExpense?> watchSharedExpenseForTransactionPk(
+      String transactionPk) {
+    return (select(sharedExpenses)
+          ..where((t) => t.transactionId.equals(transactionPk)))
+        .watch()
+        .map((rows) => rows.isEmpty ? null : rows.first);
+  }
+
+  Stream<List<SharedExpense>> watchSharedExpensesForGroupId(String groupId) {
+    final q = select(sharedExpenses).join([
+      innerJoin(
+        transactions,
+        transactions.transactionPk.equalsExp(sharedExpenses.transactionId),
+      ),
+    ])
+      ..where(sharedExpenses.groupId.equals(groupId))
+      ..orderBy([OrderingTerm.desc(sharedExpenses.dateCreated)]);
+    return q
+        .watch()
+        .map((rows) => rows.map((r) => r.readTable(sharedExpenses)).toList());
+  }
+
+  Future<List<SharedExpense>> getSharedExpensesForGroupId(String groupId) {
+    final q = select(sharedExpenses).join([
+      innerJoin(
+        transactions,
+        transactions.transactionPk.equalsExp(sharedExpenses.transactionId),
+      ),
+    ])
+      ..where(sharedExpenses.groupId.equals(groupId))
+      ..orderBy([OrderingTerm.desc(sharedExpenses.dateCreated)]);
+    return q.map((r) => r.readTable(sharedExpenses)).get();
+  }
+
+  Stream<List<SharedExpense>> watchAllSharedExpenses() {
+    final q = select(sharedExpenses).join([
+      innerJoin(
+        transactions,
+        transactions.transactionPk.equalsExp(sharedExpenses.transactionId),
+      ),
+    ]);
+    return q
+        .watch()
+        .map((rows) => rows.map((r) => r.readTable(sharedExpenses)).toList());
+  }
+
   Future<Budget> getBudgetFromRowId(int rowId) {
     return (select(budgets)..where((t) => t.rowId.equals(rowId))).getSingle();
   }
@@ -3598,7 +3814,7 @@ class FinanceDatabase extends _$FinanceDatabase {
   // These are also not logged into the Delete log!
   // ************************************************************
 
-  Future<bool> processSyncLogs(List<SyncLog> syncLogs) async {
+  Future<bool> processSyncLogs(List<CloudSyncLog> syncLogs) async {
     // We want InsertMode.insertOrReplace because
     // if null values are inserted we want to overwrite it with a null
     // For example when a transactions subCategoryPk is set to null
@@ -3608,7 +3824,7 @@ class FinanceDatabase extends _$FinanceDatabase {
         (a, b) => a.transactionDateTime!.compareTo(b.transactionDateTime!));
 
     await batch((batch) {
-      for (SyncLog syncLog in syncLogs) {
+      for (CloudSyncLog syncLog in syncLogs) {
         if (syncLog.deleteLogType != null) {
           print("Sync Log: Deleting " +
               syncLog.deleteLogType.toString() +
@@ -4233,24 +4449,6 @@ class FinanceDatabase extends _$FinanceDatabase {
 
     budget = budget.copyWith(name: budget.name.trim());
     // print(budget);
-
-    if (budget.sharedKey != null && updateSharedEntry == true) {
-      FirebaseFirestore? db = await firebaseGetDBInstance();
-      if (db == null) {
-        return -1;
-      }
-      DocumentReference collectionRef =
-          db.collection('budgets').doc(budget.sharedKey);
-      collectionRef.update({
-        "name": budget.name,
-        "amount": budget.amount,
-        "colour": budget.colour,
-        "startDate": budget.startDate,
-        "endDate": budget.endDate,
-        "periodLength": budget.periodLength,
-        "reoccurrence": enumRecurrence[budget.reoccurrence],
-      });
-    }
 
     budget = budget.copyWith(dateTimeModified: Value(DateTime.now()));
     BudgetsCompanion companionToInsert = budget.toCompanion(true);
@@ -4892,6 +5090,7 @@ class FinanceDatabase extends _$FinanceDatabase {
         sendTransactionDelete(transactionToDelete, budget);
       }
     }
+    await deleteSharedExpensesForTransactionPk(transactionPk);
     await createDeleteLog(DeleteLogType.Transaction, transactionPk);
     return (delete(transactions)
           ..where((t) => t.transactionPk.equals(transactionPk)))
@@ -4916,6 +5115,11 @@ class FinanceDatabase extends _$FinanceDatabase {
       }
     }
 
+    if (transactionPks.isNotEmpty) {
+      await (delete(sharedExpenses)
+            ..where((t) => t.transactionId.isIn(transactionPks)))
+          .go();
+    }
     await createDeleteLogs(DeleteLogType.Transaction, transactionPks);
     return (delete(transactions)
           ..where((t) => t.transactionPk.isIn(transactionPks)))

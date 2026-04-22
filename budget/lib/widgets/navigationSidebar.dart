@@ -1,8 +1,10 @@
+import 'package:budget/branding.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
 import 'package:budget/pages/exchangeRatesPage.dart';
 import 'package:budget/struct/defaultPreferences.dart';
+import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
@@ -197,6 +199,29 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                                   ),
                                 ),
                               ),
+                              if (appStateSettings["expandedNavigationSidebar"])
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                      start: 12, end: 12, bottom: 6),
+                                  child: Row(
+                                    children: [
+                                      GawaBranding.logo(height: 36),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: TextFont(
+                                          text: globalAppName,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 18,
+                                          maxLines: 1,
+                                          textColor:
+                                              getColor(context, "black"),
+                                          overflow: TextOverflow.fade,
+                                          softWrap: false,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               Row(
                                 children: [
                                   Expanded(
@@ -266,6 +291,10 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                               ),
                               NavigationSidebarButtonWithNavBarIconData(
                                 navBarIconDataKey: "budgets",
+                                currentPageIndex: selectedIndex,
+                              ),
+                              NavigationSidebarButtonWithNavBarIconData(
+                                navBarIconDataKey: "groups",
                                 currentPageIndex: selectedIndex,
                               ),
                               NavigationSidebarButtonWithNavBarIconData(

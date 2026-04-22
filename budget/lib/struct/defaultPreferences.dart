@@ -29,7 +29,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showExtraInfoText": true,
     "selectedWalletPk": "0",
     "selectedSubscriptionType": 0,
-    "accentColor": toHexString(Color(0xFF1B447A)),
+    "accentColor": toHexString(Color(0xFFB3522E)),
     "accentSystemColor": await systemColorByDefault(),
     "widgetOpacity": 1,
     "widgetTheme": "system", //system, light, dark
@@ -43,6 +43,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     // FullScreen is added if the section has its own preference when full screen (double column)
     "futureTransactionDaysHomePage": 4,
     "homePageTransactionsListIncomeAndExpenseOnly": true,
+    "showGawaGroupBalances": true,
+    "showGawaGroupBalancesFullScreen": true,
     "showWalletSwitcher": true,
     "showWalletSwitcherFullScreen": true,
     "showWalletList": false,
@@ -73,6 +75,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showUsernameWelcomeBannerFullScreen": true,
     "enableGreetingMessage": true,
     "homePageOrder": [
+      "gawaGroupBalances",
       "wallets",
       "walletsList",
       "budgets",
@@ -88,6 +91,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
       "transactionsList",
     ],
     "homePageOrderFullScreen": [
+      "gawaGroupBalances",
       "wallets",
       "walletsList",
       "budgets",
@@ -107,7 +111,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     // Values for customNavBarShortcuts are the keys of navBarIconsData
     "customNavBarShortcut0": "home",
     "customNavBarShortcut1": "transactions",
-    "customNavBarShortcut2": "budgets",
+    "customNavBarShortcut2": "groups",
     "showTotalSpentForBudget": false,
     "showTotalSpentForObjective": true,
     "showCumulativeSpending": true,
@@ -198,11 +202,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showMethodAdded": false,
     "showBackupLimit": false,
     "outlinedIcons": false,
-    "premiumPopupAddTransactionCount": -5,
-    "premiumPopupAddTransactionLastShown": DateTime.now().toString(),
-    "premiumPopupFreeSeen": false,
     "previewDemo": false,
-    "purchaseID": null,
     "showAccountLabelTagInTransactionEntry": false,
     "showCurrencyLabel": false,
     "showTransactionsMonthlySpendingSummary": true,

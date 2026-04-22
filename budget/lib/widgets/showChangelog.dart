@@ -214,7 +214,7 @@ String getChangelogString() {
     Decimal precision icon change and description
     Prevent transfers between same account
     Transfer button hidden if only one account
-    When tapping support, Cashew Pro options highlight
+    When tapping support, upgrade options highlight
     Fixed demo goals amount
     Enabled merging an account from primary account, primary account is changed instead of deleted
     Biometric unavailable popup only shows if lock was once enabled
@@ -891,7 +891,7 @@ String getChangelogString() {
     Import and export all data (SQL DB) options
     New backups section in settings
     If leaving feedback and suggestions are included, remind user to leave email
-    Fixed popup resizing after premium page shown when adding transaction
+    Fixed popup resizing when adding a transaction after an overlay was shown
     Font fallback for every custom font text style (for other language characters)
     Added tablet icon
     < 4.4.8
@@ -983,7 +983,7 @@ String getChangelogString() {
     Themed action app bar for budgets and objectives pages
     Fixed currency conversions for goals
     Finished goals info page
-    Fixed premium popup for objectives
+    Fixed objectives creation flow popup
     Fixed syncing progress
     Fixed objective syncing
     Fixed bill splitter total amounts
@@ -1176,7 +1176,7 @@ String getChangelogString() {
     Custom product IDs platform based support
     < 4.0.1
     Fixed heatmap popup alignment for (i)
-    Fixed background for premium products
+    Fixed background for storefront listing row
     Fixed updating the period length and type for transactions
     Added transition for bottom action button in edit transaction page
     < 4.0.0
@@ -1198,9 +1198,9 @@ String getChangelogString() {
     < 3.9.6
     New scheduled and loans pages with search
     Added currency name in transaction entry when multiple currencies used
-    Cleaned up Cashew Pro screen
+    Cleaned up upgrade offer screen
     < 3.9.5
-    Premium popup dismissed after purchase
+    Upgrade offer popup dismissed after checkout
     Continue for free developer message
     AnimatedExpanded is now fully expanded when first rendered, if set
     Restart lock side navigation fix (Can't use settings since settings were most likely reset)
@@ -1236,18 +1236,18 @@ String getChangelogString() {
     Autocomplete fixed for titles
     Related titles recommends categories again
     Budget total label setting
-    Premium page formatting fixes
+    Upgrade page formatting fixes
     Fixed today indicator position
     Translations
     Changelog only shown if English
     Color tweaks
     < 3.8.7
-    Fixed purchase listeners getting duplicated
+    Fixed store listeners getting duplicated
     Fixed associated title not updating in edit category page
     Today indicator always stays on screen and line follows
     < 3.8.6
     Disabled dangerous debug flags
-    Payment processing and plan management
+    Billing UI and plan management
     Exchange rate info page
     Rearranged about, more, and settings page
     Settings page updates UI when orientation changed
@@ -1310,7 +1310,7 @@ String getChangelogString() {
     Reduced popup snapping, increased snapping to max on certain popups
     Action bar has create transaction copy button
     < 3.8.0
-    Cashew pro background now extends past scrollable area - support for (i) over-scroll
+    Support screen background now extends past scrollable area - support for (i) over-scroll
     Proper currency for editing wallets row entry
     Fixed (i) tappable long press but incomplete would freeze animation
     Swipe along checks to select transaction
@@ -1341,7 +1341,7 @@ String getChangelogString() {
     Long press vibration on (i)
     Slow open container animation (i)
     Animated budget containers disabled on (i)
-    Animated Premium banner disabled on (i)
+    Animated upgrade banner disabled on (i)
     Removed blur effects by default on (i)
     < 3.7.7
     Added disable blur option
@@ -1353,10 +1353,10 @@ String getChangelogString() {
     (i) Google backups are branded as Google Drive
     Fixed scroll to top for transactions list page
     Backup limit option hidden
-    Premium banner uses open container animation
+    Settings banner uses open container animation
     Moved translation help to about page 
     < 3.7.5
-    Cashew Pro banner in settings
+    Promotional banner in settings
     Removed old implementation of associated titles lookup
     Added vibration when scrubbing through line graphs
     New budget history container for (i)
@@ -1406,7 +1406,7 @@ String getChangelogString() {
     Fixed range slider in filters
     Silent sign-in when platform error when not on web
     < 3.7.1
-    Cashew Pro popup
+    Upgrade offer popup
     Custom context menu refactored
     Removed counting of number in add transaction page
     < 3.7.0

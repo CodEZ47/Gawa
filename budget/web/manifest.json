@@ -1,11 +1,11 @@
 {
-    "name": "Cashew",
-    "short_name": "Cashew",
+    "name": "Gawa",
+    "short_name": "Gawa",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#ffffff",
-    "theme_color": "#5f85c2",
-    "description": "A budget and financial tracking application designed for you",
+    "background_color": "#B3522E",
+    "theme_color": "#B3522E",
+    "description": "Gawa — budget and money tracking",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

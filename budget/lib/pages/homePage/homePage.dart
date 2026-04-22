@@ -17,6 +17,7 @@ import 'package:budget/pages/homePage/homePageAllSpendingSummary.dart';
 import 'package:budget/pages/editHomePage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/homePage/homePageCreditDebts.dart';
+import 'package:budget/pages/homePage/homePageGawaGroupBalances.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
@@ -176,6 +177,10 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
             );
 
     Map<String, Widget?> homePageSections = {
+      "gawaGroupBalances":
+          isHomeScreenSectionEnabled(context, "showGawaGroupBalances")
+              ? const HomePageGawaGroupBalances()
+              : null,
       "wallets": isHomeScreenSectionEnabled(context, "showWalletSwitcher")
           ? HomePageWalletSwitcher()
           : null,

@@ -24,6 +24,10 @@ Future<FinanceDatabase> constructDb(String dbName,
 }
 
 Future<DBFileInfo> getCurrentDBFileInfo() async {
+  // Full sqlite blob backup (local file + Google Drive upload path).
+  // SYNC-SENSITIVE Drift tables `groups`, `group_members`, `shared_expenses`,
+  // `sync_logs` are included in this blob; exclude them in any selective export
+  // pipeline that targets other users (see tables.dart @DriftDatabase comment).
   Uint8List dbFileBytes;
   late Stream<List<int>> mediaStream;
 

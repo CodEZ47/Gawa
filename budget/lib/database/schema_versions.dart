@@ -4970,6 +4970,9 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema44 schema) from43To44,
   required Future<void> Function(i1.Migrator m, Schema45 schema) from44To45,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from45To46,
+  required Future<void> Function(i1.Migrator m, Schema46 schema) from46To47,
+  required Future<void> Function(i1.Migrator m, Schema46 schema) from47To48,
+  required Future<void> Function(i1.Migrator m, Schema46 schema) from48To49,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -5038,6 +5041,23 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from45To46(migrator, schema);
         return 46;
+      case 46:
+        final schema46 = Schema46(database: database);
+        final migrator46 = i1.Migrator(database, schema46);
+        await from46To47(migrator46, schema46);
+        return 47;
+      case 47:
+        // Schema46 is the latest versioned snapshot in this file; v47 adds sms_rules
+        // outside this snapshot. It is sufficient for migrator steps that only create tables.
+        final schema47 = Schema46(database: database);
+        final migrator47 = i1.Migrator(database, schema47);
+        await from47To48(migrator47, schema47);
+        return 48;
+      case 48:
+        final schema48 = Schema46(database: database);
+        final migrator48 = i1.Migrator(database, schema48);
+        await from48To49(migrator48, schema48);
+        return 49;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -5058,6 +5078,9 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema44 schema) from43To44,
   required Future<void> Function(i1.Migrator m, Schema45 schema) from44To45,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from45To46,
+  required Future<void> Function(i1.Migrator m, Schema46 schema) from46To47,
+  required Future<void> Function(i1.Migrator m, Schema46 schema) from47To48,
+  required Future<void> Function(i1.Migrator m, Schema46 schema) from48To49,
 }) =>
     i0.VersionedSchema.stepByStepHelper(
         step: migrationSteps(
@@ -5074,4 +5097,7 @@ i1.OnUpgrade stepByStep({
       from43To44: from43To44,
       from44To45: from44To45,
       from45To46: from45To46,
+      from46To47: from46To47,
+      from47To48: from47To48,
+      from48To49: from48To49,
     ));

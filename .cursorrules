@@ -1,0 +1,12 @@
+This is Gawa, a Flutter expense tracker forked from Cashew.
+We are adding three features:
+1. SMS parsing — read SMS from whitelisted senders, match against user-defined regex rules, create draft transactions, fire a notification to review
+2. Shared expenses — split costs among roommates, track balances
+3. Proximity sync — sync shared expense data over WiFi/Bluetooth using nearby_connections
+
+Rules:
+- Always use Drift ORM patterns matching the existing codebase
+- After any database table changes, remind me to run: flutter pub run build_runner build
+- Match the existing UI component style in lib/widgets/
+- New services go in lib/services/
+- New pages go in lib/pages/

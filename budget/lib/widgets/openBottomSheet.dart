@@ -85,6 +85,7 @@ Future openBottomSheet(
           SheetState sheetState)?
       customBuilder,
   bool useParentContextForTheme = true,
+  bool useRootNavigator = false,
 }) async {
   //minimize keyboard when open
   minimizeKeyboard(context);
@@ -110,7 +111,7 @@ Future openBottomSheet(
 
   return await showSlidingBottomSheet(
     context,
-    useRootNavigator: false,
+    useRootNavigator: useRootNavigator,
     resizeToAvoidBottomInset: resizeForKeyboard,
     // getOSInsideWeb() == "iOS" ? false : resizeForKeyboard,
     builder: (context) {

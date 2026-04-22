@@ -60,6 +60,8 @@ class BottomNavBarState extends State<BottomNavBar> {
         upcomingOverdueTransactionsStateKey.currentState?.scrollToTop();
       if (navigationStackedIndex == 17)
         creditDebtTransactionsKey.currentState?.scrollToTop();
+      if (navigationStackedIndex == 18)
+        groupsListPageStateKey.currentState?.scrollToTop();
     } else {
       // We need to change to the navigation index
       widget.onChanged(navigationStackedIndex);
@@ -371,6 +373,7 @@ class CustomizableNavigationBarIcon extends StatelessWidget {
               shortcutAppSettingKey: shortcutAppSettingKey,
             ),
           ),
+          useRootNavigator: true,
         );
         if (result == true) {
           // Refresh this because we want to open up the budgets detail page
@@ -426,6 +429,10 @@ class SelectNavBarShortcutPopup extends StatelessWidget {
               ),
             );
           },
+        ),
+        NavBarShortcutSelection(
+          shortcutAppSettingKey: shortcutAppSettingKey,
+          navBarIconDataKey: "groups",
         ),
         NavBarShortcutSelection(
           shortcutAppSettingKey: shortcutAppSettingKey,
@@ -493,7 +500,10 @@ class NavBarShortcutSelection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    NavBarIconData iconData = navBarIconsData[navBarIconDataKey]!;
+    final NavBarIconData? iconData = navBarIconsData[navBarIconDataKey];
+    if (iconData == null) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsetsDirectional.only(
         bottom: 5,

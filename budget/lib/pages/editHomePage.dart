@@ -75,6 +75,18 @@ class _EditHomePageState extends State<EditHomePage> {
     Future.delayed(Duration.zero, () async {
       setState(() {
         editHomePageItems = {
+          "gawaGroupBalances": EditHomePageItem(
+            icon: appStateSettings["outlinedIcons"]
+                ? Icons.groups_outlined
+                : Icons.groups_rounded,
+            name: "gawa-home-widget-name".tr(),
+            isEnabled:
+                isHomeScreenSectionEnabled(context, "showGawaGroupBalances"),
+            onSwitched: (value) {
+              switchHomeScreenSection(context, "showGawaGroupBalances", value);
+            },
+            onTap: () {},
+          ),
           "wallets": EditHomePageItem(
             icon: appStateSettings["outlinedIcons"]
                 ? Icons.account_balance_wallet_outlined

@@ -1,30 +1,34 @@
-buildscript {
-    ext.kotlin_version = '1.9.0'
-    repositories {
-        google()
-        jcenter()
-        mavenCentral()
-    }
-
-    dependencies {
-        classpath 'com.android.tools.build:gradle:7.3.1'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
-        classpath 'com.google.gms:google-services:4.3.14'
-    }
-}
-
 allprojects {
     repositories {
         google()
-        jcenter()
         mavenCentral()
     }
 }
 
-rootProject.buildDir = '../build'
+// AGP 8+ requires every Android library to declare `namespace`. Older Flutter plugins
+// only set `package` in AndroidManifest.xml; mirror that into `namespace` here.
+subprojects { subproject ->
+    subproject.plugins.withId("com.android.library") {
+        def androidExt = subproject.extensions.findByName("android")
+        if (androidExt != null && (androidExt.namespace == null || androidExt.namespace.toString().trim().isEmpty())) {
+            def manifestFile = subproject.file("src/main/AndroidManifest.xml")
+            if (manifestFile.exists()) {
+                def text = manifestFile.getText("UTF-8")
+                def matcher = text =~ /package\s*=\s*"([^"]+)"/
+                if (matcher.find()) {
+                    androidExt.namespace = matcher.group(1)
+                }
+            }
+        }
+    }
+}
+
+rootProject.buildDir = "../build"
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
-    project.evaluationDependsOn(':app')
+}
+subprojects {
+    project.evaluationDependsOn(":app")
 }
 
 tasks.register("clean", Delete) {
