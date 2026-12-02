@@ -593,7 +593,9 @@ create constraint trigger expense_totals after insert or update or delete on pub
 create constraint trigger expense_totals after insert or update or delete on public.expense_shares
   deferrable initially deferred for each row execute function private.check_expense_totals();
 
--- a child change made outside save_expense still bumps the parent, so it gets synced
+-- Defensive: any child change bumps the parent, so it gets synced. The gawa.saving_expense flag
+-- only skips a redundant update inside save_expense. It is NOT a security check: clients can't
+-- write these tables at all (no grants, §5.2), so every change comes through a definer RPC.
 create or replace function private.bump_parent_expense() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -624,8 +626,10 @@ create or replace function public.save_expense(
   p_base_version bigint,  -- null for a create
   p_mutation_id  uuid     -- outbox entry id; makes retries idempotent
 ) returns jsonb
-language plpgsql security invoker set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$   -- definer: RLS does NOT apply below
 declare
+  v_uid     uuid := auth.uid();
+  v_exists  boolean;
   v_id      uuid := (p_expense->>'id')::uuid;
   v_group   uuid := (p_expense->>'group_id')::uuid;
   v_cur     public.expenses%rowtype;
@@ -639,10 +643,24 @@ begin
     end if;
   end loop;
 
+  -- Explicit checks, because a definer function bypasses RLS:
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '42501';
+  end if;
+  select * into v_cur from public.expenses where id = v_id for update;
+  v_exists := found;
+  if v_exists and v_cur.group_id is distinct from v_group then
+    raise exception 'group_id is immutable' using errcode = '42501';
+  end if;
+  if not private.can_write(v_group) then      -- caller is an active member of a non-archived group
+    raise exception 'not an active member of this group' using errcode = '42501';
+  end if;
+  -- Every member_id in payers, shares and item shares must belong to v_group. The composite
+  -- foreign keys (member_id, group_id) -> group_members (id, group_id) enforce it (23503).
+
   perform set_config('gawa.saving_expense', 'on', true);
 
-  select * into v_cur from public.expenses where id = v_id for update;
-  if found then
+  if v_exists then
     if v_cur.last_mutation_id = p_mutation_id then
       return jsonb_build_object('status','ok','version',v_cur.version);       -- retry of a save that already succeeded
     end if;
@@ -694,15 +712,17 @@ end $$;
 ```
 `private.expense_snapshot(id)` builds the expense, payers, shares, and items as JSON from **allowlisted columns only**. `private.assert_split_method_rules` applies the rules listed at the end of §4.5.
 
-`private.write_expense_revision(id)` is **`security definer`**: it checks `private.can_write(group_id)` for the caller, builds the snapshot with `private.expense_snapshot`, and inserts the `expense_revisions` row with `replaced_by = auth.uid()`. `save_expense` runs as the caller, but `authenticated` has **no INSERT on `expense_revisions`** (§5.2), so a client can never write its own JSON into `snapshot` through the Data API. That keeps the privacy rule that JSON columns are only built by the server (§2.4).
+`private.write_expense_revision(id)` builds the snapshot with `private.expense_snapshot` and inserts the `expense_revisions` row with `replaced_by = auth.uid()`. It's an **internal** helper: only the definer RPCs call it, and `authenticated` has no EXECUTE on it and no INSERT on `expense_revisions` (§5.2). A client can never write its own JSON into `snapshot`, which keeps the privacy rule that JSON columns are only built by the server (§2.4).
+
+**Why the write RPCs are `security definer` (D21).** If clients could also write `expenses`, `settlements` and the expense child tables directly through the Data API, they could skip everything this function enforces: the version check, the revision (so undo and history), mutation-id idempotency, the split-method rules, and in `save_settlement` the "no more than the current debt" check. A trigger can't reliably tell an RPC write from a direct one: a marker like `gawa.saving_expense` can be set by any SQL running as the user. So `authenticated` has **no INSERT, UPDATE or DELETE** on those tables (§5.2), and the write RPCs run as the table owner instead.
 
 Other RPCs:
 
 | RPC | Mode | Notes |
 |---|---|---|
 | `create_group(id, name, color_hex, currency, my_display_name)` | definer | inserts the group plus the caller's `owner` membership |
-| `delete_expense` / `restore_expense` / `revert_expense` | invoker | soft delete, undo, and restoring a revision (writes a revision first, via `private.write_expense_revision`) |
-| `save_settlement(payload, base_version, mutation_id)` / `delete_settlement` | invoker | validates `kind` rules and the amount ≤ current debt |
+| `delete_expense` / `restore_expense` / `revert_expense` | definer | soft delete, undo, and restoring a revision (writes a revision first, via `private.write_expense_revision`). Group taken from the stored expense; `private.can_write` |
+| `save_settlement(payload, base_version, mutation_id)` / `delete_settlement` | definer | payload allowlist; version check; `private.can_write`. **Kind rules:** a payment is recorded by the payer, the receiver, or an admin; a forgiveness only by the creditor, or by the owner/an admin when the creditor is a placeholder (logged "on behalf of", D19). The amount must be **≤ what the debtor currently owes the creditor** (`23514`). Edits and soft deletes: the creator or an admin |
 | `leave_group(group_id)` | definer | **refused unless my net balance is 0** (§5.4); the owner must hand over ownership first |
 | `remove_member(member_id)` | definer | admins only; **refused unless that member's net is 0** |
 | `set_member_role(member_id, role)` | definer | owner/admin rules |
@@ -711,6 +731,13 @@ Other RPCs:
 | `sync_pull` / `sync_pull_group` | invoker | §8 |
 | `delete_my_account()` | definer | §11.3 (or an Edge Function; see there) |
 | `keepalive()` | invoker | development only, §10.5 |
+
+**Rules for every `security definer` function that `authenticated` can execute** (RLS doesn't apply inside them):
+1. `set search_path = ''`, fully qualified names (tested: every definer function in `public` and `private` has it).
+2. Refuse when `auth.uid()` is null (`42501`).
+3. Derive the group from the **stored** row when one exists (never trust the payload's `group_id` for an existing row; a mismatch is `42501`), then check `private.can_write(group)` or, for admin actions, `private.is_group_admin(group)`.
+4. Validate every referenced id against that group: composite foreign keys for member ids, explicit checks otherwise.
+5. Return only data the caller could read through RLS anyway.
 
 ---
 
@@ -754,9 +781,10 @@ returns boolean language sql stable security definer set search_path = '' as $$
                    and gm.status = 'active' and gm.role in ('owner','admin'))
 $$;
 
-create or replace function private.group_is_writable(p_group_id uuid)
+create or replace function private.group_is_writable(p_group_id uuid)    -- only for groups I'm in
 returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.groups g where g.id = p_group_id and g.archived_at is null)
+  select private.is_any_member(p_group_id)
+     and exists (select 1 from public.groups g where g.id = p_group_id and g.archived_at is null)
 $$;
 
 create or replace function private.involved_in_expense(p_expense_id uuid)
@@ -796,18 +824,29 @@ revoke all on all functions in schema private from public, anon, authenticated, 
 grant execute on function
   private.my_member(uuid), private.is_active_member(uuid), private.is_any_member(uuid),
   private.is_group_admin(uuid), private.group_is_writable(uuid), private.involved_in_expense(uuid),
-  private.my_left_at(uuid), private.shares_group_with(uuid), private.can_write(uuid),
-  private.expense_snapshot(uuid), private.assert_split_method_rules(uuid),
-  private.write_expense_revision(uuid)
+  private.my_left_at(uuid), private.shares_group_with(uuid), private.can_write(uuid)
   to authenticated;
+-- Not granted: expense_snapshot, assert_split_method_rules, write_expense_revision and every
+-- trigger function. Only the definer RPCs call them, running as the function owner.
 ```
+
+**Every definer helper that `authenticated` can execute checks membership itself, and answers only about the caller.** None of them takes a user id and returns another user's data:
+
+| Helper | Membership check inside |
+|---|---|
+| `my_member`, `my_left_at` | filters on `user_id = auth.uid()`: returns the caller's own row or nothing |
+| `is_active_member`, `is_any_member`, `is_group_admin` | filters on `user_id = auth.uid()` |
+| `group_is_writable` | requires `is_any_member(group)`, so it says nothing about other groups |
+| `can_write` | `is_active_member` and `group_is_writable` |
+| `involved_in_expense` | only the caller's member rows (`user_id = auth.uid()`) |
+| `shares_group_with(user)` | only groups the caller is in (`a.user_id = auth.uid()`) |
 
 ### 5.2 Privileges: explicit grants only
 
 **Project settings (dev, and the same for prod):** "Grant API access to new tables automatically" is **OFF**; "Enable RLS on new tables automatically" is **ON**. Migrations **don't rely on either setting**: the local stack (`supabase start`) and a re-created project may have different defaults, and the tests must pass in all of them. So every migration states its privileges itself:
 
 1. **RLS:** every table gets `alter table … enable row level security` in the migration that creates it, including `private` tables (§5.3).
-2. **Tables and views:** `revoke all on <object> from public, anon, authenticated, service_role`, then `grant` exactly the privileges listed below, **to `authenticated` only**. Use column-level grants where only some columns may change.
+2. **Tables and views:** `revoke all on <object> from public, anon, authenticated, service_role`, then `grant` exactly the privileges listed below, **to `authenticated` only**. Use column-level grants where only some columns may change. **Expenses, their child tables, settlements, revisions and activity get no INSERT, UPDATE or DELETE at all:** they change only through the definer RPCs (§4.6, D21).
 3. **`anon` gets nothing**, except EXECUTE on `keepalive()` (§10.5), which the design requires.
 4. **`service_role` gets nothing.** It bypasses RLS but still needs grants, and no server code needs table access in v1. Account deletion uses the Auth admin API, and `profiles` goes through `on delete cascade`. If server code ever needs a grant, add it explicitly, with a comment, and to the grants test.
 5. **Functions:** Postgres grants EXECUTE on every new function to `PUBLIC` by default, **whatever the Supabase setting says**. Every migration that creates a function revokes it from `public, anon, authenticated, service_role` and then grants EXECUTE by name (§5.1, below).
@@ -839,13 +878,13 @@ grant select on public.profiles, public.groups, public.group_members, public.gro
                 public.activity to authenticated;
 grant select on public.group_member_balances, public.group_pair_balances to authenticated;  -- security_invoker views (§6)
 
--- writes (RLS + triggers validate them); no INSERT on expense_revisions or activity
+-- Direct writes only where RLS alone is enough (simple fields, checked by the policies in §5.3).
+-- NO insert/update/delete on expenses, expense_payers, expense_shares, expense_items,
+-- expense_item_shares, settlements, expense_revisions or activity: the definer RPCs (§4.6) are the
+-- only write path, so versions, revisions, idempotency and amount checks can't be skipped.
 grant update (display_name, avatar_url, default_currency) on public.profiles to authenticated;
 grant update (name, color_hex, currency, simplify_debts, members_can_invite) on public.groups to authenticated;
 grant insert (id, group_id, display_name), update (display_name) on public.group_members to authenticated;
-grant insert, update on public.expenses, public.settlements to authenticated;
-grant insert, update, delete on public.expense_payers, public.expense_shares,
-                                public.expense_items, public.expense_item_shares to authenticated;
 
 grant execute on function
   public.save_expense, public.delete_expense, public.restore_expense,
@@ -865,7 +904,7 @@ It compares **every** privilege that `public` (the pseudo-role), `anon`, `authen
 ```sql
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(7);
 
 create temp view api_privs as
 with api(role) as (values ('public'), ('anon'), ('authenticated'), ('service_role'))
@@ -909,17 +948,7 @@ select set_eq('select priv from api_privs', array[
   'public.expense_revisions:authenticated:SELECT', 'public.settlements:authenticated:SELECT',
   'public.activity:authenticated:SELECT',
   'public.group_member_balances:authenticated:SELECT', 'public.group_pair_balances:authenticated:SELECT',
-  -- table-level writes
-  'public.expenses:authenticated:INSERT', 'public.expenses:authenticated:UPDATE',
-  'public.settlements:authenticated:INSERT', 'public.settlements:authenticated:UPDATE',
-  'public.expense_payers:authenticated:INSERT', 'public.expense_payers:authenticated:UPDATE',
-  'public.expense_payers:authenticated:DELETE',
-  'public.expense_shares:authenticated:INSERT', 'public.expense_shares:authenticated:UPDATE',
-  'public.expense_shares:authenticated:DELETE',
-  'public.expense_items:authenticated:INSERT', 'public.expense_items:authenticated:UPDATE',
-  'public.expense_items:authenticated:DELETE',
-  'public.expense_item_shares:authenticated:INSERT', 'public.expense_item_shares:authenticated:UPDATE',
-  'public.expense_item_shares:authenticated:DELETE',
+  -- no table-level writes at all (D21)
   -- column-level writes
   'public.profiles.display_name:authenticated:UPDATE', 'public.profiles.avatar_url:authenticated:UPDATE',
   'public.profiles.default_currency:authenticated:UPDATE',
@@ -946,9 +975,7 @@ select set_eq('select priv from api_privs', array[
   'private.is_any_member():authenticated:EXECUTE', 'private.is_group_admin():authenticated:EXECUTE',
   'private.group_is_writable():authenticated:EXECUTE', 'private.involved_in_expense():authenticated:EXECUTE',
   'private.my_left_at():authenticated:EXECUTE', 'private.shares_group_with():authenticated:EXECUTE',
-  'private.can_write():authenticated:EXECUTE', 'private.expense_snapshot():authenticated:EXECUTE',
-  'private.assert_split_method_rules():authenticated:EXECUTE',
-  'private.write_expense_revision():authenticated:EXECUTE'
+  'private.can_write():authenticated:EXECUTE'
 ], 'API roles hold exactly the reviewed privileges');
 
 -- 2. Nothing for anon beyond keepalive, nothing at all for service_role
@@ -961,7 +988,13 @@ select is_empty($$ select priv from api_privs where priv like '%:service_role:%'
 select schema_privs_are('private', 'authenticated', array['USAGE'], 'authenticated may only use the private schema');
 select schema_privs_are('private', 'anon', array[]::text[], 'anon cannot use the private schema');
 
--- 4. RLS on every table in both schemas (even with the project setting ON)
+-- 4. Every security definer function pins its search_path (rules in §4.6)
+select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                   where n.nspname in ('public', 'private') and p.prosecdef
+                     and not coalesce(p.proconfig @> array['search_path=""'], false) $$,
+  'every security definer function sets search_path = ''''');
+
+-- 5. RLS on every table in both schemas (even with the project setting ON)
 select is_empty($$ select n.nspname, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
                    where n.nspname in ('public', 'private') and c.relkind in ('r', 'p') and not c.relrowsecurity $$,
   'RLS is enabled on every table');
@@ -1022,66 +1055,39 @@ create policy invites_select on public.group_invites for select to authenticated
 create policy expenses_select on public.expenses for select to authenticated
   using (private.is_active_member(group_id)
          or (private.is_any_member(group_id) and private.involved_in_expense(id)));
-create policy expenses_insert on public.expenses for insert to authenticated
-  with check (private.can_write(group_id) and created_by = (select auth.uid()));
-create policy expenses_update on public.expenses for update to authenticated    -- any active member (decided)
-  using (private.can_write(group_id)) with check (private.can_write(group_id));
--- no DELETE policy: soft delete only
+-- No INSERT/UPDATE/DELETE policies: clients have no write grants on expenses, its child tables,
+-- revisions or settlements (§5.2, D21). Any active member may edit or delete (D4), checked
+-- in the definer RPCs with private.can_write. Deletes are soft deletes.
 
--- expense children (identical rules for all four tables)
+-- expense children (identical read rules for all four tables; written only by save_expense)
 create policy payers_select on public.expense_payers for select to authenticated
   using (private.is_active_member(group_id)
          or (private.is_any_member(group_id) and private.involved_in_expense(expense_id)));
-create policy payers_write on public.expense_payers for all to authenticated
-  using (private.can_write(group_id)) with check (private.can_write(group_id));
 
 create policy shares_select on public.expense_shares for select to authenticated
   using (private.is_active_member(group_id)
          or (private.is_any_member(group_id) and private.involved_in_expense(expense_id)));
-create policy shares_write on public.expense_shares for all to authenticated
-  using (private.can_write(group_id)) with check (private.can_write(group_id));
 
 create policy items_select on public.expense_items for select to authenticated
   using (private.is_active_member(group_id)
          or (private.is_any_member(group_id) and private.involved_in_expense(expense_id)));
-create policy items_write on public.expense_items for all to authenticated
-  using (private.can_write(group_id)) with check (private.can_write(group_id));
 
 create policy item_shares_select on public.expense_item_shares for select to authenticated
   using (private.is_active_member(group_id)
          or (private.is_any_member(group_id) and private.involved_in_expense(expense_id)));
-create policy item_shares_write on public.expense_item_shares for all to authenticated
-  using (private.can_write(group_id)) with check (private.can_write(group_id));
 
--- revisions: same visibility as the expense; written only inside the RPCs
+-- revisions: same visibility as the expense; written only by private.write_expense_revision
 create policy revisions_select on public.expense_revisions for select to authenticated
   using (private.is_active_member(group_id)
          or (private.is_any_member(group_id) and private.involved_in_expense(expense_id)));
-create policy revisions_insert on public.expense_revisions for insert to authenticated
-  with check (private.can_write(group_id) and replaced_by = (select auth.uid()));
 
 -- settlements
 create policy settlements_select on public.settlements for select to authenticated
   using (private.is_active_member(group_id)
          or (private.is_any_member(group_id)
              and (private.my_member(group_id)).id in (from_member_id, to_member_id)));
-create policy settlements_insert on public.settlements for insert to authenticated
-  with check (
-    private.can_write(group_id) and created_by = (select auth.uid())
-    and (
-      -- payment: recorded by the payer or the receiver, or by an admin
-      (kind = 'payment' and ((private.my_member(group_id)).id in (from_member_id, to_member_id)
-                             or private.is_group_admin(group_id)))
-      or
-      -- forgiveness: only the creditor; an admin only on behalf of a placeholder creditor
-      (kind = 'forgiveness' and ((private.my_member(group_id)).id = to_member_id
-         or (private.is_group_admin(group_id)
-             and exists (select 1 from public.group_members c
-                         where c.id = to_member_id and c.user_id is null))))
-    ));
-create policy settlements_update on public.settlements for update to authenticated   -- edit + soft delete
-  using (private.can_write(group_id) and (created_by = (select auth.uid()) or private.is_group_admin(group_id)))
-  with check (private.can_write(group_id));
+-- No write policies: settlements are written only by save_settlement / delete_settlement (definer),
+-- which apply the payment and forgiveness rules and the amount check (§4.6).
 
 -- activity: active members see all; former members until they left
 create policy activity_select on public.activity for select to authenticated
@@ -1647,6 +1653,7 @@ Notes:
 - [ ] Project settings: automatic API grants **OFF**, automatic RLS **ON**; migrations still revoke, grant and enable RLS explicitly (§5.2).
 - [ ] `anon` has no table access and can execute only `keepalive()`; `service_role` holds no grants; exact privileges per object tested (`privileges_test.sql`, §5.2).
 - [ ] Views use `security_invoker = true`. Every definer function has `search_path = ''` and an explicit `auth.uid()` check.
+- [ ] No direct INSERT/UPDATE/DELETE on expenses, expense children, settlements, revisions or activity; every write goes through a definer RPC that checks `auth.uid()` and group membership itself (D21, tested in `direct_writes_test.sql`).
 - [ ] No `note`, SMS, or raw-text columns, and no tables or columns outside the reviewed allowlist (tested, §2.4).
 
 ### 11.3 Auth and account deletion
@@ -1709,6 +1716,128 @@ rollback;
 ```
 The full privacy schema tests (table and column allowlists) are in §2.4; the exact-grants test is in §5.2.
 
+```sql
+-- supabase/tests/direct_writes_test.sql: a group MEMBER can't write the RPC-only tables directly,
+-- and the definer RPCs do their own membership and amount checks (D21).
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(25);
+
+insert into auth.users (id, email, aud, role) values
+  ('11111111-1111-1111-1111-111111111111', 'alice@test.local', 'authenticated', 'authenticated'),
+  ('22222222-2222-2222-2222-222222222222', 'bob@test.local',   'authenticated', 'authenticated');
+
+set local role authenticated;
+
+-- Bob: his own group, so he has a member id outside Alice's group
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
+select public.create_group('bbbbbbbb-0000-0000-0000-000000000001', 'Bob''s', '#482319', 'RWF', 'Bob');
+create temp table ids on commit drop as
+  select (select id from public.group_members where user_id = auth.uid()) as bob_member;
+
+-- Alice: group, a placeholder, and one expense through the RPC (she paid 3,000; split 1,500 / 1,500)
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+select public.create_group('aaaaaaaa-0000-0000-0000-000000000001', 'Flat', '#B3522E', 'RWF', 'Alice');
+insert into public.group_members (id, group_id, display_name)
+  values ('cccccccc-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'Grandma');
+select is((public.save_expense(jsonb_build_object(
+    'id','eeeeeeee-0000-0000-0000-000000000001','group_id','aaaaaaaa-0000-0000-0000-000000000001',
+    'title','Food','amount_minor',3000,'currency','RWF','category_key','food','spent_at',now(),'split_method','equal',
+    'payers', jsonb_build_array(jsonb_build_object('member_id',(select id from public.group_members where user_id = auth.uid()),'paid_minor',3000)),
+    'shares', jsonb_build_array(
+      jsonb_build_object('member_id',(select id from public.group_members where user_id = auth.uid()),'owed_minor',1500),
+      jsonb_build_object('member_id','cccccccc-0000-0000-0000-000000000001','owed_minor',1500))),
+  null, gen_random_uuid()))->>'status', 'ok', 'a member saves an expense through the RPC');
+
+-- 1. Direct writes by the member are refused (no privilege: 42501), for every RPC-only table
+select throws_ok($$ insert into public.expenses (id, group_id, title, amount_minor, currency, spent_at, split_method, created_by)
+  values (gen_random_uuid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'x', 1, 'RWF', now(), 'equal', auth.uid()) $$,
+  '42501', null, 'member: direct INSERT on expenses fails');
+select throws_ok($$ update public.expenses set title = 'y' where id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct UPDATE on expenses fails');
+select throws_ok($$ delete from public.expenses where id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct DELETE on expenses fails');
+
+select throws_ok($$ insert into public.expense_payers (expense_id, group_id, member_id, paid_minor)
+  values ('eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000001', 1) $$,
+  '42501', null, 'member: direct INSERT on expense_payers fails');
+select throws_ok($$ update public.expense_payers set paid_minor = 1 where expense_id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct UPDATE on expense_payers fails');
+select throws_ok($$ delete from public.expense_payers where expense_id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct DELETE on expense_payers fails');
+
+select throws_ok($$ insert into public.expense_shares (expense_id, group_id, member_id, owed_minor)
+  values ('eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000001', 1) $$,
+  '42501', null, 'member: direct INSERT on expense_shares fails');
+select throws_ok($$ update public.expense_shares set owed_minor = 1 where expense_id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct UPDATE on expense_shares fails');
+select throws_ok($$ delete from public.expense_shares where expense_id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct DELETE on expense_shares fails');
+
+select throws_ok($$ insert into public.expense_items (id, expense_id, group_id, position, name, amount_minor)
+  values (gen_random_uuid(), 'eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 0, 'x', 1) $$,
+  '42501', null, 'member: direct INSERT on expense_items fails');
+select throws_ok($$ update public.expense_items set name = 'y' where expense_id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct UPDATE on expense_items fails');
+select throws_ok($$ delete from public.expense_items where expense_id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct DELETE on expense_items fails');
+
+select throws_ok($$ insert into public.expense_item_shares (item_id, expense_id, group_id, member_id, weight)
+  values (gen_random_uuid(), 'eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'cccccccc-0000-0000-0000-000000000001', 1) $$,
+  '42501', null, 'member: direct INSERT on expense_item_shares fails');
+select throws_ok($$ update public.expense_item_shares set weight = 2 where expense_id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct UPDATE on expense_item_shares fails');
+select throws_ok($$ delete from public.expense_item_shares where expense_id = 'eeeeeeee-0000-0000-0000-000000000001' $$,
+  '42501', null, 'member: direct DELETE on expense_item_shares fails');
+
+select throws_ok($$ insert into public.settlements (id, group_id, kind, from_member_id, to_member_id, amount_minor, currency, settled_at, created_by)
+  values (gen_random_uuid(), 'aaaaaaaa-0000-0000-0000-000000000001', 'forgiveness', 'cccccccc-0000-0000-0000-000000000001',
+          (select id from public.group_members where user_id = auth.uid() and group_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+          999999, 'RWF', now(), auth.uid()) $$,
+  '42501', null, 'member: direct INSERT on settlements fails (would skip the amount check)');
+select throws_ok($$ update public.settlements set amount_minor = 1 $$,
+  '42501', null, 'member: direct UPDATE on settlements fails');
+select throws_ok($$ delete from public.settlements $$,
+  '42501', null, 'member: direct DELETE on settlements fails');
+
+select throws_ok($$ insert into public.expense_revisions (expense_id, group_id, version, snapshot)
+  values ('eeeeeeee-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 1, '{"note":"x"}') $$,
+  '42501', null, 'member: direct INSERT on expense_revisions fails (no client-built snapshot JSON)');
+select throws_ok($$ insert into public.activity (group_id, kind) values ('aaaaaaaa-0000-0000-0000-000000000001', 'expense.created') $$,
+  '42501', null, 'member: direct INSERT on activity fails');
+
+-- 2. The definer RPCs check membership, foreign member ids and amounts themselves
+select throws_ok($$ select public.save_expense(jsonb_build_object(
+    'id','eeeeeeee-0000-0000-0000-000000000002','group_id','aaaaaaaa-0000-0000-0000-000000000001',
+    'title','x','amount_minor',100,'currency','RWF','category_key','food','spent_at',now(),'split_method','exact',
+    'payers', jsonb_build_array(jsonb_build_object('member_id',(select bob_member from ids),'paid_minor',100)),
+    'shares', jsonb_build_array(jsonb_build_object('member_id',(select bob_member from ids),'owed_minor',100))),
+  null, gen_random_uuid()) $$,
+  '23503', null, 'save_expense rejects a member id from another group');
+select throws_ok($$ select public.save_settlement(jsonb_build_object(
+    'id','dddddddd-0000-0000-0000-000000000001','group_id','aaaaaaaa-0000-0000-0000-000000000001','kind','forgiveness',
+    'from_member_id','cccccccc-0000-0000-0000-000000000001',
+    'to_member_id',(select id from public.group_members where user_id = auth.uid() and group_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+    'amount_minor',2000,'currency','RWF','settled_at',now()), null, gen_random_uuid()) $$,
+  '23514', null, 'save_settlement rejects forgiving more than the debt (owed 1,500)');
+
+-- Bob is not a member of Alice's group
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
+select throws_ok($$ select public.save_expense(jsonb_build_object(
+    'id','eeeeeeee-0000-0000-0000-000000000001','group_id','aaaaaaaa-0000-0000-0000-000000000001',
+    'title','hijack','amount_minor',3000,'currency','RWF','category_key','food','spent_at',now(),'split_method','equal',
+    'payers','[]'::jsonb,'shares','[]'::jsonb), 1, gen_random_uuid()) $$,
+  '42501', null, 'non-member: save_expense on another group''s expense fails');
+select throws_ok($$ select public.save_expense(jsonb_build_object(
+    'id','eeeeeeee-0000-0000-0000-000000000001','group_id','bbbbbbbb-0000-0000-0000-000000000001',
+    'title','move','amount_minor',3000,'currency','RWF','category_key','food','spent_at',now(),'split_method','equal',
+    'payers','[]'::jsonb,'shares','[]'::jsonb), 1, gen_random_uuid()) $$,
+  '42501', null, 'an expense can''t be moved into a group the caller controls');
+
+select * from finish();
+rollback;
+```
+
 More test files are needed for:
 - a former member seeing only their own expenses;
 - an archived group rejecting writes;
@@ -1718,6 +1847,7 @@ More test files are needed for:
 - **leave/remove refused while the balance isn't 0**;
 - invite rate limiting, expiry, and single use, and a removed member being unable to reuse an old invite;
 - `save_expense` rejecting a `note` key, unbalanced totals, a currency mismatch, and an unknown category key;
+- `delete_expense`, `restore_expense`, `revert_expense` and `delete_settlement` refusing non-members and former members (each definer RPC, D21);
 - `revert_expense` restoring a revision;
 - `anon` being unable to read anything and only able to call `keepalive()`.
 
@@ -1876,6 +2006,7 @@ The goal is that testers who sideloaded release APKs can **update through the Pl
 | D18 | Application ID and iOS bundle ID: **`io.github.codez47.gawa`**; Kotlin namespace unchanged (§12.1) |
 | D19 | The group **owner or an admin** can forgive on behalf of a **placeholder** creditor, logged "on behalf of" (§4.4, §5.3) |
 | D20 | **Separate upload key** at launch; the original key stays the app signing key (§12.6) |
+| D21 | Expenses, their child tables, settlements, revisions and activity are **written only by `security definer` RPCs** that check `auth.uid()` and membership themselves; `authenticated` has no direct write grants on them (§4.6, §5.2) |
 
 ---
 
