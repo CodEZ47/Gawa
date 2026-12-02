@@ -2,4 +2,8 @@
 /.vscode/
 
 # Agent session handoff (local only; next agent reads agentshandoff/README.md)
-/agentshandoff/
+# /agentshandoff/
+
+# Flutter run session logs (latest: budget/logs/app-latest.log on desktop debug)
+budget/logs/*
+!budget/logs/.gitkeep

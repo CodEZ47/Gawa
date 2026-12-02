@@ -3,6 +3,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/groups/groupDetailPage.dart';
 import 'package:budget/pages/groups/groupEditPage.dart';
+import 'package:budget/pages/groups/joinGroupPage.dart';
 import 'package:budget/services/group_balance_logic.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
@@ -55,16 +56,48 @@ class GroupsListPageState extends State<GroupsListPage> {
     return PageFramework(
       key: pageState,
       horizontalPaddingConstrained: true,
+      getExtraHorizontalPadding: (_) => 13,
       dragDownToDismiss: widget.enableBackButton,
       dragDownToDismissEnabled: dragDownToDismissEnabled,
       backButton: widget.enableBackButton,
       title: "gawa-groups".tr(),
       scrollToTopButton: true,
-      floatingActionButton: AnimateFABDelayed(
-        fab: AddFAB(
-          tooltip: "gawa-new-group".tr(),
-          openPage: const GroupEditPage(),
-        ),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: 10),
+            child: Material(
+              elevation: 4,
+              borderRadius: BorderRadius.circular(16),
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => pushRoute(context, const JoinGroupPage()),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: TextFont(
+                    text: "gawa-join-groups-list-button".tr(),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    textColor:
+                        Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AnimateFABDelayed(
+            fab: AddFAB(
+              tooltip: "gawa-new-group".tr(),
+              openPage: const GroupEditPage(),
+            ),
+          ),
+        ],
       ),
       slivers: [
         StreamBuilder<List<SharedExpense>>(
@@ -84,7 +117,13 @@ class GroupsListPageState extends State<GroupsListPage> {
                         ..orderBy([(t) => OrderingTerm.desc(t.dateCreated)]))
                       .watch(),
                   builder: (context, groupSnap) {
-                    final groups = groupSnap.data ?? [];
+                    final groups = [...(groupSnap.data ?? [])];
+                    groups.sort((a, b) {
+                      final ad = a.disabledAt != null;
+                      final bd = b.disabledAt != null;
+                      if (ad != bd) return ad ? 1 : -1;
+                      return b.dateCreated.compareTo(a.dateCreated);
+                    });
                     if (groups.isEmpty) {
                       return SliverToBoxAdapter(
                         child: NoResults(
@@ -204,10 +243,17 @@ class GroupsListPageState extends State<GroupsListPage> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             TextFont(
-                                              text: group.name,
+                                              text: group.disabledAt != null
+                                                  ? "${group.name} · ${"gawa-groups-list-disabled-badge".tr()}"
+                                                  : group.name,
                                               fontSize: 18,
                                               fontWeight: FontWeight.bold,
                                               maxLines: 2,
+                                              textColor: group.disabledAt !=
+                                                      null
+                                                  ? getColor(
+                                                      context, "textLight")
+                                                  : null,
                                             ),
                                             const SizedBox(height: 4),
                                             TextFont(

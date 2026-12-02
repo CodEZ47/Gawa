@@ -21,9 +21,13 @@ import 'package:budget/widgets/globalLoadingProgress.dart';
 import 'package:budget/struct/scrollBehaviorOverride.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/struct/initializeNotifications.dart';
+import 'package:budget/firebase_options.dart';
+import 'package:budget/services/firestore_sync_service.dart';
 import 'package:budget/services/sms_service.dart';
 import 'package:budget/widgets/navigationFramework.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:budget/widgets/restartApp.dart';
+import 'package:budget/struct/app_file_logger.dart';
 import 'package:budget/struct/customDelayedCurve.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -42,7 +46,25 @@ bool allowDangerousDebugFlags = kDebugMode;
 
 void main() async {
   captureLogs(() async {
+    // Binding and runApp must run in the same zone as captureLogs (runZonedGuarded).
     WidgetsFlutterBinding.ensureInitialized();
+    await AppFileLogger.instance.init();
+    if (AppFileLogger.instance.enabled) {
+      FlutterError.onError = (FlutterErrorDetails details) {
+        AppFileLogger.instance.writeLine(
+          'FlutterError: ${details.exceptionAsString()}',
+        );
+        if (details.stack != null) {
+          AppFileLogger.instance.writeLine(details.stack.toString());
+        }
+        FlutterError.presentError(details);
+      };
+      PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+        AppFileLogger.instance
+            .writeLine('PlatformDispatcher: $error\n$stack');
+        return false;
+      };
+    }
     await EasyLocalization.ensureInitialized();
     sharedPreferences = await SharedPreferences.getInstance();
     database = await constructDb('db');
@@ -58,6 +80,19 @@ void main() async {
     iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
         .compareTo((b.mostLikelyCategoryName ?? b.icon)));
     setHighRefreshRate();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+        debugPrint('[GawaSync] Firebase.initializeApp completed (Android)');
+      } catch (e, st) {
+        debugPrint('[GawaSync] Firebase.initializeApp failed: $e\n$st');
+      }
+    }
+    await FirestoreSyncService.instance.initialize();
+    await FirestoreSyncService.instance.ensureSubscriptionsForLocalGroups();
+    debugPrint('FirestoreSyncService: ready');
     runApp(
       DevicePreview(
         enabled: enableDevicePreview,

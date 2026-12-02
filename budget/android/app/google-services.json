@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "915044211000",
+    "project_id": "gawa-2fe0e",
+    "storage_bucket": "gawa-2fe0e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:915044211000:android:f3865db437d0d2581d09cd",
+        "android_client_info": {
+          "package_name": "com.budget.tracker_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBvwa08ckW3ENHLoHZWjIP73aOb4y9KEXU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

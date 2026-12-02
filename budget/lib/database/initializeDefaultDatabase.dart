@@ -26,6 +26,7 @@ Future<bool> initializeDefaultDatabase() async {
   }
 
   await database.pruneOrphanedSharedExpenses();
+  await database.migrateGroupRowIdsToMatchGroupKeys();
   return true;
 }
 

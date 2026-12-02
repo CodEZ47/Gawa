@@ -9,6 +9,7 @@ import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/groups/split_expense_sheet.dart';
+import 'package:budget/services/firestore_sync_service.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/sharedBudgetSettings.dart';
 import 'package:budget/pages/transactionsListPage.dart';
@@ -677,6 +678,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         if (pendingSplitExpense != null) {
           try {
             if (pendingSplitExpense!.removeSplit) {
+              await FirestoreSyncService.instance.deleteGroupLinkedRemoteIfExists(
+                transactionJustAdded.transactionPk,
+              );
               await database.deleteSharedExpensesForTransactionPk(
                   transactionJustAdded.transactionPk);
             } else {
@@ -687,6 +691,21 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                 splitsJson: pendingSplitExpense!.splitsJson,
                 totalAmount: pendingSplitExpense!.totalAmount,
               );
+              final se = await database.getSharedExpenseForTransactionPk(
+                  transactionJustAdded.transactionPk);
+              if (se != null) {
+                final g = await (database.select(database.groups)
+                      ..where((x) => x.id.equals(se.groupId)))
+                    .getSingleOrNull();
+                if (g != null) {
+                  await FirestoreSyncService.instance
+                      .pushExpense(g.groupKey, se);
+                  await FirestoreSyncService.instance.pushTransactionForGroup(
+                    g.groupKey,
+                    transactionJustAdded,
+                  );
+                }
+              }
             }
             if (mounted) {
               setState(() {
@@ -694,9 +713,13 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               });
             }
           } catch (e) {
+            final isGroupDisabled = e is StateError &&
+                e.message == 'GROUP_SOFT_DISABLED';
             openSnackbar(SnackbarMessage(
-              title: "split-expense-save-error".tr(),
-              description: e.toString(),
+              title: isGroupDisabled
+                  ? "gawa-group-disabled".tr()
+                  : "split-expense-save-error".tr(),
+              description: isGroupDisabled ? null : e.toString(),
               icon: appStateSettings["outlinedIcons"]
                   ? Icons.warning_amber_outlined
                   : Icons.warning_amber_rounded,

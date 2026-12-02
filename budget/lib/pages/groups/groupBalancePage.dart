@@ -2,6 +2,7 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/pages/groups/groups_layout.dart';
 import 'package:budget/services/group_balance_logic.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settlement_category.dart';
@@ -229,6 +230,7 @@ class _GroupBalancePageState extends State<GroupBalancePage> {
   Widget build(BuildContext context) {
     return PageFramework(
       horizontalPaddingConstrained: true,
+      getExtraHorizontalPadding: (_) => 13,
       dragDownToDismiss: true,
       dragDownToDismissEnabled: dragDownToDismissEnabled,
       title: "gawa-group-balance-title".tr(),
@@ -243,7 +245,7 @@ class _GroupBalancePageState extends State<GroupBalancePage> {
             if (groups.isEmpty) {
               return SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.all(20),
+                  padding: GawaGroupsLayout.emptyStatePadding,
                   child: TextFont(
                     text: "gawa-group-not-found".tr(),
                     fontSize: 16,
@@ -252,6 +254,7 @@ class _GroupBalancePageState extends State<GroupBalancePage> {
               );
             }
             final group = groups.first;
+            final groupFrozen = group.disabledAt != null;
             return SliverToBoxAdapter(
               child: StreamBuilder<List<GroupMember>>(
                 stream: (database.select(database.groupMembers)
@@ -282,7 +285,7 @@ class _GroupBalancePageState extends State<GroupBalancePage> {
 
                       if (meId == null) {
                         return Padding(
-                          padding: const EdgeInsetsDirectional.all(20),
+                          padding: GawaGroupsLayout.emptyStatePadding,
                           child: TextFont(
                             text: "gawa-balance-no-members".tr(),
                             fontSize: 15,
@@ -296,6 +299,40 @@ class _GroupBalancePageState extends State<GroupBalancePage> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (groupFrozen)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                bottom: 12,
+                              ),
+                              child: TextFont(
+                                text: 'gawa-group-disabled-banner'.tr(),
+                                fontSize: 13,
+                                textColor: getColor(context, 'textLight'),
+                                maxLines: 6,
+                              ),
+                            ),
+                          Row(
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF2E7D32),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextFont(
+                                  text: "gawa-firestore-sync-status".tr(),
+                                  fontSize: 13,
+                                  textColor:
+                                      getColor(context, "textLight"),
+                                  maxLines: 2,
+                                ),
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 8),
                           TextFont(
                             text: group.name,
@@ -344,8 +381,9 @@ class _GroupBalancePageState extends State<GroupBalancePage> {
                               amountLabel = money(0);
                             }
 
-                            final canSettle =
-                                !isSelf && unsettled > GroupBalanceLogic.eps;
+                            final canSettle = !groupFrozen &&
+                                !isSelf &&
+                                unsettled > GroupBalanceLogic.eps;
 
                             return Padding(
                               padding: const EdgeInsetsDirectional.only(

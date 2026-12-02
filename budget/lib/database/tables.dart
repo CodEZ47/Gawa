@@ -5,6 +5,7 @@ import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/services/firestore_sync_service.dart';
 import 'package:budget/struct/shareBudget.dart';
 import 'package:budget/struct/syncClient.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -24,7 +25,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 49;
+int schemaVersionGlobal = 50;
 
 // To update and migrate the database, check the README
 
@@ -564,6 +565,10 @@ class Groups extends Table {
       dateTime().clientDefault(() => new DateTime.now())();
   DateTimeColumn get dateTimeModified =>
       dateTime().withDefault(Constant(DateTime.now())).nullable()();
+  /// HMAC device hash of the creator; used to allow soft-disable (settled-only).
+  TextColumn get ownerDeviceIdHash => text().nullable()();
+  /// When non-null, the group is frozen (soft-deleted) for all members.
+  DateTimeColumn get disabledAt => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -1291,6 +1296,42 @@ class FinanceDatabase extends _$FinanceDatabase {
               } catch (e) {
                 print(
                     "Migration Error: Error adding transactions.items_json " +
+                        e.toString());
+              }
+            },
+            from49To50: (m, schema) async {
+              try {
+                await m.addColumn(groups, groups.ownerDeviceIdHash);
+              } catch (e) {
+                print(
+                    "Migration Error: Error adding groups.owner_device_id_hash " +
+                        e.toString());
+              }
+              try {
+                await m.addColumn(groups, groups.disabledAt);
+              } catch (e) {
+                print(
+                    "Migration Error: Error adding groups.disabled_at " +
+                        e.toString());
+              }
+              try {
+                await customStatement('''
+UPDATE groups
+SET owner_device_id_hash = (
+  SELECT gm.device_id_hash
+  FROM group_members AS gm
+  WHERE gm.group_id = groups.id
+  ORDER BY gm.date_joined ASC
+  LIMIT 1
+)
+WHERE owner_device_id_hash IS NULL
+AND EXISTS (
+  SELECT 1 FROM group_members WHERE group_id = groups.id
+)
+''');
+              } catch (e) {
+                print(
+                    "Migration Error: backfill groups.owner_device_id_hash " +
                         e.toString());
               }
             },
@@ -3537,6 +3578,30 @@ class FinanceDatabase extends _$FinanceDatabase {
     );
   }
 
+  /// One-time data fix: legacy groups used `id` ≠ `groupKey` (owner) while joiners
+  /// used `id` == invite. [Group.groupKey] is the Firestore doc id, so repoint every
+  /// FK from old `id` to `group_key` and set `groups.id = group_key`.
+  Future<void> migrateGroupRowIdsToMatchGroupKeys() async {
+    final rows = await select(groups).get();
+    final mismatched = rows.where((g) => g.id != g.groupKey).toList();
+    if (mismatched.isEmpty) return;
+
+    await transaction(() async {
+      for (final g in mismatched) {
+        final oldId = g.id;
+        final newId = g.groupKey;
+        await (update(groupMembers)..where((m) => m.groupId.equals(oldId)))
+            .write(GroupMembersCompanion(groupId: Value(newId)));
+        await (update(sharedExpenses)..where((s) => s.groupId.equals(oldId)))
+            .write(SharedExpensesCompanion(groupId: Value(newId)));
+        await (update(syncLogs)..where((s) => s.groupId.equals(oldId)))
+            .write(SyncLogsCompanion(groupId: Value(newId)));
+        await (update(groups)..where((x) => x.id.equals(oldId)))
+            .write(GroupsCompanion(id: Value(newId)));
+      }
+    });
+  }
+
   Future<void> upsertSharedExpenseForTransaction({
     required String transactionPk,
     required String groupId,
@@ -3544,6 +3609,11 @@ class FinanceDatabase extends _$FinanceDatabase {
     required String splitsJson,
     required double totalAmount,
   }) async {
+    final g = await (select(groups)..where((x) => x.id.equals(groupId)))
+        .getSingleOrNull();
+    if (g?.disabledAt != null) {
+      throw StateError('GROUP_SOFT_DISABLED');
+    }
     await deleteSharedExpensesForTransactionPk(transactionPk);
     await into(sharedExpenses).insert(
       SharedExpensesCompanion.insert(
@@ -3806,6 +3876,36 @@ class FinanceDatabase extends _$FinanceDatabase {
 
     return into(transactions)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
+  }
+
+  /// Inserts or replaces a [Transaction] row from Firestore group sync without
+  /// running shared-budget paths. If [categoryFk] / [walletFk] are missing
+  /// locally, maps them to safe defaults so FK constraints hold.
+  Future<void> upsertTransactionFromGroupSync(Transaction transaction) async {
+    Transaction tx = transaction;
+    try {
+      await getCategoryInstance(tx.categoryFk);
+    } catch (_) {
+      final cats = await getAllCategories();
+      if (cats.isEmpty) rethrow;
+      TransactionCategory fallback = cats.first;
+      for (final c in cats) {
+        if (c.categoryPk != '0') {
+          fallback = c;
+          break;
+        }
+      }
+      tx = tx.copyWith(categoryFk: fallback.categoryPk);
+    }
+    try {
+      await getWalletInstance(tx.walletFk);
+    } catch (_) {
+      tx = tx.copyWith(walletFk: '0');
+    }
+    await into(transactions).insert(
+      tx.toCompanion(true),
+      mode: InsertMode.insertOrReplace,
+    );
   }
 
   // ************************************************************
@@ -5090,6 +5190,8 @@ class FinanceDatabase extends _$FinanceDatabase {
         sendTransactionDelete(transactionToDelete, budget);
       }
     }
+    await FirestoreSyncService.instance
+        .deleteGroupLinkedRemoteIfExists(transactionPk);
     await deleteSharedExpensesForTransactionPk(transactionPk);
     await createDeleteLog(DeleteLogType.Transaction, transactionPk);
     return (delete(transactions)
@@ -5113,6 +5215,8 @@ class FinanceDatabase extends _$FinanceDatabase {
           sendTransactionDelete(transactionToDelete, budget);
         }
       }
+      await FirestoreSyncService.instance
+          .deleteGroupLinkedRemoteIfExists(transactionPk);
     }
 
     if (transactionPks.isNotEmpty) {

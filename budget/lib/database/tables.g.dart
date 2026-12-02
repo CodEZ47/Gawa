@@ -7396,9 +7396,29 @@ class $GroupsTable extends Groups with TableInfo<$GroupsTable, Group> {
           type: DriftSqlType.dateTime,
           requiredDuringInsert: false,
           defaultValue: Constant(DateTime.now()));
+  static const VerificationMeta _ownerDeviceIdHashMeta =
+      const VerificationMeta('ownerDeviceIdHash');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, name, groupKey, colorHex, dateCreated, dateTimeModified];
+  late final GeneratedColumn<String> ownerDeviceIdHash =
+      GeneratedColumn<String>('owner_device_id_hash', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _disabledAtMeta =
+      const VerificationMeta('disabledAt');
+  @override
+  late final GeneratedColumn<DateTime> disabledAt = GeneratedColumn<DateTime>(
+      'disabled_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        name,
+        groupKey,
+        colorHex,
+        dateCreated,
+        dateTimeModified,
+        ownerDeviceIdHash,
+        disabledAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -7440,6 +7460,18 @@ class $GroupsTable extends Groups with TableInfo<$GroupsTable, Group> {
           dateTimeModified.isAcceptableOrUnknown(
               data['date_time_modified']!, _dateTimeModifiedMeta));
     }
+    if (data.containsKey('owner_device_id_hash')) {
+      context.handle(
+          _ownerDeviceIdHashMeta,
+          ownerDeviceIdHash.isAcceptableOrUnknown(
+              data['owner_device_id_hash']!, _ownerDeviceIdHashMeta));
+    }
+    if (data.containsKey('disabled_at')) {
+      context.handle(
+          _disabledAtMeta,
+          disabledAt.isAcceptableOrUnknown(
+              data['disabled_at']!, _disabledAtMeta));
+    }
     return context;
   }
 
@@ -7461,6 +7493,10 @@ class $GroupsTable extends Groups with TableInfo<$GroupsTable, Group> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}date_created'])!,
       dateTimeModified: attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime, data['${effectivePrefix}date_time_modified']),
+      ownerDeviceIdHash: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}owner_device_id_hash']),
+      disabledAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}disabled_at']),
     );
   }
 
@@ -7477,13 +7513,21 @@ class Group extends DataClass implements Insertable<Group> {
   final String colorHex;
   final DateTime dateCreated;
   final DateTime? dateTimeModified;
+
+  /// HMAC device hash of the creator; used to allow soft-disable (settled-only).
+  final String? ownerDeviceIdHash;
+
+  /// When non-null, the group is frozen (soft-deleted) for all members.
+  final DateTime? disabledAt;
   const Group(
       {required this.id,
       required this.name,
       required this.groupKey,
       required this.colorHex,
       required this.dateCreated,
-      this.dateTimeModified});
+      this.dateTimeModified,
+      this.ownerDeviceIdHash,
+      this.disabledAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -7494,6 +7538,12 @@ class Group extends DataClass implements Insertable<Group> {
     map['date_created'] = Variable<DateTime>(dateCreated);
     if (!nullToAbsent || dateTimeModified != null) {
       map['date_time_modified'] = Variable<DateTime>(dateTimeModified);
+    }
+    if (!nullToAbsent || ownerDeviceIdHash != null) {
+      map['owner_device_id_hash'] = Variable<String>(ownerDeviceIdHash);
+    }
+    if (!nullToAbsent || disabledAt != null) {
+      map['disabled_at'] = Variable<DateTime>(disabledAt);
     }
     return map;
   }
@@ -7508,6 +7558,12 @@ class Group extends DataClass implements Insertable<Group> {
       dateTimeModified: dateTimeModified == null && nullToAbsent
           ? const Value.absent()
           : Value(dateTimeModified),
+      ownerDeviceIdHash: ownerDeviceIdHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerDeviceIdHash),
+      disabledAt: disabledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(disabledAt),
     );
   }
 
@@ -7522,6 +7578,9 @@ class Group extends DataClass implements Insertable<Group> {
       dateCreated: serializer.fromJson<DateTime>(json['dateCreated']),
       dateTimeModified:
           serializer.fromJson<DateTime?>(json['dateTimeModified']),
+      ownerDeviceIdHash:
+          serializer.fromJson<String?>(json['ownerDeviceIdHash']),
+      disabledAt: serializer.fromJson<DateTime?>(json['disabledAt']),
     );
   }
   @override
@@ -7534,6 +7593,8 @@ class Group extends DataClass implements Insertable<Group> {
       'colorHex': serializer.toJson<String>(colorHex),
       'dateCreated': serializer.toJson<DateTime>(dateCreated),
       'dateTimeModified': serializer.toJson<DateTime?>(dateTimeModified),
+      'ownerDeviceIdHash': serializer.toJson<String?>(ownerDeviceIdHash),
+      'disabledAt': serializer.toJson<DateTime?>(disabledAt),
     };
   }
 
@@ -7543,7 +7604,9 @@ class Group extends DataClass implements Insertable<Group> {
           String? groupKey,
           String? colorHex,
           DateTime? dateCreated,
-          Value<DateTime?> dateTimeModified = const Value.absent()}) =>
+          Value<DateTime?> dateTimeModified = const Value.absent(),
+          Value<String?> ownerDeviceIdHash = const Value.absent(),
+          Value<DateTime?> disabledAt = const Value.absent()}) =>
       Group(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -7553,6 +7616,10 @@ class Group extends DataClass implements Insertable<Group> {
         dateTimeModified: dateTimeModified.present
             ? dateTimeModified.value
             : this.dateTimeModified,
+        ownerDeviceIdHash: ownerDeviceIdHash.present
+            ? ownerDeviceIdHash.value
+            : this.ownerDeviceIdHash,
+        disabledAt: disabledAt.present ? disabledAt.value : this.disabledAt,
       );
   Group copyWithCompanion(GroupsCompanion data) {
     return Group(
@@ -7565,6 +7632,11 @@ class Group extends DataClass implements Insertable<Group> {
       dateTimeModified: data.dateTimeModified.present
           ? data.dateTimeModified.value
           : this.dateTimeModified,
+      ownerDeviceIdHash: data.ownerDeviceIdHash.present
+          ? data.ownerDeviceIdHash.value
+          : this.ownerDeviceIdHash,
+      disabledAt:
+          data.disabledAt.present ? data.disabledAt.value : this.disabledAt,
     );
   }
 
@@ -7576,14 +7648,16 @@ class Group extends DataClass implements Insertable<Group> {
           ..write('groupKey: $groupKey, ')
           ..write('colorHex: $colorHex, ')
           ..write('dateCreated: $dateCreated, ')
-          ..write('dateTimeModified: $dateTimeModified')
+          ..write('dateTimeModified: $dateTimeModified, ')
+          ..write('ownerDeviceIdHash: $ownerDeviceIdHash, ')
+          ..write('disabledAt: $disabledAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, groupKey, colorHex, dateCreated, dateTimeModified);
+  int get hashCode => Object.hash(id, name, groupKey, colorHex, dateCreated,
+      dateTimeModified, ownerDeviceIdHash, disabledAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -7593,7 +7667,9 @@ class Group extends DataClass implements Insertable<Group> {
           other.groupKey == this.groupKey &&
           other.colorHex == this.colorHex &&
           other.dateCreated == this.dateCreated &&
-          other.dateTimeModified == this.dateTimeModified);
+          other.dateTimeModified == this.dateTimeModified &&
+          other.ownerDeviceIdHash == this.ownerDeviceIdHash &&
+          other.disabledAt == this.disabledAt);
 }
 
 class GroupsCompanion extends UpdateCompanion<Group> {
@@ -7603,6 +7679,8 @@ class GroupsCompanion extends UpdateCompanion<Group> {
   final Value<String> colorHex;
   final Value<DateTime> dateCreated;
   final Value<DateTime?> dateTimeModified;
+  final Value<String?> ownerDeviceIdHash;
+  final Value<DateTime?> disabledAt;
   final Value<int> rowid;
   const GroupsCompanion({
     this.id = const Value.absent(),
@@ -7611,6 +7689,8 @@ class GroupsCompanion extends UpdateCompanion<Group> {
     this.colorHex = const Value.absent(),
     this.dateCreated = const Value.absent(),
     this.dateTimeModified = const Value.absent(),
+    this.ownerDeviceIdHash = const Value.absent(),
+    this.disabledAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   GroupsCompanion.insert({
@@ -7620,6 +7700,8 @@ class GroupsCompanion extends UpdateCompanion<Group> {
     required String colorHex,
     this.dateCreated = const Value.absent(),
     this.dateTimeModified = const Value.absent(),
+    this.ownerDeviceIdHash = const Value.absent(),
+    this.disabledAt = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : name = Value(name),
         colorHex = Value(colorHex);
@@ -7630,6 +7712,8 @@ class GroupsCompanion extends UpdateCompanion<Group> {
     Expression<String>? colorHex,
     Expression<DateTime>? dateCreated,
     Expression<DateTime>? dateTimeModified,
+    Expression<String>? ownerDeviceIdHash,
+    Expression<DateTime>? disabledAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -7639,6 +7723,8 @@ class GroupsCompanion extends UpdateCompanion<Group> {
       if (colorHex != null) 'color_hex': colorHex,
       if (dateCreated != null) 'date_created': dateCreated,
       if (dateTimeModified != null) 'date_time_modified': dateTimeModified,
+      if (ownerDeviceIdHash != null) 'owner_device_id_hash': ownerDeviceIdHash,
+      if (disabledAt != null) 'disabled_at': disabledAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7650,6 +7736,8 @@ class GroupsCompanion extends UpdateCompanion<Group> {
       Value<String>? colorHex,
       Value<DateTime>? dateCreated,
       Value<DateTime?>? dateTimeModified,
+      Value<String?>? ownerDeviceIdHash,
+      Value<DateTime?>? disabledAt,
       Value<int>? rowid}) {
     return GroupsCompanion(
       id: id ?? this.id,
@@ -7658,6 +7746,8 @@ class GroupsCompanion extends UpdateCompanion<Group> {
       colorHex: colorHex ?? this.colorHex,
       dateCreated: dateCreated ?? this.dateCreated,
       dateTimeModified: dateTimeModified ?? this.dateTimeModified,
+      ownerDeviceIdHash: ownerDeviceIdHash ?? this.ownerDeviceIdHash,
+      disabledAt: disabledAt ?? this.disabledAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7683,6 +7773,12 @@ class GroupsCompanion extends UpdateCompanion<Group> {
     if (dateTimeModified.present) {
       map['date_time_modified'] = Variable<DateTime>(dateTimeModified.value);
     }
+    if (ownerDeviceIdHash.present) {
+      map['owner_device_id_hash'] = Variable<String>(ownerDeviceIdHash.value);
+    }
+    if (disabledAt.present) {
+      map['disabled_at'] = Variable<DateTime>(disabledAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -7698,6 +7794,8 @@ class GroupsCompanion extends UpdateCompanion<Group> {
           ..write('colorHex: $colorHex, ')
           ..write('dateCreated: $dateCreated, ')
           ..write('dateTimeModified: $dateTimeModified, ')
+          ..write('ownerDeviceIdHash: $ownerDeviceIdHash, ')
+          ..write('disabledAt: $disabledAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -14200,6 +14298,8 @@ typedef $$GroupsTableCreateCompanionBuilder = GroupsCompanion Function({
   required String colorHex,
   Value<DateTime> dateCreated,
   Value<DateTime?> dateTimeModified,
+  Value<String?> ownerDeviceIdHash,
+  Value<DateTime?> disabledAt,
   Value<int> rowid,
 });
 typedef $$GroupsTableUpdateCompanionBuilder = GroupsCompanion Function({
@@ -14209,6 +14309,8 @@ typedef $$GroupsTableUpdateCompanionBuilder = GroupsCompanion Function({
   Value<String> colorHex,
   Value<DateTime> dateCreated,
   Value<DateTime?> dateTimeModified,
+  Value<String?> ownerDeviceIdHash,
+  Value<DateTime?> disabledAt,
   Value<int> rowid,
 });
 
@@ -14288,6 +14390,13 @@ class $$GroupsTableFilterComposer
   ColumnFilters<DateTime> get dateTimeModified => $composableBuilder(
       column: $table.dateTimeModified,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get ownerDeviceIdHash => $composableBuilder(
+      column: $table.ownerDeviceIdHash,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get disabledAt => $composableBuilder(
+      column: $table.disabledAt, builder: (column) => ColumnFilters(column));
 
   Expression<bool> groupMembersRefs(
       Expression<bool> Function($$GroupMembersTableFilterComposer f) f) {
@@ -14380,6 +14489,13 @@ class $$GroupsTableOrderingComposer
   ColumnOrderings<DateTime> get dateTimeModified => $composableBuilder(
       column: $table.dateTimeModified,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get ownerDeviceIdHash => $composableBuilder(
+      column: $table.ownerDeviceIdHash,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get disabledAt => $composableBuilder(
+      column: $table.disabledAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$GroupsTableAnnotationComposer
@@ -14408,6 +14524,12 @@ class $$GroupsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get dateTimeModified => $composableBuilder(
       column: $table.dateTimeModified, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerDeviceIdHash => $composableBuilder(
+      column: $table.ownerDeviceIdHash, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get disabledAt => $composableBuilder(
+      column: $table.disabledAt, builder: (column) => column);
 
   Expression<T> groupMembersRefs<T extends Object>(
       Expression<T> Function($$GroupMembersTableAnnotationComposer a) f) {
@@ -14503,6 +14625,8 @@ class $$GroupsTableTableManager extends RootTableManager<
             Value<String> colorHex = const Value.absent(),
             Value<DateTime> dateCreated = const Value.absent(),
             Value<DateTime?> dateTimeModified = const Value.absent(),
+            Value<String?> ownerDeviceIdHash = const Value.absent(),
+            Value<DateTime?> disabledAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               GroupsCompanion(
@@ -14512,6 +14636,8 @@ class $$GroupsTableTableManager extends RootTableManager<
             colorHex: colorHex,
             dateCreated: dateCreated,
             dateTimeModified: dateTimeModified,
+            ownerDeviceIdHash: ownerDeviceIdHash,
+            disabledAt: disabledAt,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -14521,6 +14647,8 @@ class $$GroupsTableTableManager extends RootTableManager<
             required String colorHex,
             Value<DateTime> dateCreated = const Value.absent(),
             Value<DateTime?> dateTimeModified = const Value.absent(),
+            Value<String?> ownerDeviceIdHash = const Value.absent(),
+            Value<DateTime?> disabledAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               GroupsCompanion.insert(
@@ -14530,6 +14658,8 @@ class $$GroupsTableTableManager extends RootTableManager<
             colorHex: colorHex,
             dateCreated: dateCreated,
             dateTimeModified: dateTimeModified,
+            ownerDeviceIdHash: ownerDeviceIdHash,
+            disabledAt: disabledAt,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

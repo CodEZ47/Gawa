@@ -106,6 +106,9 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
     return groupSum;
   }
 
+  bool get _selectedGroupIsDisabled =>
+      _selectedGroup?.disabledAt != null;
+
   @override
   void initState() {
     super.initState();
@@ -126,17 +129,32 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
   }
 
   Future<void> _load() async {
-    final groups = await (database.select(database.groups)
+    final all = await (database.select(database.groups)
           ..orderBy([(t) => OrderingTerm.desc(t.dateCreated)]))
         .get();
+    final active = all.where((g) => g.disabledAt == null).toList();
+    final initialId = widget.initialDraft?.groupId;
+    Group? frozenInitial;
+    if (initialId != null) {
+      for (final g in all) {
+        if (g.id == initialId && g.disabledAt != null) {
+          frozenInitial = g;
+          break;
+        }
+      }
+    }
+    final merged = <Group>[
+      if (frozenInitial != null) frozenInitial,
+      ...active.where((g) => g.id != frozenInitial?.id),
+    ];
     if (!mounted) return;
     setState(() {
-      _groups = groups;
+      _groups = merged;
       _loading = false;
     });
     if (widget.initialDraft != null) {
       Group? found;
-      for (final g in groups) {
+      for (final g in merged) {
         if (g.id == widget.initialDraft!.groupId) {
           found = g;
           break;
@@ -255,6 +273,9 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
     });
   }
 
+  /// Returns a [SplitExpenseDraft] to the opener; the parent persists the split
+  /// when saving the transaction and then mirrors the row to Firestore from
+  /// `addTransactionPage.dart` (not from this sheet).
   void _confirm(BuildContext context) {
     if (_selectedGroup == null || _payerMemberId == null) return;
     final included = _includedMembers;
@@ -411,7 +432,13 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
             children: _groups.map((g) {
               final sel = _selectedGroup?.id == g.id;
               return Tappable(
-                onTap: () => _selectGroup(g),
+                onTap: () {
+                  if (g.disabledAt != null &&
+                      g.id != widget.initialDraft?.groupId) {
+                    return;
+                  }
+                  _selectGroup(g);
+                },
                 borderRadius: 20,
                 color: sel
                     ? Theme.of(context).colorScheme.primaryContainer
@@ -425,6 +452,16 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
             }).toList(),
           ),
         if (_selectedGroup != null) ...[
+          if (_selectedGroupIsDisabled)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 10),
+              child: TextFont(
+                text: 'gawa-group-disabled'.tr(),
+                fontSize: 13,
+                textColor: getColor(context, 'textLight'),
+                maxLines: 4,
+              ),
+            ),
           const SizedBox(height: 16),
           TextFont(
             text: "split-expense-mode".tr(),
@@ -436,7 +473,9 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
             children: [
               Expanded(
                 child: Tappable(
-                  onTap: () {
+                  onTap: _selectedGroupIsDisabled
+                      ? () {}
+                      : () {
                     setState(() {
                       _equalSplit = true;
                       _redistributeEqual();
@@ -457,7 +496,9 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
               const SizedBox(width: 8),
               Expanded(
                 child: Tappable(
-                  onTap: () {
+                  onTap: _selectedGroupIsDisabled
+                      ? () {}
+                      : () {
                     setState(() {
                       _equalSplit = false;
                     });
@@ -488,7 +529,9 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
               dense: true,
               value: m.id,
               groupValue: _payerMemberId,
-              onChanged: (v) {
+              onChanged: _selectedGroupIsDisabled
+                  ? null
+                  : (v) {
                 if (v != null) setState(() => _payerMemberId = v);
               },
               title: TextFont(text: m.name, fontSize: 14),
@@ -510,7 +553,9 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
                 children: [
                   Checkbox(
                     value: included,
-                    onChanged: (v) {
+                    onChanged: _selectedGroupIsDisabled
+                        ? null
+                        : (v) {
                       setState(() {
                         if (v == true) {
                           _includedMemberIds.add(m.id);
@@ -530,7 +575,7 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
                   ),
                   Expanded(child: TextFont(text: m.name, fontSize: 14)),
                   Tappable(
-                    onTap: included
+                    onTap: included && !_selectedGroupIsDisabled
                         ? () => _editAmount(context, m)
                         : () {},
                     borderRadius: 8,
@@ -563,6 +608,7 @@ class _SplitExpenseSheetState extends State<SplitExpenseSheet> {
           Button(
             label: "confirm".tr(),
             disabled: _selectedGroup == null ||
+                _selectedGroupIsDisabled ||
                 _payerMemberId == null ||
                 _includedMembers.isEmpty ||
                 (_sumIncluded() - _splitTotal).abs() > _splitEpsilon,

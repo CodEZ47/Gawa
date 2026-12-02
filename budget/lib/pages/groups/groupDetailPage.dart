@@ -2,6 +2,8 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/groups/groupBalancePage.dart';
+import 'package:budget/pages/groups/groups_layout.dart';
+import 'package:budget/services/firestore_sync_service.dart';
 import 'package:budget/services/group_balance_logic.dart';
 import 'package:budget/services/group_member_crypto.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -20,6 +22,7 @@ import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 class GroupDetailPage extends StatefulWidget {
   const GroupDetailPage({
@@ -37,6 +40,7 @@ class GroupDetailPage extends StatefulWidget {
 
 class _GroupDetailPageState extends State<GroupDetailPage> {
   bool dragDownToDismissEnabled = true;
+  String? _myDeviceHmacForGroup;
 
   String? _currentMemberId(List<GroupMember> members) {
     for (final m in members) {
@@ -48,6 +52,25 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   @override
   void initState() {
     super.initState();
+    _primeDeviceHmac();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final g = await (database.select(database.groups)
+            ..where((t) => t.id.equals(widget.groupId)))
+          .getSingleOrNull();
+      if (!mounted || g == null) return;
+      await FirestoreSyncService.instance.initialize();
+      if (!FirestoreSyncService.instance.isReady) {
+        debugPrint(
+          '[GawaSync] GroupDetailPage: skip subscribe (Firestore not ready) groupKey=${g.groupKey}',
+        );
+        return;
+      }
+      await FirestoreSyncService.instance.subscribeToGroup(g.groupKey);
+      debugPrint(
+        '[GawaSync] GroupDetailPage subscribed listeners groupKey=${g.groupKey} localId=${g.id}',
+      );
+      await _logGroupDetailDebugStats();
+    });
     if (widget.highlightInviteKey) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -64,14 +87,212 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
     }
   }
 
+  Future<void> _logGroupDetailDebugStats() async {
+    final g = await (database.select(database.groups)
+          ..where((t) => t.id.equals(widget.groupId)))
+        .getSingleOrNull();
+    if (g == null || !mounted) return;
+    final mems = await (database.select(database.groupMembers)
+          ..where((m) => m.groupId.equals(widget.groupId)))
+        .get();
+    final rawExp = await (database.select(database.sharedExpenses)
+          ..where((s) => s.groupId.equals(widget.groupId)))
+        .get();
+    final distinctTx = rawExp.map((e) => e.transactionId).toSet();
+    var withLocalTx = 0;
+    for (final pk in distinctTx) {
+      if (await database.tryGetTransactionFromPk(pk) != null) {
+        withLocalTx++;
+      }
+    }
+    debugPrint(
+      '[GawaSync] GroupDetailPage debug localGroup.id=${g.id} groupKey=${g.groupKey} '
+      'localMembers=${mems.length} rawSharedExpenses=${rawExp.length} '
+      'distinctTxInExpenses=${distinctTx.length} withLocalTransactionRow=$withLocalTx',
+    );
+  }
+
+  Future<void> _primeDeviceHmac() async {
+    final g = await (database.select(database.groups)
+          ..where((t) => t.id.equals(widget.groupId)))
+        .getSingleOrNull();
+    if (!mounted || g == null) return;
+    final raw = await rawDeviceIdForGroupHash();
+    if (!mounted) return;
+    final h = hmacSha256HexForDevice(g.groupKey, raw);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _myDeviceHmacForGroup = h;
+      });
+    });
+  }
+
+  Future<void> _manualCloudSync() async {
+    final g = await (database.select(database.groups)
+          ..where((t) => t.id.equals(widget.groupId)))
+        .getSingleOrNull();
+    if (!mounted || g == null) return;
+    await FirestoreSyncService.instance.initialize();
+    if (!FirestoreSyncService.instance.isReady) {
+      openSnackbar(
+        SnackbarMessage(
+          title: "gawa-join-firebase-not-ready".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.cloud_off_outlined
+              : Icons.cloud_off_rounded,
+        ),
+      );
+      return;
+    }
+    final r = await FirestoreSyncService.instance.syncGroupDownOnce(g.groupKey);
+    if (!mounted) return;
+    await _logGroupDetailDebugStats();
+    openSnackbar(
+      SnackbarMessage(
+        title: "gawa-sync-now-result".tr(
+          namedArgs: {
+            'm': '${r.membersApplied}',
+            't': '${r.transactionsApplied}',
+            'e': '${r.expensesApplied}',
+          },
+        ),
+        description:
+            r.errors.isEmpty ? null : r.errors.take(3).join('\n'),
+        icon: appStateSettings["outlinedIcons"]
+            ? Icons.sync_outlined
+            : Icons.sync_rounded,
+      ),
+    );
+    setState(() {});
+  }
+
+  String _trDisableReason(String? code) {
+    switch (code) {
+      case 'not-settled':
+        return 'gawa-disable-group-not-settled'.tr();
+      case 'not-owner':
+        return 'gawa-disable-group-not-owner'.tr();
+      case 'firebase-offline':
+        return 'gawa-disable-group-offline'.tr();
+      case 'already-disabled':
+        return 'gawa-disable-group-already'.tr();
+      default:
+        return 'gawa-disable-group-error'.tr();
+    }
+  }
+
+  Future<void> _confirmAndDisableGroup(Group group) async {
+    final members = await (database.select(database.groupMembers)
+          ..where((t) => t.groupId.equals(widget.groupId)))
+        .get();
+    final expenses =
+        await database.getSharedExpensesForGroupId(widget.groupId);
+    if (!GroupBalanceLogic.isGroupFullySettledForSoftDisable(
+      members: members,
+      groupExpenses: expenses,
+    )) {
+      if (!mounted) return;
+      openSnackbar(
+        SnackbarMessage(
+          title: 'gawa-disable-group-not-settled'.tr(),
+          icon: appStateSettings['outlinedIcons']
+              ? Icons.info_outline
+              : Icons.info_rounded,
+        ),
+      );
+      return;
+    }
+
+    final ok = await openBottomSheet(
+      context,
+      PopupFramework(
+        title: 'gawa-disable-group-title'.tr(),
+        subtitle: 'gawa-disable-group-body'.tr(),
+        child: Row(
+          children: [
+            Expanded(
+              child: Button(
+                label: 'cancel'.tr(),
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                textColor:
+                    Theme.of(context).colorScheme.onSecondaryContainer,
+                onTap: () => popRoute(context),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Button(
+                label: 'gawa-disable-group-confirm'.tr(),
+                color: Theme.of(context).colorScheme.errorContainer,
+                textColor: Theme.of(context).colorScheme.onErrorContainer,
+                onTap: () => popRoute(context, true),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    final err =
+        await FirestoreSyncService.instance.trySoftDisableGroupForOwner(
+      group.groupKey,
+    );
+    if (!mounted) return;
+    if (err != null) {
+      openSnackbar(
+        SnackbarMessage(
+          title: _trDisableReason(err),
+          icon: appStateSettings['outlinedIcons']
+              ? Icons.warning_amber_outlined
+              : Icons.warning_amber_rounded,
+        ),
+      );
+    } else {
+      openSnackbar(
+        SnackbarMessage(
+          title: 'gawa-disable-group-success'.tr(),
+          icon: appStateSettings['outlinedIcons']
+              ? Icons.check_circle_outline
+              : Icons.check_circle_rounded,
+        ),
+      );
+    }
+  }
+
+  Future<String?> _promptYourNameInGroup() async {
+    final r = await openBottomSheet(
+      context,
+      popupWithKeyboard: true,
+      PopupFramework(
+        title: "gawa-add-device-name-title".tr(),
+        subtitle: "gawa-add-device-name-subtitle".tr(),
+        child: const _AddDeviceNameSheet(),
+      ),
+    );
+    final t = r is String ? r.trim() : null;
+    if (t == null || t.isEmpty) return null;
+    return t;
+  }
+
   Future<void> _addThisDevice(Group group) async {
+    await FirestoreSyncService.instance.initialize();
+    if (FirestoreSyncService.instance.isReady) {
+      await FirestoreSyncService.instance.reconcileCurrentDeviceMemberFlag(
+        localRowId: widget.groupId,
+        groupKey: group.groupKey,
+      );
+    }
+
     final raw = await rawDeviceIdForGroupHash();
     final hash = hmacSha256HexForDevice(group.groupKey, raw);
-    final label = await getDeviceInfo();
 
+    // This device is already in the group iff it is flagged current — never
+    // match another member by deviceIdHash alone (avoids conflating people).
     final existing = await (database.select(database.groupMembers)
           ..where((t) => t.groupId.equals(widget.groupId))
-          ..where((t) => t.deviceIdHash.equals(hash)))
+          ..where((t) => t.isCurrentDevice.equals(true)))
         .getSingleOrNull();
 
     final members = await (database.select(database.groupMembers)
@@ -98,8 +319,15 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
           ),
         );
       }
+      await FirestoreSyncService.instance.pushMember(group.groupKey);
+      await FirestoreSyncService.instance.pushAllGroupMembers(group.groupKey);
+      await FirestoreSyncService.instance
+          .pushAllGroupExpensesAndTransactions(group.groupKey);
       return;
     }
+
+    final displayName = await _promptYourNameInGroup();
+    if (!mounted || displayName == null) return;
 
     for (final m in members) {
       await (database.update(database.groupMembers)
@@ -112,8 +340,9 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
     }
     await database.into(database.groupMembers).insert(
           GroupMembersCompanion.insert(
+            id: Value(uuid.v4()),
             groupId: widget.groupId,
-            name: label,
+            name: displayName,
             deviceIdHash: hash,
             isCurrentDevice: const Value(true),
           ),
@@ -128,26 +357,32 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
         ),
       );
     }
-  }
-
-  Future<void> _openAddMemberByName() async {
-    await openBottomSheet(
-      context,
-      PopupFramework(
-        title: "gawa-add-member-manual-title".tr(),
-        child: _ManualMemberForm(groupId: widget.groupId),
-      ),
-    );
+    await FirestoreSyncService.instance.pushMember(group.groupKey);
+    await FirestoreSyncService.instance.pushAllGroupMembers(group.groupKey);
+    await FirestoreSyncService.instance
+        .pushAllGroupExpensesAndTransactions(group.groupKey);
   }
 
   @override
   Widget build(BuildContext context) {
     return PageFramework(
       horizontalPaddingConstrained: true,
+      getExtraHorizontalPadding: (_) => 13,
       dragDownToDismiss: true,
       dragDownToDismissEnabled: dragDownToDismissEnabled,
       title: "gawa-group-details".tr(),
       scrollToTopButton: true,
+      actions: [
+        IconButton(
+          tooltip: "gawa-sync-now".tr(),
+          icon: Icon(
+            appStateSettings["outlinedIcons"]
+                ? Icons.sync_outlined
+                : Icons.sync_rounded,
+          ),
+          onPressed: _manualCloudSync,
+        ),
+      ],
       slivers: [
         StreamBuilder<List<Group>>(
           stream: (database.select(database.groups)
@@ -158,10 +393,7 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
             if (groups.isEmpty) {
               return SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 22,
-                    vertical: 20,
-                  ),
+                  padding: GawaGroupsLayout.emptyStatePadding,
                   child: TextFont(
                     text: "gawa-group-not-found".tr(),
                     fontSize: 16,
@@ -171,10 +403,7 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
             }
             final group = groups.first;
             return SliverToBoxAdapter(
-              child: Padding(
-                padding:
-                    const EdgeInsetsDirectional.symmetric(horizontal: 22),
-                child: Column(
+              child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 8),
@@ -184,6 +413,16 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                       fontWeight: FontWeight.bold,
                     ),
                     const SizedBox(height: 12),
+                    if (group.disabledAt != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(bottom: 12),
+                        child: TextFont(
+                          text: 'gawa-group-disabled-banner'.tr(),
+                          fontSize: 13,
+                          textColor: getColor(context, 'textLight'),
+                          maxLines: 6,
+                        ),
+                      ),
                     StreamBuilder<List<SharedExpense>>(
                     stream: database.watchSharedExpensesForGroupId(
                         widget.groupId),
@@ -304,55 +543,103 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                       );
                     },
                   ),
-                  TextFont(
-                    text: "gawa-invite-key-label".tr(),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  const SizedBox(height: 6),
-                  Tappable(
-                    onTap: () => copyToClipboard(
-                      group.groupKey,
-                      customSnackbarDescription:
-                          "gawa-invite-key-copied".tr(),
+                  if (group.disabledAt == null) ...[
+                    TextFont(
+                      text: "gawa-invite-key-label".tr(),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
-                    color: getColor(context, "lightDarkAccentHeavyLight"),
-                    borderRadius: 12,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
+                    const SizedBox(height: 6),
+                    Tappable(
+                      onTap: () => copyToClipboard(
+                        group.groupKey,
+                        customSnackbarDescription:
+                            "gawa-invite-key-copied".tr(),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextFont(
-                              text: group.groupKey,
-                              fontSize: 14,
-                              letterSpacing: 0.3,
-                              maxLines: 4,
+                      color: getColor(context, "lightDarkAccentHeavyLight"),
+                      borderRadius: 12,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextFont(
+                                text: group.groupKey,
+                                fontSize: 14,
+                                letterSpacing: 0.3,
+                                maxLines: 4,
+                              ),
                             ),
-                          ),
-                          Icon(
-                            appStateSettings["outlinedIcons"]
-                                ? Icons.copy_outlined
-                                : Icons.copy_rounded,
-                            size: 20,
-                          ),
-                        ],
+                            Icon(
+                              appStateSettings["outlinedIcons"]
+                                  ? Icons.copy_outlined
+                                  : Icons.copy_rounded,
+                              size: 20,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  Button(
-                    label: "gawa-add-this-device".tr(),
-                    onTap: () => _addThisDevice(group),
-                  ),
-                  const SizedBox(height: 10),
-                  Button(
-                    label: "gawa-add-member-manual".tr(),
-                    onTap: _openAddMemberByName,
-                  ),
+                    const SizedBox(height: 10),
+                    Button(
+                      label: "gawa-share-invite-button".tr(),
+                      icon: appStateSettings["outlinedIcons"]
+                          ? Icons.share_outlined
+                          : Icons.share_rounded,
+                      onTap: () async {
+                        await Share.share(
+                          "gawa-share-invite-text".tr(
+                            namedArgs: {'groupKey': group.groupKey},
+                          ),
+                        );
+                      },
+                      color: Theme.of(context).colorScheme.secondaryContainer,
+                      textColor:
+                          Theme.of(context).colorScheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF2E7D32),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextFont(
+                            text: "gawa-firestore-sync-status".tr(),
+                            fontSize: 13,
+                            textColor: getColor(context, "textLight"),
+                            maxLines: 2,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_myDeviceHmacForGroup != null &&
+                        (group.ownerDeviceIdHash ?? '') ==
+                            _myDeviceHmacForGroup) ...[
+                      const SizedBox(height: 12),
+                      Button(
+                        label: 'gawa-disable-group-button'.tr(),
+                        color: Theme.of(context).colorScheme.errorContainer,
+                        textColor:
+                            Theme.of(context).colorScheme.onErrorContainer,
+                        onTap: () => _confirmAndDisableGroup(group),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    Button(
+                      label: "gawa-add-this-device".tr(),
+                      onTap: () => _addThisDevice(group),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   TextFont(
                     text: "gawa-members-header".tr(),
@@ -399,7 +686,6 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                   const SizedBox(height: 40),
                 ],
               ),
-              ),
             );
           },
         ),
@@ -408,17 +694,24 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   }
 }
 
-class _ManualMemberForm extends StatefulWidget {
-  const _ManualMemberForm({required this.groupId});
-
-  final String groupId;
+/// Uses [ValueListenableBuilder] so the confirm button updates without
+/// [setState] on every keystroke. The sheet owns the controller so it is not
+/// disposed while the route is still tearing down.
+class _AddDeviceNameSheet extends StatefulWidget {
+  const _AddDeviceNameSheet();
 
   @override
-  State<_ManualMemberForm> createState() => _ManualMemberFormState();
+  State<_AddDeviceNameSheet> createState() => _AddDeviceNameSheetState();
 }
 
-class _ManualMemberFormState extends State<_ManualMemberForm> {
-  final TextEditingController _controller = TextEditingController();
+class _AddDeviceNameSheetState extends State<_AddDeviceNameSheet> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
 
   @override
   void dispose() {
@@ -426,55 +719,53 @@ class _ManualMemberFormState extends State<_ManualMemberForm> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    final name = _controller.text.trim();
-    if (name.isEmpty) return;
-    await database.into(database.groupMembers).insert(
-          GroupMembersCompanion.insert(
-            groupId: widget.groupId,
-            name: name,
-            deviceIdHash: 'pending',
-            isCurrentDevice: const Value(false),
-          ),
-        );
-    if (mounted) {
-      popRoute(context);
-      openSnackbar(
-        SnackbarMessage(
-          title: "gawa-member-added".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.person_add_outlined
-              : Icons.person_add_rounded,
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextInput(
-            controller: _controller,
-            labelText: "gawa-member-name".tr(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.badge_outlined
-                : Icons.badge_rounded,
-            onChanged: (_) => setState(() {}),
-            padding: EdgeInsetsDirectional.zero,
-          ),
-          const SizedBox(height: 16),
-          Button(
-            label: "add".tr(),
-            onTap: _submit,
-            disabled: _controller.text.trim().isEmpty,
-          ),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextInput(
+          controller: _controller,
+          labelText: "gawa-add-device-name-label".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.badge_outlined
+              : Icons.badge_rounded,
+          padding: EdgeInsetsDirectional.zero,
+        ),
+        const SizedBox(height: 16),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _controller,
+          builder: (context, value, _) {
+            final ok = value.text.trim().isNotEmpty;
+            return Row(
+              children: [
+                Expanded(
+                  child: Button(
+                    label: "cancel".tr(),
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    textColor:
+                        Theme.of(context).colorScheme.onSecondaryContainer,
+                    onTap: () => popRoute(context),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Button(
+                    label: "confirm".tr(),
+                    onTap: ok
+                        ? () {
+                            popRoute(context, value.text.trim());
+                          }
+                        : () {},
+                    disabled: !ok,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

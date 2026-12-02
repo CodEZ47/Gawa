@@ -50,6 +50,7 @@ class HomePageGawaGroupBalances extends StatelessWidget {
                   double totalOwed = 0;
                   int groupsWithOwed = 0;
                   for (final g in groups) {
+                    if (g.disabledAt != null) continue;
                     final me = _meIdForGroup(g.id, members);
                     if (me == null) continue;
                     final inGroup = members.where((m) => m.groupId == g.id);

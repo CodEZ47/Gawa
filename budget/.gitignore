@@ -1,6 +1,10 @@
 # Miscellaneous
 *.class
 *.log
+
+# Session logs (app writes here on desktop debug; see lib/struct/app_file_logger.dart)
+logs/*
+!logs/.gitkeep
 *.pyc
 *.swp
 .DS_Store

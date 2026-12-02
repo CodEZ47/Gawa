@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:budget/functions.dart';
+import 'package:budget/struct/app_file_logger.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -33,6 +35,10 @@ class LogService {
       }
     }
 
+    if (AppFileLogger.instance.enabled) {
+      AppFileLogger.instance.writeLine(message);
+    }
+
     Zone.root.run(() {
       print(message);
     });
@@ -50,7 +56,16 @@ captureLogs(Function body) {
     () async {
       await body();
     },
-    (error, stackTrace) {},
+    (error, stackTrace) {
+      final msg =
+          'Zone uncaught: $error\n${stackTrace.toString()}';
+      if (AppFileLogger.instance.enabled) {
+        AppFileLogger.instance.writeLine(msg);
+      }
+      Zone.root.run(() {
+        print(msg);
+      });
+    },
     zoneSpecification: ZoneSpecification(
       print: (Zone self, ZoneDelegate parent, Zone zone, String message) {
         logService.log(message);

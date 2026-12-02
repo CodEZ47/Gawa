@@ -116,6 +116,33 @@ class GroupBalanceLogic {
     return t;
   }
 
+  /// True when no member is owed money and no member owes money (same bar as the
+  /// per-member balance cards, applied to everyone).
+  static bool isGroupFullySettledForSoftDisable({
+    required Iterable<GroupMember> members,
+    required Iterable<SharedExpense> groupExpenses,
+  }) {
+    for (final m in members) {
+      if (reimbursableOwedToMe(
+            me: m.id,
+            membersInGroup: members,
+            groupExpenses: groupExpenses,
+          ) >
+          eps) {
+        return false;
+      }
+      if (totalYouOweOthers(
+            me: m.id,
+            membersInGroup: members,
+            groupExpenses: groupExpenses,
+          ) >
+          eps) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// Applies a **partial or full** payment for [memberId]'s unsettled shares in [groupId]:
   /// each unsettled line is multiplied by `(1 - pay/totalUnsettled)`; lines that reach
   /// ~0 are marked `settled: true`. Inserts a settlement [Transaction] with [categoryFk].
@@ -128,6 +155,11 @@ class GroupBalanceLogic {
     required String settlementNote,
     required bool income,
   }) async {
+    final groupRow = await (database.select(database.groups)
+          ..where((g) => g.id.equals(groupId)))
+        .getSingleOrNull();
+    if (groupRow?.disabledAt != null) return;
+
     final expenses = await database.getSharedExpensesForGroupId(groupId);
     final totalUnsettled = totalUnsettledForMemberInGroup(memberId, expenses);
     if (totalUnsettled <= eps) return;

@@ -4973,6 +4973,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema46 schema) from46To47,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from47To48,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from48To49,
+  required Future<void> Function(i1.Migrator m, Schema46 schema) from49To50,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -5058,6 +5059,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator48 = i1.Migrator(database, schema48);
         await from48To49(migrator48, schema48);
         return 49;
+      case 49:
+        final schema49 = Schema46(database: database);
+        final migrator49 = i1.Migrator(database, schema49);
+        await from49To50(migrator49, schema49);
+        return 50;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -5081,6 +5087,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema46 schema) from46To47,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from47To48,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from48To49,
+  required Future<void> Function(i1.Migrator m, Schema46 schema) from49To50,
 }) =>
     i0.VersionedSchema.stepByStepHelper(
         step: migrationSteps(
@@ -5100,4 +5107,5 @@ i1.OnUpgrade stepByStep({
       from46To47: from46To47,
       from47To48: from47To48,
       from48To49: from48To49,
+      from49To50: from49To50,
     ));
