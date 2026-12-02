@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 abstract final class GawaBranding {
   static const String logoAsset = 'assets/branding/gawa_logo.png';
 
+  /// Support / contact email shown in About and Settings.
+  /// TODO_GAWA_SUPPORT_EMAIL: replace with Gawa's real support address
+  /// (the upstream Cashew developer's address was removed).
+  static const String supportEmail = 'TODO_GAWA_SUPPORT_EMAIL';
+
   static const Color primary = Color(0xFFB3522E);
   static const Color primaryDeep = Color(0xFF482319);
   static const Color accentGold = Color(0xFFFFC145);
