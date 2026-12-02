@@ -170,7 +170,7 @@ This repository contains, bundled in, modified versions of the discontinued pack
 
 ## Translations
 
-The translations are available here: https://docs.google.com/spreadsheets/d/1QQqt28cmrby6JqxLm-oxUXCuM3alniLJ6IRhcPJDOtk/edit?usp=sharing. If you would like to help translate, please reach out on email: TODO_GAWA_SUPPORT_EMAIL
+The translations are available here: https://docs.google.com/spreadsheets/d/1QQqt28cmrby6JqxLm-oxUXCuM3alniLJ6IRhcPJDOtk/edit?usp=sharing. If you would like to help translate, please reach out on email: support@gawa
 
 ### To Update Translations
 

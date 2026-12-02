@@ -52,6 +52,6 @@ Personal (non-shared) transactions, SMS rules, and SMS-derived drafts stay **on 
 
 Upstream Cashew identities were removed and replaced with clearly marked placeholders. Search for `TODO_GAWA_` (and `TODO-GAWA-` in `Info.plist`):
 
-- `TODO_GAWA_SUPPORT_EMAIL`: `budget/lib/branding.dart` (`GawaBranding.supportEmail`), `README.md`, `.github/ISSUE_TEMPLATE/*.md`
+- Support email `support@gawa` (placeholder, **not a working mailbox**): `budget/lib/branding.dart` (`GawaBranding.supportEmail`), `README.md`, `.github/ISSUE_TEMPLATE/*.md`
 - `TODO_GAWA_GOOGLE_IOS_CLIENT_ID`: `budget/lib/google_sign_in_config.dart`, `budget/ios/Runner/Info.plist`
 - `TODO_GAWA_GOOGLE_WEB_CLIENT_ID`: `budget/web/index.html`

@@ -197,6 +197,7 @@
   "gawa-home-reimbursements-title": "Group splits",
   "gawa-home-reimbursements": "You are owed {amount} across {count} groups",
   "gawa-home-reimbursements-none": "No reimbursable group balances right now",
+  "gawa-based-on-cashew": "Based on Cashew by James",
   "split-with-group": "Split with group",
   "split-with-group-configured": "Split: {group}",
   "split-expense-remove-on-save": "Split will be removed when you save",

@@ -1,6 +1,15 @@
 # Debug-only Android build + secret scan.
-# No secrets, no signing keys, no deploy steps. The debug APK is signed with the
-# throwaway debug keystore that the Android Gradle plugin generates on the runner.
+#
+# The debug APK produced here is FOR TESTING ONLY. Each CI run happens on a
+# fresh runner, where the Android Gradle plugin generates a new random debug
+# signing key. Every run's APK is therefore signed with a different key and
+# will NOT install over a previously installed build (uninstall the old one
+# first; this also deletes the app's local data).
+#
+# Release builds are not made here: they are built and signed locally with the
+# single Gawa release key, which is never committed or uploaded to CI.
+#
+# No secrets, no signing keys, no deploy steps.
 name: Android debug build
 
 on:

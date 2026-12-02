@@ -27,6 +27,10 @@ import 'package:budget/branding.dart';
 import 'package:budget/colors.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
+/// Upstream project Gawa is based on (GPL-3.0). Keep this credit and the
+/// licenses page ("view-licenses-and-legalese") to preserve upstream notices.
+const String cashewUpstreamRepoUrl = "https://github.com/jameskokoska/Cashew";
+
 class AboutPage extends StatefulWidget {
   const AboutPage({Key? key}) : super(key: key);
 
@@ -106,6 +110,7 @@ class AboutPageState extends State<AboutPage> {
           ),
         ),
       ),
+      // Gawa contact
       Padding(
         padding:
             const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
@@ -124,14 +129,14 @@ class AboutPageState extends State<AboutPage> {
             child: Column(
               children: [
                 TextFont(
-                  text: "lead-developer".tr(),
+                  text: "contact".tr(),
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   textAlign: TextAlign.center,
                   maxLines: 5,
                 ),
                 TextFont(
-                  text: "James",
+                  text: globalAppName,
                   fontSize: 29,
                   fontWeight: FontWeight.bold,
                   textColor: Theme.of(context).colorScheme.onPrimaryContainer,
@@ -143,6 +148,43 @@ class AboutPageState extends State<AboutPage> {
                   fontSize: 16,
                   textAlign: TextAlign.center,
                   maxLines: 5,
+                  textColor: getColor(context, "textLight"),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      // Upstream credit (Gawa is a fork of Cashew, GPL-3.0). Links to the
+      // upstream repository; intentionally shows no contact email.
+      Padding(
+        padding:
+            const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
+        child: Tappable(
+          onTap: () {
+            openUrl(cashewUpstreamRepoUrl);
+          },
+          color: containerColor,
+          borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 13, vertical: 15),
+            child: Column(
+              children: [
+                TextFont(
+                  text: "gawa-based-on-cashew".tr(),
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  textColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                  textAlign: TextAlign.center,
+                  maxLines: 5,
+                ),
+                SizedBox(height: 3),
+                TextFont(
+                  text: "github.com/jameskokoska/Cashew",
+                  fontSize: 14,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
                   textColor: getColor(context, "textLight"),
                 ),
               ],

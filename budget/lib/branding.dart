@@ -5,9 +5,12 @@ abstract final class GawaBranding {
   static const String logoAsset = 'assets/branding/gawa_logo.png';
 
   /// Support / contact email shown in About and Settings.
-  /// TODO_GAWA_SUPPORT_EMAIL: replace with Gawa's real support address
-  /// (the upstream Cashew developer's address was removed).
-  static const String supportEmail = 'TODO_GAWA_SUPPORT_EMAIL';
+  ///
+  /// PLACEHOLDER: `support@gawa` is not a real mailbox (there is no `gawa`
+  /// mail domain), so mail sent to it will NOT be received. Replace it with
+  /// Gawa's real support address before release. (The upstream Cashew
+  /// developer's address was removed on purpose.)
+  static const String supportEmail = 'support@gawa';
 
   static const Color primary = Color(0xFFB3522E);
   static const Color primaryDeep = Color(0xFF482319);
