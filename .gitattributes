@@ -1,0 +1,17 @@
+# Normalize line endings: text files are stored with LF in the repository.
+* text=auto
+
+# Always LF in the working tree too (same bytes on Windows, macOS, Linux and CI).
+*.md     text eol=lf
+*.sql    text eol=lf
+*.dart   text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.toml   text eol=lf
+*.sh     text eol=lf
+*.kt     text eol=lf
+*.gradle text eol=lf
+
+# Windows scripts need CRLF.
+*.bat    text eol=crlf
+*.cmd    text eol=crlf
