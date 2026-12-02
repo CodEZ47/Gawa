@@ -19,7 +19,7 @@ Read first: [`SECURITY_NOTES.md`](../SECURITY_NOTES.md). Its rules are requireme
 | Settlements | `applyMemberSettlement` **scales down** a member's unsettled split amounts and adds a personal transaction in category `gawa-settlement` | History is destroyed; no settlement record that others can see. |
 | Balances | Pairwise netting over a gross matrix (`group_balance_logic.dart`) | No group-wide simplification. |
 | Sync | `firestore_sync_service.dart` (1,418 lines) pushes **whole `Transaction.toJson()` rows**, including `note` (raw SMS for SMS drafts) | Breaks SECURITY_NOTES §3. The Firebase project is deleted, so this code no longer works. |
-| App identity | `applicationId "com.budget.tracker_app"`: **this is upstream Cashew's Play Store package name** | Gawa can't be published under it, and it can't change after release-signed builds are in people's hands. See §12.1. |
+| App identity | `com.budget.tracker_app` is upstream Cashew's Play Store package name. **P0 changes it to `io.github.codez47.gawa`** (Android `applicationId` and iOS bundle ID) | Gawa can then be installed alongside Cashew. The ID is permanent from the first release-signed build. See §12.1. |
 
 There is **no server data to migrate**: the Firebase project is gone. The group feature was never released, so old local groups are retired (§3.5).
 
@@ -506,7 +506,7 @@ create table public.settlements (
 );
 create index settlements_group_upd on public.settlements (group_id, updated_at);
 ```
-**Forgiveness (decided):** the member who is owed can **forgive** all or part of a debt. It's recorded as `kind = 'forgiveness'` and appears in the activity log ("Alice forgave Bob 5,000 RWF"). For balances it counts exactly like a payment. In the personal ledger it moves no cash (§9.4). Only the **creditor** can record a forgiveness, or an admin when the creditor is a placeholder with no account. `save_settlement` checks that the amount is no more than what the debtor currently owes the creditor.
+**Forgiveness (decided):** the member who is owed can **forgive** all or part of a debt. It's recorded as `kind = 'forgiveness'` and appears in the activity log ("Alice forgave Bob 5,000 RWF"). For balances it counts exactly like a payment. In the personal ledger it moves no cash (§9.4). Only the **creditor** can record a forgiveness, or the group **owner or an admin** when the creditor is a placeholder with no account (D19). That case is logged **on behalf of** the placeholder: the `settlement.forgiven` activity row has `actor_id` = the admin and `summary.on_behalf_of` = the placeholder's display name, shown as "Alice forgave Bob 5,000 RWF on behalf of Grandma". `created_by` on the settlement is the admin, so the record always traces to a real account. `save_settlement` checks that the amount is no more than what the debtor currently owes the creditor.
 
 #### `activity` (append-only feed, written only by triggers)
 ```sql
@@ -520,7 +520,7 @@ create table public.activity (
   -- member.joined | member.added | member.left | member.removed | member.role_changed
   -- group.created | group.updated | group.archived | group.unarchived
   entity_id   uuid,
-  summary     jsonb not null default '{}'::jsonb,   -- only title, amount_minor, currency, display names
+  summary     jsonb not null default '{}'::jsonb,   -- only title, amount_minor, currency, display names (incl. on_behalf_of)
   created_at  timestamptz not null default now()
 );
 create index activity_group_id on public.activity (group_id, id desc);
@@ -1422,13 +1422,13 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 | `homePage/homePageGawaGroupBalances.dart` | from the cache |
 | `widgets/transactionEntry/transactionEntry.dart` | "Shared · group" chip |
 | `tables.dart` | v51 tables; Settlement excluded from totals (P2-a) |
-| `budget/android/app/build.gradle` | **new `applicationId`** (§12.1), before the first release-signed build |
+| `budget/android/app/build.gradle` | new `applicationId` `io.github.codez47.gawa` (§12.1), in P0 |
 
 ### 10.4 Phases (each one leaves the app building and working)
 
 | Phase | Contents |
 |---|---|
-| **P0: Distribution setup** (now, before any release APK goes to testers) | Decide and change `applicationId` (§12.1, Q1). Create the release keystore and back it up (§12.3). Build the first release APK locally. Testers uninstall the old build once and install it. |
+| **P0: Distribution setup** (now, before any release APK goes to testers) | **Code part (in the repo):** `applicationId` and iOS bundle ID changed to `io.github.codez47.gawa` (§12.1); hard-coded package names updated; the `google-services` Gradle plugin and `google-services.json` removed, with Firebase initialization failing gracefully. **Your part:** create the release keystore and back it up (§12.3), and build the first release APK locally. Testers uninstall the old build once and install the new one; Gawa can now be installed next to Cashew. |
 | **P1: Server** | `supabase/` migrations (§4–7) + pgTAP tests passing locally (`supabase start`, `supabase test db`), **including the server-side privacy tests (§2.4)**, plus a CI job that runs them. Frankfurt **dev** project. Keepalive workflow (§10.5). No app changes. |
 | **P2: Foundation** | **Prerequisites first:** **(a)** add `isExcludedFromTotals(categoryPk)` = `{"0", SettlementCategory.categoryPk}`. Audit the 33 `"0"` checks (`tables.dart` ×6, `addCategoryPage.dart` ×10, `addTransactionPage.dart` ×6, `homePageLineGraph.dart` ×2, `upcomingTransactionsFunctions.dart` ×3, `selectedTransactionsAppBar.dart` ×3, `editCategoriesPage.dart`, `transactionEntries.dart`, `transactionEntryAmount.dart`). Switch **only the ones that compute spending or income totals** (budgets, home graphs, wallet summaries, category totals). Settlement stays a normal, visible, editable category; it doesn't get "0"'s balance-correction UI. Add tests for the totals. **(b)** Generate proper Drift schema snapshots for **v47–v50** (`dart run drift_dev schema dump` per version, then `schema steps`) and fix `schema_versions.dart`, which reuses `Schema46` for steps 47–50. Add migration tests. **Then:** `supabase_flutter`; config via `--dart-define-from-file`; auth (sign-in screen with the Terms / Privacy Policy line) + account pages; Drift **v51**; sync/outbox/pure services with unit tests, **including the "personal data never sent" Dart test (§2.4)**; hidden debug screen showing the cache. Old group screens are untouched. |
 | **P3: New groups** | Rebuild the group screens on the cache; invites; settle-up, forgive, undo, history; `SharedLedgerService`; SMS → split flow; category mapping. Behind the setting `useCloudGroups`, which becomes the default when P3 is done. Friends start using it. |
@@ -1557,7 +1557,7 @@ More test files are needed for:
 - an archived group rejecting writes;
 - a member being unable to change `role`, `status`, `archived_at`, or `currency` once the group has expenses;
 - a settlement by someone who neither paid nor received it being rejected;
-- **forgiveness only by the creditor** (or an admin for a placeholder), and never more than the debt;
+- **forgiveness only by the creditor** (or the owner/an admin for a placeholder creditor, with `summary.on_behalf_of` set in the activity row), and never more than the debt; an admin forgiving on behalf of a member **with** an account is rejected;
 - **leave/remove refused while the balance isn't 0**;
 - invite rate limiting, expiry, and single use, and a removed member being unable to reuse an old invite;
 - `save_expense` rejecting a `note` key, unbalanced totals, a currency mismatch, and an unknown category key;
@@ -1582,7 +1582,7 @@ Android identifies an app by its **application ID** (package name), and updates 
 - Gawa can never be published on Play under that ID.
 - A friend who also has Cashew installed can't install Gawa (same ID, different key).
 
-**Change it once, now, before any release-signed APK is shared** (`applicationId` in `budget/android/app/build.gradle`; `namespace` can stay). Changing it later would force every tester to uninstall and lose their local data. See Q1 for the choice of ID.
+**Decided (D18): `io.github.codez47.gawa`**, for both the Android `applicationId` and the iOS bundle ID. It is changed in P0, before any release-signed APK is shared, and **never changes again**: changing it later would force every tester to uninstall and lose their local data. The Kotlin `namespace`/package stays `com.budget.tracker_app`; it's only the code's package, not the installed app's identity. A domain bought later for email and App Links doesn't need to match the ID.
 
 ### 12.2 Why the release key must never change
 
@@ -1669,7 +1669,7 @@ Without `key.properties`, a **release** build fails instead of quietly using the
 The goal is that testers who sideloaded release APKs can **update through the Play Store** without reinstalling. For that, Play's **app signing key must be your existing key**:
 1. Play Console → create the app with the **same application ID** (§12.1).
 2. **App integrity → App signing →** choose to **use your existing key**: "Export and upload a key from Java keystore", using Google's **PEPK** tool and the encryption key Play provides. Do **not** let Google generate a new app signing key; that would break updates for every sideloaded install.
-3. **Upload key:** Play suggests a separate upload key (safer, and Google can reset it if it's lost). You can create one, or keep using the original key for uploads. Either way, **the app signing key stays your original key**.
+3. **Upload key (decided, D20): create a separate upload key** at launch, as a second keystore backed up the same way. Register it in Play Console as the upload key and sign every Play upload (`.aab`) with it; Google can reset it if it's ever lost. **The app signing key stays your original key**, held by Play from then on.
 4. **Check before the first release:**
    - [ ] Play Console's *App signing key certificate* **SHA-1 equals your keystore's SHA-1** (§12.4).
    - [ ] The application ID is identical, and `versionCode` is **higher** than every APK given to testers.
@@ -1689,7 +1689,7 @@ The goal is that testers who sideloaded release APKs can **update through the Pl
 | L4 | **Google client IDs** | Gawa's own OAuth clients (Android release + debug SHA-1s, Web), replacing every `TODO_GAWA_GOOGLE_*` placeholder. Needed for Google sign-in **and** for the Google Drive backup that protects personal data (§2.5). Sign in with Apple too if iOS ships. |
 | L5 | **Play Store account deletion** | In-app deletion **and** a public web page/URL to request deletion; listed in the Data safety form (§11.3). Required by Google Play for apps that create accounts. |
 | L6 | **Privacy Policy and Terms** | Gawa's own pages (the app still links to Cashew's `cashewapp.web.app/policy.html`). The Privacy Policy describes the privacy model (§2) accurately: group data on Supabase in Frankfurt, visible to group members; personal data local only; Google Drive backup in the user's own account; the processors (Supabase, Google, SMTP provider); retention; account deletion; contact. Linked from the sign-in screen (§3.4), the About page, and the Play listing; Data safety form consistent with it. Required by Google Play. |
-| L7 | **Final application ID + Play App Signing with the existing key** | §12.1 and §12.6 (the ID itself must be fixed **now**, in P0). |
+| L7 | **Play App Signing with the existing key + separate upload key** | §12.6. The application ID (`io.github.codez47.gawa`) was fixed in P0 (§12.1). |
 | L8 | **Prod project & config** | Separate prod Supabase project (Frankfurt); prod `.env`; RLS and privacy tests passing against it; Security Advisor clean. |
 | L9 | **Upstream links** | The "open source" link should point to **Gawa's** repository (GPL-3.0 requires offering Gawa's source to APK recipients). FAQ and other `cashewapp.web.app` links replaced. |
 
@@ -1716,13 +1716,12 @@ The goal is that testers who sideloaded release APKs can **update through the Pl
 | D13 | Members see **display names only** (§3.3) |
 | D14 | **Fixed shared category keys** mapped to local categories per device (§4.2) |
 | D15 | Title **pre-filled and editable**, never SMS text (§9.6) |
+| D18 | Application ID and iOS bundle ID: **`io.github.codez47.gawa`**; Kotlin namespace unchanged (§12.1) |
+| D19 | The group **owner or an admin** can forgive on behalf of a **placeholder** creditor, logged "on behalf of" (§4.4, §5.3) |
+| D20 | **Separate upload key** at launch; the original key stays the app signing key (§12.6) |
 
 ---
 
 ## 15. Open questions
 
-| # | Question | Recommendation |
-|---|---|---|
-| **Q1** | **Which application ID?** It must be decided before the first release APK (§12.1) and can never change afterwards. It should be a reverse domain you control or plan to own. | Pick the domain you intend to buy for support email and App Links (e.g. `gawa.rw` → `rw.gawa.app`) and use that. If no domain is decided yet, a neutral ID that's clearly yours (e.g. `io.github.codez47.gawa`) is safe and permanent. |
-| **Q2** | Should admins be able to forgive on behalf of a **placeholder** creditor, who has no account and can't act themselves? | **Yes** (as designed in §5.3), logged as "Admin forgave on behalf of <placeholder>". |
-| **Q3** | Play upload key: reuse the original key or create a separate upload key at launch? | **Separate upload key** (Google can reset it if it's lost); the app signing key stays the original (§12.6). |
+None open. Q1–Q3 were decided as D18–D20.
