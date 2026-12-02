@@ -149,7 +149,7 @@ select throws_ok(
 select * from finish();
 rollback;
 ```
-Also tested (in `rls_*` files): an `activity.summary` written by the triggers contains only `title`, `amount_minor`, `currency`, and display names.
+The exact privileges of every API role are tested in `privileges_test.sql` (§5.2). Also tested (in `rls_*` files): an `activity.summary` written by the triggers contains only `title`, `amount_minor`, `currency`, and display names.
 
 **App: Dart test** (`budget/test/privacy/personal_data_never_sent_test.dart`), run by the existing CI workflow (`flutter test`, added to the build job in P2):
 1. **Setup:** an in-memory Drift database with Cashew defaults. Insert personal data containing unique **canary strings**:
@@ -374,6 +374,8 @@ create table private.invite_attempts (
   success      boolean not null
 );
 create index invite_attempts_user_time on private.invite_attempts (user_id, attempted_at desc);
+alter table private.invite_attempts enable row level security;   -- no policies: only definer RPCs touch it
+revoke all on private.invite_attempts from public, anon, authenticated, service_role;
 ```
 
 #### `expenses`
@@ -647,8 +649,7 @@ begin
     if v_cur.version is distinct from p_base_version then
       return jsonb_build_object('status','conflict','server', private.expense_snapshot(v_id));
     end if;
-    insert into public.expense_revisions (expense_id, group_id, version, snapshot, replaced_by)
-    values (v_id, v_cur.group_id, v_cur.version, private.expense_snapshot(v_id), auth.uid());
+    perform private.write_expense_revision(v_id);      -- definer: snapshot built server-side
     update public.expenses set
       title = p_expense->>'title', amount_minor = (p_expense->>'amount_minor')::bigint,
       currency = p_expense->>'currency', category_key = p_expense->>'category_key',
@@ -693,12 +694,14 @@ end $$;
 ```
 `private.expense_snapshot(id)` builds the expense, payers, shares, and items as JSON from **allowlisted columns only**. `private.assert_split_method_rules` applies the rules listed at the end of §4.5.
 
+`private.write_expense_revision(id)` is **`security definer`**: it checks `private.can_write(group_id)` for the caller, builds the snapshot with `private.expense_snapshot`, and inserts the `expense_revisions` row with `replaced_by = auth.uid()`. `save_expense` runs as the caller, but `authenticated` has **no INSERT on `expense_revisions`** (§5.2), so a client can never write its own JSON into `snapshot` through the Data API. That keeps the privacy rule that JSON columns are only built by the server (§2.4).
+
 Other RPCs:
 
 | RPC | Mode | Notes |
 |---|---|---|
 | `create_group(id, name, color_hex, currency, my_display_name)` | definer | inserts the group plus the caller's `owner` membership |
-| `delete_expense` / `restore_expense` / `revert_expense` | invoker | soft delete, undo, and restoring a revision (writes a revision first) |
+| `delete_expense` / `restore_expense` / `revert_expense` | invoker | soft delete, undo, and restoring a revision (writes a revision first, via `private.write_expense_revision`) |
 | `save_settlement(payload, base_version, mutation_id)` / `delete_settlement` | invoker | validates `kind` rules and the amount ≤ current debt |
 | `leave_group(group_id)` | definer | **refused unless my net balance is 0** (§5.4); the owner must hand over ownership first |
 | `remove_member(member_id)` | definer | admins only; **refused unless that member's net is 0** |
@@ -784,29 +787,66 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select private.is_active_member(p_group_id) and private.group_is_writable(p_group_id)
 $$;
 
-revoke all on all functions in schema private from public, anon, authenticated;
+-- Policies and invoker RPCs run as the caller, so `authenticated` needs USAGE on `private`
+-- and EXECUTE on exactly the helpers they call. Nothing else in `private` (trigger functions
+-- need no EXECUTE grant: Postgres doesn't check it when a trigger fires).
+revoke all on schema private from public, anon, authenticated, service_role;
 grant usage on schema private to authenticated;
-grant execute on all functions in schema private to authenticated;
+revoke all on all functions in schema private from public, anon, authenticated, service_role;
+grant execute on function
+  private.my_member(uuid), private.is_active_member(uuid), private.is_any_member(uuid),
+  private.is_group_admin(uuid), private.group_is_writable(uuid), private.involved_in_expense(uuid),
+  private.my_left_at(uuid), private.shares_group_with(uuid), private.can_write(uuid),
+  private.expense_snapshot(uuid), private.assert_split_method_rules(uuid),
+  private.write_expense_revision(uuid)
+  to authenticated;
 ```
 
-### 5.2 Default privileges
+### 5.2 Privileges: explicit grants only
+
+**Project settings (dev, and the same for prod):** "Grant API access to new tables automatically" is **OFF**; "Enable RLS on new tables automatically" is **ON**. Migrations **don't rely on either setting**: the local stack (`supabase start`) and a re-created project may have different defaults, and the tests must pass in all of them. So every migration states its privileges itself:
+
+1. **RLS:** every table gets `alter table … enable row level security` in the migration that creates it, including `private` tables (§5.3).
+2. **Tables and views:** `revoke all on <object> from public, anon, authenticated, service_role`, then `grant` exactly the privileges listed below, **to `authenticated` only**. Use column-level grants where only some columns may change.
+3. **`anon` gets nothing**, except EXECUTE on `keepalive()` (§10.5), which the design requires.
+4. **`service_role` gets nothing.** It bypasses RLS but still needs grants, and no server code needs table access in v1. Account deletion uses the Auth admin API, and `profiles` goes through `on delete cascade`. If server code ever needs a grant, add it explicitly, with a comment, and to the grants test.
+5. **Functions:** Postgres grants EXECUTE on every new function to `PUBLIC` by default, **whatever the Supabase setting says**. Every migration that creates a function revokes it from `public, anon, authenticated, service_role` and then grants EXECUTE by name (§5.1, below).
+6. **Sequences:** no grants. Identity columns (`activity.id`, `expense_revisions.id`) are filled only by `security definer` code: the activity triggers (`private.log_*`, definer) and `private.write_expense_revision`.
+7. **Default privileges:** the first migration also removes the defaults for objects that `postgres` creates, as a backstop:
 
 ```sql
-revoke all on all tables    in schema public from anon, authenticated;
-revoke all on all sequences in schema public from anon, authenticated;
-revoke all on all functions in schema public from anon, public;
+-- 0001: backstop. Objects created later by `postgres` (our migrations) get nothing automatically.
+alter default privileges for role postgres in schema public, private
+  revoke all on tables    from public, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public, private
+  revoke all on sequences from public, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public, private
+  revoke all on functions from public, anon, authenticated, service_role;
+```
 
+The complete set of grants (each table's grants live in the migration that creates the table):
+
+```sql
+revoke all on all tables    in schema public from public, anon, authenticated, service_role;
+revoke all on all sequences in schema public from public, anon, authenticated, service_role;
+revoke all on all functions in schema public from public, anon, authenticated, service_role;
+
+-- read access (RLS decides which rows)
 grant select on public.currencies to authenticated;
 grant select on public.profiles, public.groups, public.group_members, public.group_invites,
                 public.expenses, public.expense_payers, public.expense_shares, public.expense_items,
                 public.expense_item_shares, public.expense_revisions, public.settlements,
                 public.activity to authenticated;
+grant select on public.group_member_balances, public.group_pair_balances to authenticated;  -- security_invoker views (§6)
+
+-- writes (RLS + triggers validate them); no INSERT on expense_revisions or activity
 grant update (display_name, avatar_url, default_currency) on public.profiles to authenticated;
 grant update (name, color_hex, currency, simplify_debts, members_can_invite) on public.groups to authenticated;
 grant insert (id, group_id, display_name), update (display_name) on public.group_members to authenticated;
 grant insert, update on public.expenses, public.settlements to authenticated;
 grant insert, update, delete on public.expense_payers, public.expense_shares,
                                 public.expense_items, public.expense_item_shares to authenticated;
+
 grant execute on function
   public.save_expense, public.delete_expense, public.restore_expense,
   public.revert_expense, public.save_settlement, public.delete_settlement, public.create_group,
@@ -817,6 +857,120 @@ grant execute on function
 grant execute on function public.keepalive to anon;     -- dev keepalive only (§10.5); returns 'ok', reads nothing
 ```
 Column-level grants mean `archived_at`, `role`, `status`, `user_id`, `version`, and `created_by` can only change through the RPCs.
+
+#### Grants test (pgTAP, `supabase/tests/privileges_test.sql`, run in CI)
+
+It compares **every** privilege that `public` (the pseudo-role), `anon`, `authenticated` and `service_role` hold in the `public` and `private` schemas against an exact list, at table, view, sequence, column and function level. A grant that's added, removed or widened without updating this file fails CI. A function with no ACL counts as "EXECUTE for PUBLIC", so a forgotten `revoke` shows up as a failure.
+
+```sql
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(6);
+
+create temp view api_privs as
+with api(role) as (values ('public'), ('anon'), ('authenticated'), ('service_role'))
+-- tables, views, sequences (relacl null = owner only)
+select format('%s.%s:%s:%s', n.nspname, c.relname, coalesce(r.rolname, 'public'), a.privilege_type) as priv
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+cross join lateral aclexplode(coalesce(c.relacl,
+  acldefault(case when c.relkind = 'S' then 's'::"char" else 'r'::"char" end, c.relowner))) a
+left join pg_roles r on r.oid = a.grantee
+where n.nspname in ('public', 'private') and c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
+  and coalesce(r.rolname, 'public') in (select role from api)
+union all
+-- column-level grants
+select format('%s.%s.%s:%s:%s', n.nspname, c.relname, att.attname, coalesce(r.rolname, 'public'), a.privilege_type)
+from pg_attribute att
+join pg_class c on c.oid = att.attrelid
+join pg_namespace n on n.oid = c.relnamespace
+cross join lateral aclexplode(att.attacl) a
+left join pg_roles r on r.oid = a.grantee
+where n.nspname in ('public', 'private') and att.attnum > 0 and not att.attisdropped
+  and coalesce(r.rolname, 'public') in (select role from api)
+union all
+-- functions (proacl null = the default: EXECUTE for PUBLIC)
+select format('%s.%s():%s:%s', n.nspname, p.proname, coalesce(r.rolname, 'public'), a.privilege_type)
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+left join pg_roles r on r.oid = a.grantee
+where n.nspname in ('public', 'private')
+  and coalesce(r.rolname, 'public') in (select role from api);
+
+-- 1. Exactly the reviewed privileges, nothing more
+select set_eq('select priv from api_privs', array[
+  -- table and view SELECT
+  'public.currencies:authenticated:SELECT', 'public.profiles:authenticated:SELECT',
+  'public.groups:authenticated:SELECT', 'public.group_members:authenticated:SELECT',
+  'public.group_invites:authenticated:SELECT', 'public.expenses:authenticated:SELECT',
+  'public.expense_payers:authenticated:SELECT', 'public.expense_shares:authenticated:SELECT',
+  'public.expense_items:authenticated:SELECT', 'public.expense_item_shares:authenticated:SELECT',
+  'public.expense_revisions:authenticated:SELECT', 'public.settlements:authenticated:SELECT',
+  'public.activity:authenticated:SELECT',
+  'public.group_member_balances:authenticated:SELECT', 'public.group_pair_balances:authenticated:SELECT',
+  -- table-level writes
+  'public.expenses:authenticated:INSERT', 'public.expenses:authenticated:UPDATE',
+  'public.settlements:authenticated:INSERT', 'public.settlements:authenticated:UPDATE',
+  'public.expense_payers:authenticated:INSERT', 'public.expense_payers:authenticated:UPDATE',
+  'public.expense_payers:authenticated:DELETE',
+  'public.expense_shares:authenticated:INSERT', 'public.expense_shares:authenticated:UPDATE',
+  'public.expense_shares:authenticated:DELETE',
+  'public.expense_items:authenticated:INSERT', 'public.expense_items:authenticated:UPDATE',
+  'public.expense_items:authenticated:DELETE',
+  'public.expense_item_shares:authenticated:INSERT', 'public.expense_item_shares:authenticated:UPDATE',
+  'public.expense_item_shares:authenticated:DELETE',
+  -- column-level writes
+  'public.profiles.display_name:authenticated:UPDATE', 'public.profiles.avatar_url:authenticated:UPDATE',
+  'public.profiles.default_currency:authenticated:UPDATE',
+  'public.groups.name:authenticated:UPDATE', 'public.groups.color_hex:authenticated:UPDATE',
+  'public.groups.currency:authenticated:UPDATE', 'public.groups.simplify_debts:authenticated:UPDATE',
+  'public.groups.members_can_invite:authenticated:UPDATE',
+  'public.group_members.id:authenticated:INSERT', 'public.group_members.group_id:authenticated:INSERT',
+  'public.group_members.display_name:authenticated:INSERT',
+  'public.group_members.display_name:authenticated:UPDATE',
+  -- RPCs
+  'public.save_expense():authenticated:EXECUTE', 'public.delete_expense():authenticated:EXECUTE',
+  'public.restore_expense():authenticated:EXECUTE', 'public.revert_expense():authenticated:EXECUTE',
+  'public.save_settlement():authenticated:EXECUTE', 'public.delete_settlement():authenticated:EXECUTE',
+  'public.create_group():authenticated:EXECUTE', 'public.leave_group():authenticated:EXECUTE',
+  'public.remove_member():authenticated:EXECUTE', 'public.set_member_role():authenticated:EXECUTE',
+  'public.archive_group():authenticated:EXECUTE', 'public.unarchive_group():authenticated:EXECUTE',
+  'public.create_invite():authenticated:EXECUTE', 'public.revoke_invite():authenticated:EXECUTE',
+  'public.preview_invite():authenticated:EXECUTE', 'public.accept_invite():authenticated:EXECUTE',
+  'public.sync_pull():authenticated:EXECUTE', 'public.sync_pull_group():authenticated:EXECUTE',
+  'public.delete_my_account():authenticated:EXECUTE',
+  'public.keepalive():anon:EXECUTE',
+  -- private helpers called by policies and invoker RPCs
+  'private.my_member():authenticated:EXECUTE', 'private.is_active_member():authenticated:EXECUTE',
+  'private.is_any_member():authenticated:EXECUTE', 'private.is_group_admin():authenticated:EXECUTE',
+  'private.group_is_writable():authenticated:EXECUTE', 'private.involved_in_expense():authenticated:EXECUTE',
+  'private.my_left_at():authenticated:EXECUTE', 'private.shares_group_with():authenticated:EXECUTE',
+  'private.can_write():authenticated:EXECUTE', 'private.expense_snapshot():authenticated:EXECUTE',
+  'private.assert_split_method_rules():authenticated:EXECUTE',
+  'private.write_expense_revision():authenticated:EXECUTE'
+], 'API roles hold exactly the reviewed privileges');
+
+-- 2. Nothing for anon beyond keepalive, nothing at all for service_role
+select is_empty($$ select priv from api_privs where priv like '%:anon:%' and priv <> 'public.keepalive():anon:EXECUTE' $$,
+  'anon holds no privilege except EXECUTE on keepalive()');
+select is_empty($$ select priv from api_privs where priv like '%:service_role:%' $$,
+  'service_role holds no privilege on our objects');
+
+-- 3. The private schema: usage for authenticated only, never CREATE
+select schema_privs_are('private', 'authenticated', array['USAGE'], 'authenticated may only use the private schema');
+select schema_privs_are('private', 'anon', array[]::text[], 'anon cannot use the private schema');
+
+-- 4. RLS on every table in both schemas (even with the project setting ON)
+select is_empty($$ select n.nspname, c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                   where n.nspname in ('public', 'private') and c.relkind in ('r', 'p') and not c.relrowsecurity $$,
+  'RLS is enabled on every table');
+
+select * from finish();
+rollback;
+```
+Two separate assertions repeat what `set_eq` already covers for `anon` and `service_role`, so a failure names the role directly. Functions are compared by name: an overload with a different grant still shows up, since it adds a `name():role:privilege` entry that isn't on the list.
+
 
 ### 5.3 Policies (every table)
 
@@ -834,6 +988,7 @@ alter table public.expense_item_shares enable row level security;
 alter table public.expense_revisions   enable row level security;
 alter table public.settlements         enable row level security;
 alter table public.activity            enable row level security;
+alter table private.invite_attempts    enable row level security;   -- no policies (§4.4)
 
 create policy currencies_read on public.currencies for select to authenticated using (true);
 
@@ -1429,7 +1584,8 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 | Phase | Contents |
 |---|---|
 | **P0: Distribution setup** (now, before any release APK goes to testers) | **Code part (in the repo):** `applicationId` and iOS bundle ID changed to `io.github.codez47.gawa` (§12.1); hard-coded package names updated; the `google-services` Gradle plugin and `google-services.json` removed, with Firebase initialization failing gracefully. **Your part:** create the release keystore and back it up (§12.3), and build the first release APK locally. Testers uninstall the old build once and install the new one; Gawa can now be installed next to Cashew. |
-| **P1: Server** | `supabase/` migrations (§4–7) + pgTAP tests passing locally (`supabase start`, `supabase test db`), **including the server-side privacy tests (§2.4)**, plus a CI job that runs them. Frankfurt **dev** project. Keepalive workflow (§10.5). No app changes. |
+| **P1: Server** | `supabase/` migrations (§4–7) + pgTAP tests passing locally (`supabase start`, `supabase test db`), **including the server-side privacy tests (§2.4) and the exact-grants test (§5.2)**, plus a CI job that runs them. Every migration revokes, grants and enables RLS explicitly (§5.2). Frankfurt **dev** project. Keepalive workflow (§10.5). No app changes. |
+| **Flutter upgrade** (own branch, after P1, before P2) | Upgrade to the **latest stable Flutter ≥ 3.41.0**. Flutter < 3.41.0 is affected by **CVE-2026-27704**, a zip-slip in pub package extraction: a malicious package archive can write files outside the pub cache. Update the CI pin (`FLUTTER_VERSION` in `.github/workflows/android-build.yml`) to the same version, regenerate `pubspec.lock` with it, and fix any analyzer errors or build breakages. Merge before P2 starts, so P2 adds `supabase_flutter` on the new SDK. Local SDK, CI pin and lockfile must always match. |
 | **P2: Foundation** | **Prerequisites first:** **(a)** add `isExcludedFromTotals(categoryPk)` = `{"0", SettlementCategory.categoryPk}`. Audit the 33 `"0"` checks (`tables.dart` ×6, `addCategoryPage.dart` ×10, `addTransactionPage.dart` ×6, `homePageLineGraph.dart` ×2, `upcomingTransactionsFunctions.dart` ×3, `selectedTransactionsAppBar.dart` ×3, `editCategoriesPage.dart`, `transactionEntries.dart`, `transactionEntryAmount.dart`). Switch **only the ones that compute spending or income totals** (budgets, home graphs, wallet summaries, category totals). Settlement stays a normal, visible, editable category; it doesn't get "0"'s balance-correction UI. Add tests for the totals. **(b)** Generate proper Drift schema snapshots for **v47–v50** (`dart run drift_dev schema dump` per version, then `schema steps`) and fix `schema_versions.dart`, which reuses `Schema46` for steps 47–50. Add migration tests. **Then:** `supabase_flutter`; config via `--dart-define-from-file`; auth (sign-in screen with the Terms / Privacy Policy line) + account pages; Drift **v51**; sync/outbox/pure services with unit tests, **including the "personal data never sent" Dart test (§2.4)**; hidden debug screen showing the cache. Old group screens are untouched. |
 | **P3: New groups** | Rebuild the group screens on the cache; invites; settle-up, forgive, undo, history; `SharedLedgerService`; SMS → split flow; category mapping. Behind the setting `useCloudGroups`, which becomes the default when P3 is done. Friends start using it. |
 | **P4: Remove Firebase & legacy** | Everything in §10.1; legacy export + schema **52**; account deletion finished. |
@@ -1488,7 +1644,8 @@ Notes:
 
 ### 11.2 Database
 - [ ] RLS enabled on every table in the migration that creates it; Supabase Security Advisor shows no warnings.
-- [ ] `anon` has no table access and can execute only `keepalive()`.
+- [ ] Project settings: automatic API grants **OFF**, automatic RLS **ON**; migrations still revoke, grant and enable RLS explicitly (§5.2).
+- [ ] `anon` has no table access and can execute only `keepalive()`; `service_role` holds no grants; exact privileges per object tested (`privileges_test.sql`, §5.2).
 - [ ] Views use `security_invoker = true`. Every definer function has `search_path = ''` and an explicit `auth.uid()` check.
 - [ ] No `note`, SMS, or raw-text columns, and no tables or columns outside the reviewed allowlist (tested, §2.4).
 
@@ -1550,7 +1707,7 @@ select is_empty($$ select table_name, column_name from information_schema.column
 select * from finish();
 rollback;
 ```
-The full privacy schema tests (table and column allowlists) are in §2.4.
+The full privacy schema tests (table and column allowlists) are in §2.4; the exact-grants test is in §5.2.
 
 More test files are needed for:
 - a former member seeing only their own expenses;
