@@ -110,6 +110,12 @@ class RenderHomePageWidgets extends StatefulWidget {
   State<RenderHomePageWidgets> createState() => RenderHomePageWidgetsState();
 }
 
+// Android package of the widget provider classes (the Kotlin namespace, which
+// is NOT the applicationId). home_widget otherwise looks the class up as
+// "<applicationId>.<name>", which fails since the applicationId became
+// io.github.codez47.gawa.
+const String kAndroidWidgetPackage = 'com.budget.tracker_app';
+
 Future updateWidgetColorsAndText(BuildContext context) async {
   if (getPlatform(ignoreEmulation: true) != PlatformOS.isAndroid) return;
   await Future.delayed(Duration(milliseconds: 500), () async {
@@ -145,15 +151,19 @@ Future updateWidgetColorsAndText(BuildContext context) async {
     );
     await HomeWidget.updateWidget(
       name: 'NetWorthWidgetProvider',
+      qualifiedAndroidName: '$kAndroidWidgetPackage.NetWorthWidgetProvider',
     );
     await HomeWidget.updateWidget(
       name: 'NetWorthPlusWidgetProvider',
+      qualifiedAndroidName: '$kAndroidWidgetPackage.NetWorthPlusWidgetProvider',
     );
     await HomeWidget.updateWidget(
       name: 'PlusWidgetProvider',
+      qualifiedAndroidName: '$kAndroidWidgetPackage.PlusWidgetProvider',
     );
     await HomeWidget.updateWidget(
       name: 'TransferWidgetProvider',
+      qualifiedAndroidName: '$kAndroidWidgetPackage.TransferWidgetProvider',
     );
   });
 
@@ -214,9 +224,11 @@ class RenderHomePageWidgetsState extends State<RenderHomePageWidgets> {
                 );
                 await HomeWidget.updateWidget(
                   name: 'NetWorthWidgetProvider',
+                  qualifiedAndroidName: '$kAndroidWidgetPackage.NetWorthWidgetProvider',
                 );
                 await HomeWidget.updateWidget(
                   name: 'NetWorthPlusWidgetProvider',
+                  qualifiedAndroidName: '$kAndroidWidgetPackage.NetWorthPlusWidgetProvider',
                 );
               });
 

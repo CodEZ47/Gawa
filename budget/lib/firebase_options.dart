@@ -1,5 +1,10 @@
-// Generated from `android/app/google-services.json` (project gawa-2fe0e).
+// Generated from the former `android/app/google-services.json` (project gawa-2fe0e).
 // Android-only; other platforms are not configured for Firebase in this app.
+//
+// LEGACY: the Firebase project was deleted, and the google-services Gradle plugin
+// and google-services.json were removed (P0). These options are unused while
+// `kLegacyFirebaseSyncEnabled` (lib/main.dart) is false. This file and the rest
+// of the Firebase code are removed in P4 (docs/supabase-design.md, §10.1).
 
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
