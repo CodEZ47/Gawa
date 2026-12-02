@@ -1,10 +1,10 @@
 # Group sync on Supabase: design
 
-Status: **approved decisions incorporated (rev. 2). Nothing here has been implemented yet.**
+Status: **approved decisions incorporated (rev. 3). Backend is final: Supabase, Frankfurt. Nothing here has been implemented yet.**
 Scope: replace the Firestore group sync with Supabase, change the shared-expense model to work like Splitwise, and define how Gawa is distributed and signed.
 Read first: [`SECURITY_NOTES.md`](../SECURITY_NOTES.md). Its rules are requirements for this design.
 
-**Product context.** Today Gawa is used by a small group of friends, with APKs shared directly. It is designed as a product that can launch publicly on the Play Store with real users. Nothing below is simplified for the friends phase. Anything that only has to be finished before a public launch is marked **🚫 LAUNCH BLOCKER** and collected in §12.
+**Product context.** Today Gawa is used by a small group of friends, with APKs shared directly. It is designed as a product that can launch publicly on the Play Store with real users. Nothing below is simplified for the friends phase. Anything that only has to be finished before a public launch is marked **🚫 LAUNCH BLOCKER** and collected in §13.
 
 ---
 
@@ -18,10 +18,10 @@ Read first: [`SECURITY_NOTES.md`](../SECURITY_NOTES.md). Its rules are requireme
 | Expenses | `shared_expenses`: **one** `payerId` + `splitsJson` (`[{memberId, amount, settled}]`) + `totalAmount REAL`, linked 1:1 to a `transactions` row | Single payer only, floating-point money, splits stored as a JSON blob, settlement state stored inside the splits. |
 | Settlements | `applyMemberSettlement` **scales down** a member's unsettled split amounts and adds a personal transaction in category `gawa-settlement` | History is destroyed; no settlement record that others can see. |
 | Balances | Pairwise netting over a gross matrix (`group_balance_logic.dart`) | No group-wide simplification. |
-| Sync | `firestore_sync_service.dart` (1,418 lines) pushes **whole `Transaction.toJson()` rows**, including `note` (raw SMS for SMS drafts) | Breaks SECURITY_NOTES §2. The Firebase project is deleted, so this code no longer works. |
-| App identity | `applicationId "com.budget.tracker_app"`: **this is upstream Cashew's Play Store package name** | Gawa can't be published under it, and it can't change after release-signed builds are in people's hands. See §11.1. |
+| Sync | `firestore_sync_service.dart` (1,418 lines) pushes **whole `Transaction.toJson()` rows**, including `note` (raw SMS for SMS drafts) | Breaks SECURITY_NOTES §3. The Firebase project is deleted, so this code no longer works. |
+| App identity | `applicationId "com.budget.tracker_app"`: **this is upstream Cashew's Play Store package name** | Gawa can't be published under it, and it can't change after release-signed builds are in people's hands. See §12.1. |
 
-There is **no server data to migrate**: the Firebase project is gone. The group feature was never released, so old local groups are retired (§2.5).
+There is **no server data to migrate**: the Firebase project is gone. The group feature was never released, so old local groups are retired (§3.5).
 
 ---
 
@@ -30,88 +30,213 @@ There is **no server data to migrate**: the Firebase project is gone. The group 
 1. **Splitwise-style shared expenses on top of Cashew.** Groups, members (including placeholders), expenses with flexible splits, multiple payers, itemised bills, settlements and debt forgiveness, balances, debt simplification, an activity feed, and undo.
 2. **Shared data lives on the server** (Supabase Postgres) and is the source of truth for groups, members, expenses, and settlements.
 3. **Personal data stays on the device.** Cashew's wallets, budgets, personal transactions, notes, SMS rules, and SMS drafts are never uploaded.
-4. **Each person's own share shows up in their personal ledger** as Cashew transactions linked to the shared expense ID, using the **share + clearing** model (§8). **Other members' transactions are never copied into anyone's ledger.**
-5. **Works offline.** Every screen reads from a local cache. Edits queue in an outbox (§7).
-6. **Secure, private, and compliant by default.** RLS on every table based on group membership, explicit consent before any data leaves the phone (§2.4), no secrets in the repo, and a release-signing process that never puts the key at risk (§11).
+4. **Each person's own share shows up in their personal ledger** as Cashew transactions linked to the shared expense ID, using the **share + clearing** model (§9). **Other members' transactions are never copied into anyone's ledger.**
+5. **Works offline.** Every screen reads from a local cache. Edits queue in an outbox (§8).
+6. **Secure and private by default.** RLS on every table based on group membership, personal data that never leaves the phone (privacy model, §2), no secrets in the repo, and a release-signing process that never puts the key at risk (§12).
 
-Non-goals for v1: more than one currency per group (the `currency` column stays so it can be added later), receipt photos, recurring shared expenses, comments, a web client, push notifications, App Links.
+Non-goals for v1: more than one currency per group (the `currency` column stays so it can be added later), receipt photos, recurring shared expenses, comments, a web client, push notifications, App Links, end-to-end encrypted cloud backup (§2.5).
 
 ---
 
-## 2. Accounts
+## 2. Privacy model
+
+### 2.1 Where each kind of data lives
+
+| Data | Stored | Who can see it |
+|---|---|---|
+| **Group expenses**: groups, member display names, shared expenses (title, amount, date, currency, category key, payers, shares, items), settlements, forgiveness, activity, revisions | **Server** (Supabase, Frankfurt) | **Only members of that group**, enforced by RLS (§5), like Splitwise. Former members see only the expenses they were part of. |
+| **Account**: email or Google account ID (in `auth.users`), display name, avatar | **Server** (Supabase Auth) | The user. Other members of their groups see **only the display name** (§3.3). |
+| **Personal data**: everything Cashew tracks (personal transactions, including my linked share transactions; wallets; budgets; categories; notes; SMS rules and SMS drafts; objectives; settings) | **Only on the device** (plus the user's own Google Drive backup, if enabled, §2.5) | **Nobody else**: not other group members, and not us as developers. It is never uploaded. |
+
+**Developer access to group data.** As with any cloud service, people with admin access to the Supabase project (dashboard, `service_role`) can technically read **group** data on the server. Admin access is limited to named maintainers with 2FA, and user data is only looked at when a user asks for support. The Privacy Policy says this (§13, L6). Personal data never reaches the server, so it can't be seen this way.
+
+### 2.2 Group expense vs. my share
+
+The server stores **only the group expense**: who paid and who owes what. **My share is created on my phone** as a local personal transaction (share + clearing, §9). The server never learns:
+- which wallet or local category I used;
+- my notes;
+- whether I recorded the expense at all;
+- anything about my other spending.
+
+Other members' shares never become transactions on my phone. I only see their effect on my balance.
+
+### 2.3 How it's enforced (by design, not by convention)
+
+- **The server has no place to put personal data.** There are no tables or columns for personal transactions, wallets, budgets, notes, or SMS text (§4). Write RPCs accept only allowlisted fields and reject anything else, such as `note` (§4.6).
+- **One gateway in the app.** All network traffic goes through `lib/services/supabase/` behind a `SupabaseGateway` interface. Payloads are built field by field (`SharedExpensePayload`, §9.6); a local row is never serialised with `toJson()`. `SharedLedgerService` *writes* local transactions from server data, but nothing flows the other way.
+- **SMS drafts:** the SMS text stays in the local note; only the editable title and the numbers are shared (§9.6).
+
+### 2.4 Tests that prove it (run in CI)
+
+**Server: pgTAP** (`supabase/tests/privacy_schema_test.sql`), run by a CI job (`supabase db start` + `supabase test db`, added in P1). Any new table or column fails CI until it's added to the allowlist in a reviewed change.
+
+```sql
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(6);
+
+-- 1. Only the reviewed shared-data tables exist
+select tables_are('public', array[
+  'currencies','profiles','groups','group_members','group_invites','expenses',
+  'expense_payers','expense_shares','expense_items','expense_item_shares',
+  'expense_revisions','settlements','activity'
+], 'public schema holds only shared-data tables');
+select tables_are('private', array['invite_attempts'], 'private schema holds only invite rate-limit data');
+
+-- 2. Every column is on the reviewed allowlist (base tables only; views excluded)
+select set_eq(
+  $$ select c.table_name::text || '.' || c.column_name::text
+     from information_schema.columns c
+     join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
+     where c.table_schema = 'public' and t.table_type = 'BASE TABLE' $$,
+  array[
+    'currencies.code','currencies.minor_unit',
+    'profiles.id','profiles.display_name','profiles.avatar_url','profiles.default_currency',
+    'profiles.created_at','profiles.updated_at','profiles.version',
+    'groups.id','groups.name','groups.color_hex','groups.currency','groups.simplify_debts',
+    'groups.members_can_invite','groups.created_by','groups.created_at','groups.updated_at',
+    'groups.version','groups.archived_at','groups.archived_by',
+    'group_members.id','group_members.group_id','group_members.user_id','group_members.display_name',
+    'group_members.role','group_members.status','group_members.joined_at','group_members.left_at',
+    'group_members.added_by','group_members.created_at','group_members.updated_at','group_members.version',
+    'group_invites.id','group_invites.group_id','group_invites.created_by','group_invites.code_hash',
+    'group_invites.placeholder_member_id','group_invites.max_uses','group_invites.use_count',
+    'group_invites.expires_at','group_invites.revoked_at','group_invites.created_at',
+    'expenses.id','expenses.group_id','expenses.title','expenses.amount_minor','expenses.currency',
+    'expenses.category_key','expenses.spent_at','expenses.split_method','expenses.created_by',
+    'expenses.updated_by','expenses.last_mutation_id','expenses.created_at','expenses.updated_at',
+    'expenses.version','expenses.deleted_at','expenses.deleted_by',
+    'expense_payers.expense_id','expense_payers.group_id','expense_payers.member_id','expense_payers.paid_minor',
+    'expense_shares.expense_id','expense_shares.group_id','expense_shares.member_id',
+    'expense_shares.owed_minor','expense_shares.share_input',
+    'expense_items.id','expense_items.expense_id','expense_items.group_id','expense_items.position',
+    'expense_items.name','expense_items.amount_minor','expense_items.category_key',
+    'expense_item_shares.item_id','expense_item_shares.expense_id','expense_item_shares.group_id',
+    'expense_item_shares.member_id','expense_item_shares.weight',
+    'expense_revisions.id','expense_revisions.expense_id','expense_revisions.group_id',
+    'expense_revisions.version','expense_revisions.snapshot','expense_revisions.replaced_by',
+    'expense_revisions.replaced_at',
+    'settlements.id','settlements.group_id','settlements.kind','settlements.from_member_id',
+    'settlements.to_member_id','settlements.amount_minor','settlements.currency','settlements.settled_at',
+    'settlements.method','settlements.created_by','settlements.last_mutation_id','settlements.created_at',
+    'settlements.updated_at','settlements.version','settlements.deleted_at','settlements.deleted_by',
+    'activity.id','activity.group_id','activity.actor_id','activity.kind','activity.entity_id',
+    'activity.summary','activity.created_at'
+  ],
+  'every server column is on the reviewed allowlist');
+
+-- 3. No name that suggests notes, SMS, wallets, budgets or personal transactions
+select is_empty($$
+  select table_schema, table_name, column_name from information_schema.columns
+  where table_schema in ('public','private')
+    and column_name ~* '(^|_)(note|notes|memo|description|sms|body|raw|message|wallet|budget|transactions?)($|_)' $$,
+  'no column can hold notes, SMS text, wallets, budgets or personal transactions');
+
+-- 4. Free-form JSON only where the server itself builds it from allowlisted columns
+select set_eq(
+  $$ select c.table_name::text || '.' || c.column_name::text
+     from information_schema.columns c
+     join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
+     where c.table_schema = 'public' and t.table_type = 'BASE TABLE' and c.data_type in ('json','jsonb') $$,
+  array['activity.summary','expense_revisions.snapshot'],
+  'only server-built JSON columns exist');
+
+-- 5. The write RPC refuses a note field
+select throws_ok(
+  $$ select public.save_expense('{"id":"00000000-0000-0000-0000-000000000001","note":"x"}'::jsonb, null, gen_random_uuid()) $$,
+  '22023', null, 'save_expense rejects a note field');
+
+select * from finish();
+rollback;
+```
+Also tested (in `rls_*` files): an `activity.summary` written by the triggers contains only `title`, `amount_minor`, `currency`, and display names.
+
+**App: Dart test** (`budget/test/privacy/personal_data_never_sent_test.dart`), run by the existing CI workflow (`flutter test`, added to the build job in P2):
+1. **Setup:** an in-memory Drift database with Cashew defaults. Insert personal data containing unique **canary strings**:
+   - a personal transaction named `CANARY_PERSONAL_NAME` with note `CANARY_NOTE`;
+   - an SMS draft whose note is `[sms_draft]\nCANARY_SMS_BODY bal 999,999 RWF`;
+   - a wallet `CANARY_WALLET`;
+   - a budget `CANARY_BUDGET`.
+2. **Gateway:** replace `SupabaseGateway` with a `RecordingGateway` that records every RPC name, parameter, and table call and returns canned responses.
+3. **Run a full cycle:** sign in (fake) → create a group → add a placeholder → split the SMS draft with the group → edit it → record a settlement and a forgiveness → flush the outbox → pull.
+4. **Assert:**
+   - every RPC is on the allowlist (`create_group`, `save_expense`, `save_settlement`, `sync_pull`, …), and there are **no direct table writes**;
+   - each `save_expense` payload's keys are **exactly** the `SharedExpensePayload` allowlist, recursively for payers, shares, and items;
+   - the JSON-encoded recording contains **none** of the canary strings;
+   - it also contains **no** `transactionPk`, local `walletPk`, `budgetPk`, or local `categoryPk` from the local database.
+5. **Architecture check** (same test file): scanning `budget/lib/`, only files under `lib/services/supabase/` import `package:supabase_flutter`, and no file there calls `.toJson()` on a Drift `Transaction`, `TransactionWallet`, or `Budget`.
+
+### 2.5 Backups of personal data
+
+- Personal data lives only on the phone, so a lost or reset phone means lost data unless it's backed up. Protection comes from Cashew's existing **Google Drive backup**, which saves to **the user's own Google Drive**. Gawa's developers have no access to it.
+- That backup needs **Gawa's own Google OAuth client IDs** (§13, L4: Android client with the release SHA-1, debug SHA-1s for testing). Until they exist, Drive backup doesn't work in Gawa builds, so friends-phase users should be told to use Cashew's existing export options for now.
+- The backup file is the whole local database. It includes the group **cache** (other members' display names and shared expenses the user can already see). That's acceptable because the file sits in the user's own Drive. On restore, the cache is checked against the signed-in account (§8.6).
+- The Drive copy is protected by the user's Google account, **not end-to-end encrypted** by Gawa. **End-to-end encrypted cloud backup** (encrypted on the phone with a key or passphrase only the user has) is a **possible later feature**. The trade-off: a forgotten passphrase means an unrecoverable backup.
+
+---
+
+## 3. Accounts
 
 Supabase Auth replaces device-hash identity. `auth.users.id` (a UUID) is the person; `public.profiles` holds the public display data.
 
-### 2.1 Sign-in methods (decided)
+### 3.1 Sign-in methods (decided)
 
 **Google sign-in (main) + email one-time code (fallback).** Phone/SMS codes may come later if there's budget: they need a paid SMS provider and SMS-pumping protection.
 
 | Method | What's needed |
 |---|---|
-| **Google** | An **OAuth client in Gawa's own Google Cloud project** (not upstream Cashew's). On Android, Google identifies the app by **package name + the SHA-1 of the signing certificate**, so register: **(1) the release key's SHA-1** (§11.4) and **(2) each developer PC's debug key SHA-1**, for local testing. Each SHA-1 is a separate *Android* OAuth client in the same project. Also create a **Web** OAuth client: its ID is the `serverClientId` the app passes to `google_sign_in`, and its client ID and secret go into Supabase → Auth → Providers → Google. Flow in the app: `google_sign_in` → `idToken` → `supabase.auth.signInWithIdToken(provider: OAuthProvider.google, idToken: …, accessToken: …)`. This also fills the `TODO_GAWA_GOOGLE_*` placeholders. **🚫 LAUNCH BLOCKER** if any placeholder is still unfilled. |
+| **Google** | An **OAuth client in Gawa's own Google Cloud project** (not upstream Cashew's). On Android, Google identifies the app by **package name + the SHA-1 of the signing certificate**, so register: **(1) the release key's SHA-1** (§12.4) and **(2) each developer PC's debug key SHA-1**, for local testing. Each SHA-1 is a separate *Android* OAuth client in the same project. Also create a **Web** OAuth client: its ID is the `serverClientId` the app passes to `google_sign_in`, and its client ID and secret go into Supabase → Auth → Providers → Google. Flow in the app: `google_sign_in` → `idToken` → `supabase.auth.signInWithIdToken(provider: OAuthProvider.google, idToken: …, accessToken: …)`. This also fills the `TODO_GAWA_GOOGLE_*` placeholders. **🚫 LAUNCH BLOCKER** if any placeholder is still unfilled. |
 | **Email code** | `signInWithOtp(email)` → `verifyOTP(type: email)`, with captcha (Cloudflare Turnstile or hCaptcha, both supported by Supabase Auth). **Supabase's built-in email sender is heavily rate-limited and meant for testing only.** For friends-phase testing it's acceptable; before launch, configure **custom SMTP** (e.g. Resend, Brevo, or Amazon SES) sending from a domain we own. **🚫 LAUNCH BLOCKER.** |
 | **Phone code** | Not in v1. If added: Twilio, MessageBird, or Vonage via Supabase, a spending cap, a country allowlist, and captcha. Supabase can link a phone identity to an existing account. |
 
 iOS: Apple guideline 4.8 requires **Sign in with Apple** whenever Google sign-in is offered. That only matters if Gawa ships on iOS.
 
-### 2.2 What needs an account
+### 3.2 What needs an account
 
 - **Personal tracking (every existing Cashew feature): no account**, same as today. Nothing personal is uploaded.
-- **Groups: account required.** The Groups tab shows "Sign in to share expenses" until the user has given consent (§2.4) and signed in.
+- **Groups: account required.** The Groups tab shows "Sign in to share expenses" until the user signs in (§3.4).
 - Cashew's Google Drive backup sign-in stays separate from Gawa sign-in.
 
-### 2.3 Profiles: display name only (decided)
+### 3.3 Profiles: display name only (decided)
 
 `profiles` holds `display_name`, `avatar_url`, and `default_currency`. **Email, phone, and Google account details are never copied into `profiles`.** They stay in `auth.users`, which clients can't read. Group members see each other's **display names only**.
 
-### 2.4 Consent at sign-up (required now, not only at launch)
+### 3.4 Sign-in screen: Terms and Privacy Policy
 
-Shared data is stored on Supabase servers in **Frankfurt (EU), outside Rwanda**. Rwanda's data-protection law (Law N° 058/2021; arts. 48 and 50 cover storing data outside Rwanda, to be confirmed by legal review) requires the user's consent among other things (§12). The consent step is built into the sign-up flow **from the first version**, so friends-phase users give it too.
+The sign-in screen (Google button + email field) shows the standard line below the buttons:
 
-**Flow (in the app):**
-1. The user taps "Sign in to share expenses". A **consent screen** appears **before** any sign-in call, so nothing is sent to Supabase before the user agrees.
-2. The screen says, in plain language (versioned text, translatable):
-   - **What is stored:** display name; email address or Google account ID; group names; member display names; shared expense titles, amounts, dates, category keys, who paid, and each person's share; settlements; the activity log.
-   - **What is never stored:** personal transactions, wallets, budgets, notes, SMS messages.
-   - **Where:** Supabase, in Frankfurt (Germany), **outside Rwanda**.
-   - **Who sees it:** members of the same group see your display name and the shared items you're part of.
-   - **Why:** to sync shared expenses between members.
-   - **How long:** until you delete your account (in the app), after which your data is deleted or anonymised as described in §10.3.
-   - **Your rights:** access, correction, deletion, and withdrawing consent (which means deleting your account).
-   - **Contact:** the support email (§12 has a real address as a launch blocker) and a link to the privacy policy.
-3. An **unticked** checkbox: *"I agree that my shared-expense data is stored and processed outside Rwanda, as described above."* "Continue" stays disabled until it's ticked. "Not now" goes back, and the app keeps working without groups.
-4. After sign-in succeeds, the **very first** server call is `record_consent(version, app_version, locale)`. If that call fails, the app signs out and shows an error. Nothing else is synced before consent is recorded.
-5. **When the consent text changes**, `private.app_settings.required_consent_version` is increased. Every write RPC checks `private.has_valid_consent()` and returns `consent_required` until the user accepts the new version, which the app prompts for on start.
-6. **Withdrawing consent = deleting the account** (Settings → Account → Delete account), described in §10.3.
+> By continuing you agree to the **Terms** and **Privacy Policy**.
 
-Server tables: §3.3 `user_consents`. Enforcement: every write policy and RPC includes `private.has_valid_consent()` (§4).
+Both are links that open in the browser. There's no checkbox, no consent version, and nothing recorded on the server. The Privacy Policy describes the privacy model (§2) in plain language: what's stored on the server (group data only), where (Supabase, Frankfurt), who can see it (group members), what never leaves the phone (personal data), retention, and how to delete the account. Gawa's own Privacy Policy and Terms are launch blockers (§13, L6). During the friends phase the links can point to draft pages.
 
-### 2.5 Old local groups (decided: retire them)
+**Deleting the account** (Settings → Account → Delete account) is described in §11.3.
+
+### 3.5 Old local groups (decided: retire them)
 
 The group feature was never released, so there's nothing to migrate. In schema 51:
 - the old `groups`, `group_members`, `shared_expenses`, and `sync_logs` tables are **read-only**;
 - the Groups tab shows them under **"Old groups (this device only)"** with an **Export CSV** button (group, member, expense title, amount, date, splits). The export stays on the device and uses Cashew's existing share/save mechanism;
 - **schema 52** drops these tables. Before that, the app checks whether old groups exist and the user hasn't exported them, and offers the export one last time.
 
-**Signing out:** the app warns if the outbox has unsent changes, then clears all cloud cache tables and the outbox. Linked personal transactions stay as normal personal transactions (§8.7). **Switching accounts:** the cache is tied to `sync_state.owner_user_id` and is wiped if a different user signs in.
+**Signing out:** the app warns if the outbox has unsent changes, then clears all cloud cache tables and the outbox. Linked personal transactions stay as normal personal transactions (§9.7). **Switching accounts:** the cache is tied to `sync_state.owner_user_id` and is wiped if a different user signs in.
 
 ---
 
-## 3. Database schema (Postgres)
+## 4. Database schema (Postgres)
 
 Conventions:
 - IDs are `uuid`. Clients **generate** the IDs for groups, placeholder members, expenses, items, and settlements, so offline creates and retries are idempotent.
 - Every synced table has `created_at`, `updated_at` (set by a trigger with `clock_timestamp()`), and `version bigint` (incremented on every update).
 - **Soft delete** (`deleted_at`) on anything a client can delete, so deletions sync. Clients never `DELETE` parent rows.
 - `group_id` is copied onto every child row, with composite foreign keys keeping it consistent. RLS then needs only one indexed lookup.
-- **No `note`, SMS, sender, balance, reference, or account-number column on any table** (SECURITY_NOTES §2). An automated test enforces this (§10.4).
+- **No `note`, SMS, sender, balance, reference, or account-number column on any table** (SECURITY_NOTES §3). An automated test enforces this (§11.4).
 
-### 3.1 Money and currency
+### 4.1 Money and currency
 
 - Amounts are **`bigint` minor units** plus a **`char(3)` ISO-4217 currency**, with the number of minor units per currency taken from `currencies`. **RWF has 0 minor units**, so amounts are whole francs (`1500` = 1,500 RWF). USD has 2 (`1500` = $15.00).
 - Device conversion: `minor = round_half_away_from_zero(amount × 10^minor_unit)`. A 2-decimal RWF wallet value like `1500.40` is rounded to `1500` when shared, and the split sheet shows this.
 - **Remainders:** every split method produces whole minor units. Leftover units are handed out by the **largest-remainder rule**, with ties broken by `group_members.id` order, so every device gets the same result (1,000 RWF ÷ 3 → 334 / 333 / 333).
-- **One currency per group in v1 (decided).** `groups.currency` is fixed. Every expense and settlement must use the group's currency, enforced by a trigger (§3.4). The group's currency can only change while the group has no live expenses or settlements. The `currency` columns on `expenses` and `settlements` stay, so more than one currency per group can be added later without a data migration. All balance views already group by currency.
+- **One currency per group in v1 (decided).** `groups.currency` is fixed. Every expense and settlement must use the group's currency, enforced by a trigger (§4.4). The group's currency can only change while the group has no live expenses or settlements. The `currency` columns on `expenses` and `settlements` stay, so more than one currency per group can be added later without a data migration. All balance views already group by currency.
 
 ```sql
 create table public.currencies (
@@ -122,7 +247,7 @@ insert into public.currencies (code, minor_unit) values
   ('RWF',0),('UGX',0),('BIF',0),('KES',2),('TZS',2),('USD',2),('EUR',2),('GBP',2);
 ```
 
-### 3.2 Shared category keys (decided)
+### 4.2 Shared category keys (decided)
 
 Shared expenses carry a **fixed category key**, not a category name or local ID. Keys are language-neutral, so friends using English, Kinyarwanda, or French all see the same category in their own local categories.
 
@@ -135,14 +260,14 @@ Shared expenses carry a **fixed category key**, not a category name or local ID.
 | `entertainment` | "Entertainment" (`"5"`) |
 | `other` | "Group expenses" (`gawa-group-expenses`, created on demand like Settlement) |
 
-If a mapped local category has been deleted, the app falls back to "Group expenses". The mapping is device-local (`SharedCategoryMap`, §7.6). Adding a key later means a migration that updates the check constraint, plus an app update.
+If a mapped local category has been deleted, the app falls back to "Group expenses". The mapping is device-local (`SharedCategoryMap`, §8.6). Adding a key later means a migration that updates the check constraint, plus an app update.
 
 ```sql
 create domain public.shared_category as text
   check (value in ('food','transport','rent','utilities','entertainment','other'));
 ```
 
-### 3.3 Types, settings, and shared trigger functions
+### 4.3 Types and shared trigger functions
 
 ```sql
 create schema if not exists private;          -- not exposed through the Data API
@@ -150,12 +275,6 @@ create type public.member_role     as enum ('owner','admin','member');
 create type public.member_status   as enum ('active','left','removed');
 create type public.split_method    as enum ('equal','exact','percent','shares','itemized');
 create type public.settlement_kind as enum ('payment','forgiveness');
-
-create table private.app_settings (             -- single row, server-side config
-  id                        boolean primary key default true check (id),
-  required_consent_version  text not null
-);
-insert into private.app_settings (required_consent_version) values ('2026-12-v1');
 
 create or replace function private.touch_row() returns trigger
 language plpgsql set search_path = '' as $$
@@ -175,7 +294,7 @@ begin
 end $$;
 ```
 
-### 3.4 Tables
+### 4.4 Tables
 
 #### `profiles`
 | Column | Type | Notes |
@@ -187,28 +306,6 @@ end $$;
 | `created_at`, `updated_at`, `version` | | |
 
 Created by a trigger on `auth.users` insert (`private.handle_new_user`, security definer). `display_name` comes from Google's `full_name`, or the part of the email before the `@`.
-
-#### `user_consents` (append-only proof of consent)
-```sql
-create table public.user_consents (
-  id               bigint generated always as identity primary key,
-  user_id          uuid not null references auth.users(id) on delete cascade,
-  consent_version  text not null,
-  purpose          text not null default 'cloud_groups_outside_rwanda',
-  accepted_at      timestamptz not null default now(),
-  app_version      text check (char_length(app_version) <= 40),
-  locale           text check (char_length(locale) <= 20)
-);
-create index user_consents_user on public.user_consents (user_id, accepted_at desc);
-
-create or replace function private.has_valid_consent()
-returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (
-    select 1 from public.user_consents c, private.app_settings s
-    where c.user_id = (select auth.uid()) and c.consent_version = s.required_consent_version)
-$$;
-```
-Written only through `record_consent(p_version text, p_app_version text, p_locale text)` (security definer). It rejects a version that doesn't match `required_consent_version` and stamps `auth.uid()`. Records are kept as evidence. When an account is deleted they cascade away, and the deletion itself is logged (§10.3).
 
 #### `groups`
 ```sql
@@ -409,7 +506,7 @@ create table public.settlements (
 );
 create index settlements_group_upd on public.settlements (group_id, updated_at);
 ```
-**Forgiveness (decided):** the member who is owed can **forgive** all or part of a debt. It's recorded as `kind = 'forgiveness'` and appears in the activity log ("Alice forgave Bob 5,000 RWF"). For balances it counts exactly like a payment. In the personal ledger it moves no cash (§8.4). Only the **creditor** can record a forgiveness, or an admin when the creditor is a placeholder with no account. `save_settlement` checks that the amount is no more than what the debtor currently owes the creditor.
+**Forgiveness (decided):** the member who is owed can **forgive** all or part of a debt. It's recorded as `kind = 'forgiveness'` and appears in the activity log ("Alice forgave Bob 5,000 RWF"). For balances it counts exactly like a payment. In the personal ledger it moves no cash (§9.4). Only the **creditor** can record a forgiveness, or an admin when the creditor is a placeholder with no account. `save_settlement` checks that the amount is no more than what the debtor currently owes the creditor.
 
 #### `activity` (append-only feed, written only by triggers)
 ```sql
@@ -429,7 +526,7 @@ create table public.activity (
 create index activity_group_id on public.activity (group_id, id desc);
 ```
 
-### 3.5 Integrity triggers
+### 4.5 Integrity triggers
 
 ```sql
 create trigger touch before insert or update on public.profiles      for each row execute function private.touch_row();
@@ -515,7 +612,7 @@ Rules that depend on the split method are checked in `save_expense`:
 - `shares`: every `share_input > 0`.
 - `itemized`: `Σ items ≤ amount`.
 
-### 3.6 Write RPC for expenses (atomic, version-checked, with a revision)
+### 4.6 Write RPC for expenses (atomic, version-checked, with a revision)
 
 ```sql
 create or replace function public.save_expense(
@@ -533,9 +630,6 @@ declare
   v_version bigint;
   k         text;
 begin
-  if not private.has_valid_consent() then
-    return jsonb_build_object('status','consent_required');
-  end if;
   for k in select jsonb_object_keys(p_expense) loop            -- allowlist: e.g. "note" is rejected
     if k not in ('id','group_id','title','amount_minor','currency','category_key','spent_at',
                  'split_method','payers','shares','items') then
@@ -597,30 +691,29 @@ begin
   return jsonb_build_object('status','ok','version',v_version);
 end $$;
 ```
-`private.expense_snapshot(id)` builds the expense, payers, shares, and items as JSON from **allowlisted columns only**. `private.assert_split_method_rules` applies the rules listed at the end of §3.5.
+`private.expense_snapshot(id)` builds the expense, payers, shares, and items as JSON from **allowlisted columns only**. `private.assert_split_method_rules` applies the rules listed at the end of §4.5.
 
 Other RPCs:
 
 | RPC | Mode | Notes |
 |---|---|---|
-| `record_consent(version, app_version, locale)` | definer | §2.4 |
-| `create_group(id, name, color_hex, currency, my_display_name)` | definer | inserts the group plus the caller's `owner` membership; needs consent |
+| `create_group(id, name, color_hex, currency, my_display_name)` | definer | inserts the group plus the caller's `owner` membership |
 | `delete_expense` / `restore_expense` / `revert_expense` | invoker | soft delete, undo, and restoring a revision (writes a revision first) |
 | `save_settlement(payload, base_version, mutation_id)` / `delete_settlement` | invoker | validates `kind` rules and the amount ≤ current debt |
-| `leave_group(group_id)` | definer | **refused unless my net balance is 0** (§4.4); the owner must hand over ownership first |
+| `leave_group(group_id)` | definer | **refused unless my net balance is 0** (§5.4); the owner must hand over ownership first |
 | `remove_member(member_id)` | definer | admins only; **refused unless that member's net is 0** |
 | `set_member_role(member_id, role)` | definer | owner/admin rules |
 | `archive_group` / `unarchive_group` | definer | archiving requires every member's net to be 0 |
-| `create_invite` / `preview_invite` / `accept_invite` / `revoke_invite` | definer | §6 |
-| `sync_pull` / `sync_pull_group` | invoker | §7 |
-| `delete_my_account()` | definer | §10.3 (or an Edge Function; see there) |
-| `keepalive()` | invoker | development only, §9.5 |
+| `create_invite` / `preview_invite` / `accept_invite` / `revoke_invite` | definer | §7 |
+| `sync_pull` / `sync_pull_group` | invoker | §8 |
+| `delete_my_account()` | definer | §11.3 (or an Edge Function; see there) |
+| `keepalive()` | invoker | development only, §10.5 |
 
 ---
 
-## 4. Row Level Security
+## 5. Row Level Security
 
-### 4.1 Membership helpers and why they avoid recursion
+### 5.1 Membership helpers and why they avoid recursion
 
 A policy on `group_members` that queries `group_members` makes Postgres evaluate that same policy again for the inner query. The result is **`infinite recursion detected in policy for relation "group_members"`** (`42P17`). The same thing happens indirectly when the `expenses` policies read `group_members`.
 
@@ -685,11 +778,10 @@ returns boolean language sql stable security definer set search_path = '' as $$
                  where a.user_id = (select auth.uid()) and b.user_id = p_user_id)
 $$;
 
--- writes need: active member + writable group + valid consent
+-- writes need: active member + writable (not archived) group
 create or replace function private.can_write(p_group_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select private.is_active_member(p_group_id) and private.group_is_writable(p_group_id)
-         and private.has_valid_consent()
 $$;
 
 revoke all on all functions in schema private from public, anon, authenticated;
@@ -697,7 +789,7 @@ grant usage on schema private to authenticated;
 grant execute on all functions in schema private to authenticated;
 ```
 
-### 4.2 Default privileges
+### 5.2 Default privileges
 
 ```sql
 revoke all on all tables    in schema public from anon, authenticated;
@@ -708,7 +800,7 @@ grant select on public.currencies to authenticated;
 grant select on public.profiles, public.groups, public.group_members, public.group_invites,
                 public.expenses, public.expense_payers, public.expense_shares, public.expense_items,
                 public.expense_item_shares, public.expense_revisions, public.settlements,
-                public.activity, public.user_consents to authenticated;
+                public.activity to authenticated;
 grant update (display_name, avatar_url, default_currency) on public.profiles to authenticated;
 grant update (name, color_hex, currency, simplify_debts, members_can_invite) on public.groups to authenticated;
 grant insert (id, group_id, display_name), update (display_name) on public.group_members to authenticated;
@@ -716,22 +808,21 @@ grant insert, update on public.expenses, public.settlements to authenticated;
 grant insert, update, delete on public.expense_payers, public.expense_shares,
                                 public.expense_items, public.expense_item_shares to authenticated;
 grant execute on function
-  public.record_consent, public.save_expense, public.delete_expense, public.restore_expense,
+  public.save_expense, public.delete_expense, public.restore_expense,
   public.revert_expense, public.save_settlement, public.delete_settlement, public.create_group,
   public.leave_group, public.remove_member, public.set_member_role, public.archive_group,
   public.unarchive_group, public.create_invite, public.revoke_invite, public.preview_invite,
   public.accept_invite, public.sync_pull, public.sync_pull_group, public.delete_my_account
   to authenticated;
-grant execute on function public.keepalive to anon;     -- dev keepalive only (§9.5); returns 'ok', reads nothing
+grant execute on function public.keepalive to anon;     -- dev keepalive only (§10.5); returns 'ok', reads nothing
 ```
 Column-level grants mean `archived_at`, `role`, `status`, `user_id`, `version`, and `created_by` can only change through the RPCs.
 
-### 4.3 Policies (every table)
+### 5.3 Policies (every table)
 
 ```sql
 alter table public.currencies          enable row level security;
 alter table public.profiles            enable row level security;
-alter table public.user_consents       enable row level security;
 alter table public.groups              enable row level security;
 alter table public.group_members       enable row level security;
 alter table public.group_invites       enable row level security;
@@ -751,10 +842,6 @@ create policy profiles_select on public.profiles for select to authenticated
   using (id = (select auth.uid()) or private.shares_group_with(id));
 create policy profiles_update on public.profiles for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
-
--- consents: read your own; written only by record_consent
-create policy consents_select_own on public.user_consents for select to authenticated
-  using (user_id = (select auth.uid()));
 
 -- groups
 create policy groups_select on public.groups for select to authenticated
@@ -847,7 +934,7 @@ create policy activity_select on public.activity for select to authenticated
          or (private.is_any_member(group_id) and created_at <= private.my_left_at(group_id)));
 ```
 
-### 4.4 Who can do what
+### 5.4 Who can do what
 
 | Action | Owner | Admin | Member | Former member | Non-member |
 |---|---|---|---|---|---|
@@ -864,7 +951,6 @@ create policy activity_select on public.activity for select to authenticated
 | Archive / unarchive / settings | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Leave | after handing over ownership, balance 0 | balance 0 | balance 0 | n/a | n/a |
 | Anything in an archived group | read-only for everyone | | | | |
-| Any write without current consent | ❌ (`consent_required`) | | | | |
 
 **Leaving or removal with a non-zero balance (decided): blocked.** The app explains why and offers ways to clear the balance:
 - **Settle up:** record a payment, made by the debtor or by the creditor confirming they received it.
@@ -874,9 +960,9 @@ Both are logged in the activity feed. Once the member's net is 0, leaving or rem
 
 ---
 
-## 5. Balances
+## 6. Balances
 
-### 5.1 Per-member net (the source of truth)
+### 6.1 Per-member net (the source of truth)
 
 **net = Σ paid − Σ owed + Σ settlements made − Σ settlements received.** Forgiveness counts as a settlement. Positive means the group owes you.
 
@@ -898,7 +984,7 @@ group by group_id, currency, member_id;
 ```
 `security_invoker = true` makes the view run with the caller's permissions, so RLS applies. Without it, the view would leak every group's data. The `leave_group`, `remove_member`, and `archive_group` RPCs compute the same sums inside the definer function, so former-member visibility doesn't affect them. A former member's own balance shown in the app comes from the device cache.
 
-### 5.2 Per-pair balances
+### 6.2 Per-pair balances
 
 Within each expense, whoever paid less than their share owes whoever paid more, in proportion to how much more each paid. Settlements and forgiveness reduce the debt directly between the two people.
 
@@ -937,18 +1023,18 @@ having round(sum(case when debtor < creditor then amt else -amt end)) <> 0;
 ```
 Pair amounts are rounded once at the end and can be off by a minor unit (1 RWF at most). The per-member net is what counts.
 
-### 5.3 Simplifying debts across the group
+### 6.3 Simplifying debts across the group
 
 Runs **on the device** in a pure Dart `DebtSimplifier`, so it works offline and includes unsent changes:
 - **Input:** per-member nets for the group's currency.
 - **Algorithm:** greedy minimum cash flow. Match the largest debtor with the largest creditor and transfer `min(|debt|, credit)`. Ties are broken by `member_id`, so every device agrees. This gives at most *n − 1* transfers.
-- **Output:** when `simplify_debts` is on, "Settle up" suggests these transfers; otherwise it uses the pair balances from §5.2.
+- **Output:** when `simplify_debts` is on, "Settle up" suggests these transfers; otherwise it uses the pair balances from §6.2.
 
 Recording a suggestion creates an ordinary `settlements` row. A SQL version can be added later for a web client.
 
 ---
 
-## 6. Invites (codes + share message in v1; App Links later)
+## 7. Invites (codes + share message in v1; App Links later)
 
 All invite logic is **Postgres RPCs** (`security definer`). No Edge Function is needed until we email or text invites to people.
 
@@ -977,7 +1063,6 @@ declare
   v_fails  int;
 begin
   if v_uid is null then raise exception 'not authenticated' using errcode = '42501'; end if;
-  if not private.has_valid_consent() then return jsonb_build_object('status','consent_required'); end if;
 
   select count(*) into v_fails from private.invite_attempts
    where user_id = v_uid and not success and attempted_at > now() - interval '1 hour';
@@ -1019,14 +1104,14 @@ end $$;
 
 ---
 
-## 7. Device sync
+## 8. Device sync
 
-### 7.1 Principles
+### 8.1 Principles
 - **The server is the source of truth for shared data.** The Drift tables are a **cache** plus an **outbox**.
-- **The UI reads only from Drift**, with unsent outbox changes shown on top (§7.5).
+- **The UI reads only from Drift**, with unsent outbox changes shown on top (§8.5).
 - **Writes go to Drift and the outbox first.** Client-generated UUIDs plus `mutation_id` make every push safe to retry.
 
-### 7.2 Pull
+### 8.2 Pull
 - **`sync_pull(p_since timestamptz)`** (`security invoker`, so RLS applies) returns `server_time`, `memberships` (all of my `group_members` rows), plus every visible `groups`, `group_members`, `expenses` (with payers, shares, items, and revisions metadata), and `settlements` row whose `updated_at > p_since − 30 s`, and `activity` with `id > last_activity_id`.
 - **Cursor:** `sync_state.pull_cursor = server_time` after the response is applied. The 30-second overlap catches late commits. Upserts are idempotent (skipped when `version ≤ cached`).
 - **Newly visible groups** (in `memberships` but not in the cache): `sync_pull_group(group_id)` fetches the whole group.
@@ -1035,33 +1120,32 @@ end $$;
 - **Realtime is only a ping:** subscribe to `postgres_changes` `INSERT` on `activity` filtered to my groups. The payload is **never applied**; it only triggers `sync_pull`. A missed ping is harmless.
 - **No push notifications in v1 (decided).** After a pull, the app may show a **local** notification ("Alice added 'Groceries' in Flat"), using the existing `flutter_local_notifications`.
 
-### 7.3 Push and retries
+### 8.3 Push and retries
 - The outbox is processed **in order, one entry at a time**, whenever the device is online. A later edit to the same entity **replaces** an earlier one that hasn't been sent yet.
 - **Results:**
   - `ok`: update the cached version and remove the entry.
-  - `conflict`: see §7.4.
-  - `consent_required`: pause the outbox and show the consent prompt (§2.4).
+  - `conflict`: see §8.4.
   - Network error or `5xx`: **exponential backoff with jitter** (2 s … 15 min), and keep going with entries for other entities.
   - **Permanent errors** (`42501`, `23514`, `22023`, archived group): mark the entry `failed` and show "Couldn't sync. Tap to review."
   - Session expired: pause and ask the user to sign in again.
 
-### 7.4 Conflicts
+### 8.4 Conflicts
 - **The server wins.** Optimistic concurrency is checked **per expense** (with its payers, shares, and items) and **per settlement**.
-- **On conflict:** replace the cache with the server copy, mark the outbox entry `conflict`, and show "Alice changed this expense while you were offline", with both versions side by side and two options: **Re-apply mine** or **Keep theirs**. Nothing is lost either way, because the server keeps a revision of every version (§3.4).
+- **On conflict:** replace the cache with the server copy, mark the outbox entry `conflict`, and show "Alice changed this expense while you were offline", with both versions side by side and two options: **Re-apply mine** or **Keep theirs**. Nothing is lost either way, because the server keeps a revision of every version (§4.4).
 - Creates never conflict. Delete vs. edit: the user can **restore**, then re-apply. Membership, roles, and archiving are online-only RPCs.
 
-### 7.5 Offline behaviour
+### 8.5 Offline behaviour
 
 | Works offline | Needs a connection |
 |---|---|
-| Browse groups, expenses, balances, activity, history | Consent recording and sign-in |
+| Browse groups, expenses, balances, activity, history | Sign-in |
 | Add, edit, delete, undo, or restore expenses; record payments or forgiveness ("Pending") | Create, preview, accept, or revoke invites |
 | Create a group; add placeholder members | Leave, remove, change roles, archive |
-| Personal-ledger updates (§8) | First sync of a newly joined group; account deletion |
+| Personal-ledger updates (§9) | First sync of a newly joined group; account deletion |
 
-### 7.6 Drift schema 50 → 51
+### 8.6 Drift schema 50 → 51
 
-**Prerequisite:** proper schema snapshots for v47–v50 (§9.4, P2-b).
+**Prerequisite:** proper schema snapshots for v47–v50 (§10.4, P2-b).
 
 New tables (money as `IntColumn` minor units, prefixed `Cloud` to avoid clashing with the legacy tables):
 
@@ -1185,18 +1269,17 @@ class SyncState extends Table {                              // single row
   TextColumn get ownerUserId => text().nullable()();
   DateTimeColumn get pullCursor => dateTime().nullable()();
   IntColumn get lastActivityId => integer().withDefault(const Constant(0))();
-  TextColumn get acceptedConsentVersion => text().nullable()();
   @override Set<Column> get primaryKey => {id};
 }
 
-// Device-local: which local category each shared key maps to (§3.2). Not synced.
+// Device-local: which local category each shared key maps to (§4.2). Not synced.
 class SharedCategoryMap extends Table {
   TextColumn get categoryKey => text()();
   TextColumn get localCategoryPk => text().references(Categories, #categoryPk)();
   @override Set<Column> get primaryKey => {categoryKey};
 }
 
-// Personal ↔ shared link (§8). The personal Transactions table is NOT changed.
+// Personal ↔ shared link (§9). The personal Transactions table is NOT changed.
 class SharedLedgerLinks extends Table {
   TextColumn get transactionPk => text().references(Transactions, #transactionPk)();
   TextColumn get sourceType => text()();                     // expense | settlement
@@ -1216,37 +1299,37 @@ from50To51: (m, schema) async {
                    syncOutbox, syncState, sharedCategoryMap, sharedLedgerLinks]) {
     await m.createTable(t);
   }
-  // indexes; seed SharedCategoryMap defaults (§3.2) where those local categories exist.
-  // Legacy group tables are left as they are (read-only in the UI, §2.5).
+  // indexes; seed SharedCategoryMap defaults (§4.2) where those local categories exist.
+  // Legacy group tables are left as they are (read-only in the UI, §3.5).
 },
 ```
-**Schema 52** (P4) drops `groups`, `group_members`, `shared_expenses`, and `sync_logs`, after the final export offer (§2.5). After any table change: `flutter pub run build_runner build`.
+**Schema 52** (P4) drops `groups`, `group_members`, `shared_expenses`, and `sync_logs`, after the final export offer (§3.5). After any table change: `flutter pub run build_runner build`.
 
 **Backups:** Cashew's Google Drive backup copies the whole SQLite file. On restore, if `SyncState.ownerUserId` doesn't match the signed-in user, clear the `Cloud*` tables and the outbox and do a full pull. Links to sources that no longer exist are dropped.
 
 ---
 
-## 8. Personal ↔ shared link (share + clearing, decided)
+## 9. Personal ↔ shared link (share + clearing, decided)
 
-### 8.1 Model
+### 9.1 Model
 
 For each shared expense, let **S** be my share (`owed_minor`) and **P** what I paid (`paid_minor`, often 0). It creates **at most two** linked personal transactions **for me**:
 
 | Linked transaction | Amount | Category | Purpose |
 |---|---|---|---|
-| **Share** | **−S** | the local category mapped from `category_key` (§3.2) | My real spending; this is what reports and budgets count |
+| **Share** | **−S** | the local category mapped from `category_key` (§4.2) | My real spending; this is what reports and budgets count |
 | **Clearing** | **S − P** (only when ≠ 0) | **Settlement** (`gawa-settlement`) | Keeps the wallet matching real cash: negative = I lent to the group, positive = the group paid for me |
 
 Wallet effect: −S + (S − P) = **−P**, the real cash that left my wallet. Spending effect: **−S**, my fair share. The total of my Settlement-category transactions for a group always equals **minus my outstanding balance**, and it reaches zero once I'm settled.
 
-This depends on **P2-a** (§9.4): the Settlement category must be excluded from income and spending totals in the same way category `"0"` is.
+This depends on **P2-a** (§10.4): the Settlement category must be excluded from income and spending totals in the same way category `"0"` is.
 
-### 8.2 Settlements
+### 9.2 Settlements
 
 - **Payment I made:** −X, Settlement category (cash leaves my wallet).
 - **Payment I received:** +X, Settlement category.
 
-### 8.3 Creating and updating linked transactions
+### 9.3 Creating and updating linked transactions
 
 `SharedLedgerService` runs after every pull and every local save:
 1. Compute S and P (or X) from the cache.
@@ -1258,7 +1341,7 @@ This depends on **P2-a** (§9.4): the Settlement category must be excluded from 
 
 Linked transactions show a "Shared · <group>" chip. **Their amount is read-only;** tapping opens the shared expense editor.
 
-### 8.4 Forgiveness in the personal ledger (no cash moves)
+### 9.4 Forgiveness in the personal ledger (no cash moves)
 
 When creditor C forgives debtor D an amount X, each side gets two linked transactions, so the wallet doesn't change and the Settlement total returns to zero:
 
@@ -1267,7 +1350,7 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 | **Creditor C** | **+X** (clears the receivable) | **−X** expense, category mapped from `other`, title "Forgave D (group)" | 0 |
 | **Debtor D** | **−X** (clears the payable) | **+X** income, category mapped from `other`, title "C forgave debt (group)" | 0 |
 
-### 8.5 Edits, deletes, and undo
+### 9.5 Edits, deletes, and undo
 
 | Server change | Effect on my ledger |
 |---|---|
@@ -1277,15 +1360,15 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 | Restored or reverted | Linked transactions recreated or updated |
 | Settlement or forgiveness deleted | Its linked transactions deleted |
 
-### 8.6 SMS draft → shared expense (the SMS never leaves the phone)
+### 9.6 SMS draft → shared expense (the SMS never leaves the phone)
 
 1. `SmsService` creates a **local** draft (note = `[sms_draft]\n<body>`), the same as today.
 2. **Split with group:** the sheet is pre-filled with amount, date, the group's currency (a mismatch with the wallet is shown as an error), `category_key` (reverse-mapped from the local category, or `other`), payer = me, and an **editable title** pre-filled from the transaction **name**. The title is **never** taken from the note or the SMS body (decided).
-3. The app builds a **`SharedExpensePayload`** from an allowlist: `id, group_id, title, amount_minor, currency, category_key, spent_at, split_method, payers, shares, items`. A unit test asserts that the keys are exactly that list. The server enforces the same allowlist (§3.6).
+3. The app builds a **`SharedExpensePayload`** from an allowlist: `id, group_id, title, amount_minor, currency, category_key, spent_at, split_method, payers, shares, items`. A unit test asserts that the keys are exactly that list. The server enforces the same allowlist (§4.6).
 4. Guard: the save is refused if the title contains `[sms_draft]`, equals the note, or is longer than 120 characters.
 5. **The draft becomes my share transaction** (−P → −S) and a clearing transaction (S − P) is added. The wallet total doesn't change, and the SMS note stays on that local transaction.
 
-### 8.7 Local deletes and sign-out
+### 9.7 Local deletes and sign-out
 
 - **Deleting a linked transaction** asks: **Delete for everyone** (queues `delete_expense`, which can be undone), or **Hide from my ledger** (`hiddenByUser`, not recreated).
 - **Sign-out or a different account:** links are removed; the transactions stay as ordinary personal transactions.
@@ -1293,9 +1376,9 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 
 ---
 
-## 9. Code plan
+## 10. Code plan
 
-### 9.1 Removed (P4)
+### 10.1 Removed (P4)
 
 | Item | Notes |
 |---|---|
@@ -1306,31 +1389,30 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 | `budget/lib/main.dart`: Firebase init + `FirestoreSyncService` calls | |
 | `budget/lib/services/group_member_crypto.dart` + `crypto` dependency | `device_info_plus` stays (`functions.dart` uses it) |
 | `tables.dart`: `upsertTransactionFromGroupSync`, `migrateGroupRowIdsToMatchGroupKeys`, Firestore import; legacy tables (schema 52) | |
-| `budget/lib/services/group_balance_logic.dart` + re-export | replaced by §5 and the pure services below |
+| `budget/lib/services/group_balance_logic.dart` + re-export | replaced by §6 and the pure services below |
 | translation keys `gawa-firestore-sync-status`, `gawa-join-invalid-uuid`, … | |
 
-### 9.2 New
+### 10.2 New
 
 | File | Responsibility |
 |---|---|
 | `supabase/migrations/*.sql`, `supabase/tests/*.sql`, `supabase/config.toml` | schema, RLS, RPCs, pgTAP tests |
-| `.github/workflows/supabase-keepalive.yml` | development-only keepalive (§9.5) |
-| `budget/lib/services/supabase/supabase_config.dart` | reads `SUPABASE_URL` / `SUPABASE_ANON_KEY` via `String.fromEnvironment` (from `--dart-define-from-file`, §10.1). If they're missing (e.g. CI debug builds), groups show "Not configured" instead of crashing. |
+| `.github/workflows/supabase-keepalive.yml` | development-only keepalive (§10.5) |
+| `budget/lib/services/supabase/supabase_config.dart` | reads `SUPABASE_URL` / `SUPABASE_ANON_KEY` via `String.fromEnvironment` (from `--dart-define-from-file`, §11.1). If they're missing (e.g. CI debug builds), groups show "Not configured" instead of crashing. |
 | `budget/lib/services/supabase/auth_service.dart` | Google + email-code sign-in, session, account-switch wipe, account deletion |
-| `budget/lib/services/supabase/consent_service.dart` | consent text version, `record_consent`, re-consent prompts |
 | `budget/lib/services/supabase/cloud_sync_service.dart` | pull, Realtime ping, applies results to the cache |
 | `budget/lib/services/supabase/outbox_service.dart` | queue, merging edits, push, backoff, conflict/failed |
-| `budget/lib/services/shared_ledger_service.dart` | §8 |
+| `budget/lib/services/shared_ledger_service.dart` | §9 |
 | `budget/lib/services/split_calculator.dart`, `debt_simplifier.dart`, `money.dart`, `shared_category.dart` | pure logic, with unit tests |
-| `budget/lib/services/legacy_groups_export.dart` | §2.5 CSV export |
-| `budget/lib/pages/account/consentPage.dart`, `signInPage.dart`, `accountPage.dart` | consent, sign-in, profile, sign-out, **delete account** |
+| `budget/lib/services/legacy_groups_export.dart` | §3.5 CSV export |
+| `budget/lib/pages/account/signInPage.dart`, `accountPage.dart` | sign-in (with the Terms / Privacy Policy line, §3.4), profile, sign-out, **delete account** |
 | `budget/lib/pages/groups/settleUpSheet.dart` (payment + forgive), `groupActivityPage.dart`, `expenseHistoryPage.dart`, `conflictReviewSheet.dart`, `sharedCategoryMappingPage.dart` | |
 
-### 9.3 Changed
+### 10.3 Changed
 
 | File | Change |
 |---|---|
-| `groupsListPage.dart` | `CloudGroups`; consent/sign-in prompt; "Old groups (this device only)" section |
+| `groupsListPage.dart` | `CloudGroups`; sign-in prompt; "Old groups (this device only)" section |
 | `groupEditPage.dart` | `create_group` (currency chosen once); no device hash |
 | `groupDetailPage.dart` | members (placeholders, roles), invite code sheet, leave/remove (with the balance block and settle/forgive options), archive; **remove** "Add this device" and device-hash logic |
 | `joinGroupPage.dart` | code → `preview_invite` → `accept_invite` |
@@ -1340,20 +1422,20 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 | `homePage/homePageGawaGroupBalances.dart` | from the cache |
 | `widgets/transactionEntry/transactionEntry.dart` | "Shared · group" chip |
 | `tables.dart` | v51 tables; Settlement excluded from totals (P2-a) |
-| `budget/android/app/build.gradle` | **new `applicationId`** (§11.1), before the first release-signed build |
+| `budget/android/app/build.gradle` | **new `applicationId`** (§12.1), before the first release-signed build |
 
-### 9.4 Phases (each one leaves the app building and working)
+### 10.4 Phases (each one leaves the app building and working)
 
 | Phase | Contents |
 |---|---|
-| **P0: Distribution setup** (now, before any release APK goes to testers) | Decide and change `applicationId` (§11.1, Q1). Create the release keystore and back it up (§11.3). Build the first release APK locally. Testers uninstall the old build once and install it. |
-| **P1: Server** | `supabase/` migrations (§3–6) + pgTAP tests passing locally (`supabase start`, `supabase test db`). Frankfurt **dev** project. Keepalive workflow (§9.5). No app changes. |
-| **P2: Foundation** | **Prerequisites first:** **(a)** add `isExcludedFromTotals(categoryPk)` = `{"0", SettlementCategory.categoryPk}`. Audit the 33 `"0"` checks (`tables.dart` ×6, `addCategoryPage.dart` ×10, `addTransactionPage.dart` ×6, `homePageLineGraph.dart` ×2, `upcomingTransactionsFunctions.dart` ×3, `selectedTransactionsAppBar.dart` ×3, `editCategoriesPage.dart`, `transactionEntries.dart`, `transactionEntryAmount.dart`). Switch **only the ones that compute spending or income totals** (budgets, home graphs, wallet summaries, category totals). Settlement stays a normal, visible, editable category; it doesn't get "0"'s balance-correction UI. Add tests for the totals. **(b)** Generate proper Drift schema snapshots for **v47–v50** (`dart run drift_dev schema dump` per version, then `schema steps`) and fix `schema_versions.dart`, which reuses `Schema46` for steps 47–50. Add migration tests. **Then:** `supabase_flutter`; config via `--dart-define-from-file`; consent + auth + account pages; Drift **v51**; sync/outbox/pure services with unit tests; hidden debug screen showing the cache. Old group screens are untouched. |
+| **P0: Distribution setup** (now, before any release APK goes to testers) | Decide and change `applicationId` (§12.1, Q1). Create the release keystore and back it up (§12.3). Build the first release APK locally. Testers uninstall the old build once and install it. |
+| **P1: Server** | `supabase/` migrations (§4–7) + pgTAP tests passing locally (`supabase start`, `supabase test db`), **including the server-side privacy tests (§2.4)**, plus a CI job that runs them. Frankfurt **dev** project. Keepalive workflow (§10.5). No app changes. |
+| **P2: Foundation** | **Prerequisites first:** **(a)** add `isExcludedFromTotals(categoryPk)` = `{"0", SettlementCategory.categoryPk}`. Audit the 33 `"0"` checks (`tables.dart` ×6, `addCategoryPage.dart` ×10, `addTransactionPage.dart` ×6, `homePageLineGraph.dart` ×2, `upcomingTransactionsFunctions.dart` ×3, `selectedTransactionsAppBar.dart` ×3, `editCategoriesPage.dart`, `transactionEntries.dart`, `transactionEntryAmount.dart`). Switch **only the ones that compute spending or income totals** (budgets, home graphs, wallet summaries, category totals). Settlement stays a normal, visible, editable category; it doesn't get "0"'s balance-correction UI. Add tests for the totals. **(b)** Generate proper Drift schema snapshots for **v47–v50** (`dart run drift_dev schema dump` per version, then `schema steps`) and fix `schema_versions.dart`, which reuses `Schema46` for steps 47–50. Add migration tests. **Then:** `supabase_flutter`; config via `--dart-define-from-file`; auth (sign-in screen with the Terms / Privacy Policy line) + account pages; Drift **v51**; sync/outbox/pure services with unit tests, **including the "personal data never sent" Dart test (§2.4)**; hidden debug screen showing the cache. Old group screens are untouched. |
 | **P3: New groups** | Rebuild the group screens on the cache; invites; settle-up, forgive, undo, history; `SharedLedgerService`; SMS → split flow; category mapping. Behind the setting `useCloudGroups`, which becomes the default when P3 is done. Friends start using it. |
-| **P4: Remove Firebase & legacy** | Everything in §9.1; legacy export + schema **52**; account deletion finished. |
-| **P5: Launch readiness** | Clear every item in §12; Play Console setup (§11.6). |
+| **P4: Remove Firebase & legacy** | Everything in §10.1; legacy export + schema **52**; account deletion finished. |
+| **P5: Launch readiness** | Clear every item in §13; Play Console setup (§12.6). |
 
-### 9.5 Development keepalive (development only; delete it on the paid plan)
+### 10.5 Development keepalive (development only; delete it on the paid plan)
 
 Free-tier projects pause after about a week without activity. While developing, a scheduled workflow calls a trivial RPC every 3 days. It will be added in **P1**, once the dev project and its secrets exist; it isn't added now because there's nothing to ping yet.
 
@@ -1396,40 +1478,39 @@ Notes:
 
 ---
 
-## 10. Security checklist
+## 11. Security checklist
 
-### 10.1 Keys and configuration
+### 11.1 Keys and configuration
 - [ ] The app contains **only** `SUPABASE_URL` and the **anon** key. RLS is the protection.
 - [ ] **`service_role` is never** in the app, `.env`, the repo, CI logs, or screenshots. If server code ever needs it, it goes in Edge Function secrets.
 - [ ] Config: `flutter run --dart-define-from-file=.env` and `flutter build apk --release --dart-define-from-file=.env.prod`, run from `budget/`. Both files are gitignored; `.env.example` documents them. Values are compiled into the APK, which is fine for the URL and anon key and never acceptable for anything secret. Check that the installed Flutter accepts a `.env` file for this flag; otherwise use a gitignored JSON file.
 - [ ] Separate **dev** and **prod** projects with separate keys. Release APKs for friends use **dev** until the prod project exists.
 
-### 10.2 Database
+### 11.2 Database
 - [ ] RLS enabled on every table in the migration that creates it; Supabase Security Advisor shows no warnings.
 - [ ] `anon` has no table access and can execute only `keepalive()`.
 - [ ] Views use `security_invoker = true`. Every definer function has `search_path = ''` and an explicit `auth.uid()` check.
-- [ ] No `note`, SMS, or raw-text columns (tested).
-- [ ] Every write requires current consent (tested).
+- [ ] No `note`, SMS, or raw-text columns, and no tables or columns outside the reviewed allowlist (tested, §2.4).
 
-### 10.3 Auth, consent, and account deletion
+### 11.3 Auth and account deletion
 - [ ] Captcha on email codes; OTP expiry ≤ 10 min; Auth rate limits reviewed.
 - [ ] **Custom SMTP** on a domain we own. **🚫 LAUNCH BLOCKER**
 - [ ] Google OAuth clients in Gawa's Google Cloud project with the **release** SHA-1 and each **debug** SHA-1; `TODO_GAWA_GOOGLE_*` filled in. **🚫 LAUNCH BLOCKER**
-- [ ] Consent step in place (§2.4) and the consent text reviewed by a lawyer. **🚫 LAUNCH BLOCKER** (the step itself ships in P2)
+- [ ] Sign-in screen shows "By continuing you agree to the Terms and Privacy Policy" with working links to Gawa's own pages (§3.4). **🚫 LAUNCH BLOCKER** (the line ships in P2; final pages before launch)
 - [ ] **Account deletion** in the app (Settings → Account → Delete account) **and** on a web page reachable without the app (a Play requirement for apps that create accounts). Deleting runs `delete_my_account()` / an Edge Function that:
   - sets `group_members.user_id = null` and `display_name = 'Deleted user'` (balances keep working);
-  - deletes `profiles`, `user_consents`, and the `auth.users` row (Auth admin API, so done in an Edge Function using the service role stored as an Edge secret, never in the app);
+  - deletes `profiles` and the `auth.users` row (Auth admin API, so done in an Edge Function using the service role stored as an Edge secret, never in the app);
   - logs `member.account_deleted` with no personal data.
 
   **🚫 LAUNCH BLOCKER** (the in-app part ships in P4)
 
-### 10.4 RLS tests (pgTAP, `supabase test db`, run in CI)
+### 11.4 RLS tests (pgTAP, `supabase test db`, run in CI)
 
 ```sql
 -- supabase/tests/rls_groups_test.sql
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(7);
 
 insert into auth.users (id, email, aud, role) values
   ('11111111-1111-1111-1111-111111111111', 'alice@test.local', 'authenticated', 'authenticated'),
@@ -1437,11 +1518,8 @@ insert into auth.users (id, email, aud, role) values
 
 set local role authenticated;
 
--- Alice: consent, group, expense
+-- Alice: group, expense
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
-select is((public.save_expense('{}'::jsonb, null, gen_random_uuid()))->>'status', 'consent_required',
-  'writes are refused before consent');
-select lives_ok($$ select public.record_consent('2026-12-v1', 'test', 'en') $$, 'Alice records consent');
 select lives_ok($$ select public.create_group('aaaaaaaa-0000-0000-0000-000000000001', 'Flat', '#B3522E', 'RWF', 'Alice') $$,
   'Alice creates a group');
 select is((public.save_expense(
@@ -1472,6 +1550,8 @@ select is_empty($$ select table_name, column_name from information_schema.column
 select * from finish();
 rollback;
 ```
+The full privacy schema tests (table and column allowlists) are in §2.4.
+
 More test files are needed for:
 - a former member seeing only their own expenses;
 - an archived group rejecting writes;
@@ -1484,19 +1564,19 @@ More test files are needed for:
 - `revert_expense` restoring a revision;
 - `anon` being unable to read anything and only able to call `keepalive()`.
 
-### 10.5 Rate limits and abuse
-- Invites: §6. Auth: built-in limits + captcha. Data API: no per-user limit by default, and abuse is limited to the user's own groups by RLS. Add per-user write quotas in the RPCs if needed.
+### 11.5 Rate limits and abuse
+- Invites: §7. Auth: built-in limits + captcha. Data API: no per-user limit by default, and abuse is limited to the user's own groups by RLS. Add per-user write quotas in the RPCs if needed.
 - Length checks on every text column.
 
-### 10.6 Plan, region, and operations
+### 11.6 Plan, region, and operations
 - **Development: free tier, Frankfurt, with the keepalive.** Free projects pause after about a week without activity; a paused project looks "offline" to the app, which keeps working from its cache.
-- **Before launch: a paid plan** (no pausing, daily backups, point-in-time recovery available) and a **prod** project in a region allowed by §12 (NCSA). **🚫 LAUNCH BLOCKER**
+- **Before launch: a paid plan** (no pausing, daily backups, point-in-time recovery available) and a separate **prod** project, also in **Frankfurt**. **🚫 LAUNCH BLOCKER**
 
 ---
 
-## 11. Distribution & signing
+## 12. Distribution & signing
 
-### 11.1 Before the first release APK: a final application ID
+### 12.1 Before the first release APK: a final application ID
 
 Android identifies an app by its **application ID** (package name), and updates only install over an app with the **same ID and the same signing key**. Gawa currently uses **`com.budget.tracker_app`, which is upstream Cashew's published Play Store ID.** Consequences:
 - Gawa can never be published on Play under that ID.
@@ -1504,21 +1584,21 @@ Android identifies an app by its **application ID** (package name), and updates 
 
 **Change it once, now, before any release-signed APK is shared** (`applicationId` in `budget/android/app/build.gradle`; `namespace` can stay). Changing it later would force every tester to uninstall and lose their local data. See Q1 for the choice of ID.
 
-### 11.2 Why the release key must never change
+### 12.2 Why the release key must never change
 
 - Android installs an update **only if it's signed with the same key** as the installed app. An APK signed with a different key is refused ("App not installed" or a signature conflict). The user would have to **uninstall first, which deletes all local Cashew data** (personal transactions, wallets, budgets) unless they made a backup.
-- **Google sign-in** for Android is tied to package name + **SHA-1 of the signing certificate** (§2.1). A different key means a different SHA-1, so sign-in fails until a new OAuth client is registered.
+- **Google sign-in** for Android is tied to package name + **SHA-1 of the signing certificate** (§3.1). A different key means a different SHA-1, so sign-in fails until a new OAuth client is registered.
 - App Links (later) are also verified against the key's SHA-256.
 - **Losing the key** has the same effect as changing it, so it has to be backed up. Before Play App Signing exists, a lost key can't be recovered.
 
-### 11.3 Now: one release keystore, built and signed locally
+### 12.3 Now: one release keystore, built and signed locally
 
-- **One** release keystore, created **once** by you (§11.5), and **backed up offline**: an encrypted USB drive or similar, ideally two copies in different places, **not only on this PC**. Store the passwords separately, in a password manager.
+- **One** release keystore, created **once** by you (§12.5), and **backed up offline**: an encrypted USB drive or similar, ideally two copies in different places, **not only on this PC**. Store the passwords separately, in a password manager.
 - **Never committed.** `.gitignore` already blocks `*.jks`, `*.keystore`, `*.p12`, and `key.properties` (`budget/.gitignore`, `budget/android/.gitignore`, root `.gitignore`). Keep the keystore **outside the repo folder** entirely.
 - **Release APKs** are built on your PC (Android Studio, or `flutter build apk --release --dart-define-from-file=.env` from `budget/`) and shared with testers directly. Every release must have a **higher `versionCode`**: the `+N` in `pubspec.yaml`'s `version: 5.4.3+416`. Android refuses to install a lower one over a higher one.
 - **CI only builds debug APKs** for testing and **never receives the release key**. Debug APKs from CI use a new random key each run, so they won't install over a release build. Testers should use only your release APKs.
 
-### 11.4 Getting the SHA-1 fingerprints (for Google sign-in) — don't run these yet
+### 12.4 Getting the SHA-1 fingerprints (for Google sign-in) — don't run these yet
 
 `keytool` comes with Android Studio (`"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"`) and with the JDK 17 already on this PC.
 
@@ -1530,7 +1610,7 @@ Android identifies an app by its **application ID** (package name), and updates 
   (In PowerShell use `"$env:USERPROFILE\.android\debug.keystore"`.)
 - **Both at once, via Gradle:** from `budget\android`, run `.\gradlew signingReport`. This lists `debug` and `release` (release only when `key.properties` is present).
 
-### 11.5 Creating the keystore and wiring it up — steps for you, don't run yet
+### 12.5 Creating the keystore and wiring it up — steps for you, don't run yet
 
 **A. Create the keystore in Android Studio**
 1. In Android Studio, **File → Open** → select **`budget/android`** (not the repo root). The signing wizard is only offered for the Android project. Wait for Gradle sync.
@@ -1543,7 +1623,7 @@ Android identifies an app by its **application ID** (package name), and updates 
    - **Certificate:** your name and/or organisation, and **Country code `RW`**. This information is visible to anyone who inspects the APK.
    - **OK.**
 4. Optionally finish the wizard (release build) or **Cancel**: the keystore file has already been created.
-5. **Back it up offline immediately** (§11.3) and note the alias and passwords in a password manager.
+5. **Back it up offline immediately** (§12.3) and note the alias and passwords in a password manager.
 
 Equivalent command line (instead of steps 1–4):
 `keytool -genkeypair -v -keystore D:\keys\gawa\gawa-release.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10950 -alias gawa-release`
@@ -1582,67 +1662,67 @@ android {
 ```
 Without `key.properties`, a **release** build fails instead of quietly using the debug key. Keep it that way. Debug builds and CI are unaffected.
 
-**D. Build:** from `budget/`, run `flutter build apk --release --dart-define-from-file=.env`. The output is `budget/build/app/outputs/flutter-apk/app-release.apk`. Check that it's signed with your key using `keytool -printcert -jarfile app-release.apk` (the SHA-1 must match §11.4).
+**D. Build:** from `budget/`, run `flutter build apk --release --dart-define-from-file=.env`. The output is `budget/build/app/outputs/flutter-apk/app-release.apk`. Check that it's signed with your key using `keytool -printcert -jarfile app-release.apk` (the SHA-1 must match §12.4).
 
-### 11.6 At launch: Play App Signing with this same key
+### 12.6 At launch: Play App Signing with this same key
 
 The goal is that testers who sideloaded release APKs can **update through the Play Store** without reinstalling. For that, Play's **app signing key must be your existing key**:
-1. Play Console → create the app with the **same application ID** (§11.1).
+1. Play Console → create the app with the **same application ID** (§12.1).
 2. **App integrity → App signing →** choose to **use your existing key**: "Export and upload a key from Java keystore", using Google's **PEPK** tool and the encryption key Play provides. Do **not** let Google generate a new app signing key; that would break updates for every sideloaded install.
 3. **Upload key:** Play suggests a separate upload key (safer, and Google can reset it if it's lost). You can create one, or keep using the original key for uploads. Either way, **the app signing key stays your original key**.
 4. **Check before the first release:**
-   - [ ] Play Console's *App signing key certificate* **SHA-1 equals your keystore's SHA-1** (§11.4).
+   - [ ] Play Console's *App signing key certificate* **SHA-1 equals your keystore's SHA-1** (§12.4).
    - [ ] The application ID is identical, and `versionCode` is **higher** than every APK given to testers.
    - [ ] Google OAuth Android client(s) include the **app signing key SHA-1** (unchanged) and, if you use a separate upload key, that key's SHA-1 for locally built test APKs.
    - [ ] From then on, **stop sideloading release builds signed with a separate upload key**: they won't install over Play-installed copies. Testers move to Play (internal testing track).
-   - [ ] Data safety form, privacy policy URL, and account-deletion URL filled in (§12).
+   - [ ] Data safety form, privacy policy URL, and account-deletion URL filled in (§13).
 
 ---
 
-## 12. Launch blockers (🚫 must be done before a public Play Store launch)
+## 13. Launch blockers (🚫 must be done before a public Play Store launch)
 
 | # | Blocker | Notes |
 |---|---|---|
-| L1 | **Data protection (Rwanda), Law N° 058/2021 (arts. 48 and 50)** | Storing personal data outside Rwanda needs **registration with NCSA (National Cyber Security Authority) plus authorisation for cross-border storage**, and **user consent**. Before launch, **either** obtain NCSA registration and authorisation for the Frankfurt (EU) project **or** host the prod database in Rwanda. Legal review should confirm the exact requirements and article numbers. The consent step (§2.4) is built now; its final wording needs legal review. |
-| L2 | **Real support email on a domain we own** | `support@gawa` is a placeholder with no mailbox (`GawaBranding.supportEmail`, README, issue templates). Needed for the consent screen, privacy policy, and Play listing. |
-| L3 | **Custom SMTP** for auth emails | The built-in Supabase sender is rate-limited and for testing only. Send from the same owned domain, with SPF, DKIM, and DMARC set up. |
-| L4 | **Paid Supabase plan** for prod | No pausing; backups. Remove the keepalive workflow. |
-| L5 | **Google client IDs** | Gawa's own OAuth clients (Android release + debug SHA-1s, Web), replacing every `TODO_GAWA_GOOGLE_*` placeholder. Sign in with Apple too if iOS ships. |
-| L6 | **Play Store account deletion** | In-app deletion **and** a public web page/URL to request deletion; listed in the Data safety form (§10.3). |
-| L7 | **Privacy policy** | Gawa's own policy (the app still links to Cashew's `cashewapp.web.app/policy.html`), covering §2.4's content, the processors (Supabase, Google, SMTP provider), retention, rights, and contact. Linked in the app, on the consent screen, and in the Play listing. |
-| L8 | **Final application ID + Play App Signing with the existing key** | §11.1 and §11.6 (the ID itself must be fixed **now**, in P0). |
-| L9 | **Prod project & config** | Separate prod Supabase project in the region L1 allows; prod `.env`; RLS tests passing against it; Security Advisor clean. |
-| L10 | **Upstream links** | The "open source" link should point to **Gawa's** repository (GPL-3.0 requires offering Gawa's source to APK recipients). FAQ and other `cashewapp.web.app` links replaced. |
+| L1 | **Real support email on a domain we own** | `support@gawa` is a placeholder with no mailbox (`GawaBranding.supportEmail`, README, issue templates). Needed for the Privacy Policy, Terms, and Play listing. |
+| L2 | **Custom SMTP** for auth emails | The built-in Supabase sender is rate-limited and for testing only. Send from the same owned domain, with SPF, DKIM, and DMARC set up. |
+| L3 | **Paid Supabase plan** for prod | No pausing; backups. Remove the keepalive workflow. |
+| L4 | **Google client IDs** | Gawa's own OAuth clients (Android release + debug SHA-1s, Web), replacing every `TODO_GAWA_GOOGLE_*` placeholder. Needed for Google sign-in **and** for the Google Drive backup that protects personal data (§2.5). Sign in with Apple too if iOS ships. |
+| L5 | **Play Store account deletion** | In-app deletion **and** a public web page/URL to request deletion; listed in the Data safety form (§11.3). Required by Google Play for apps that create accounts. |
+| L6 | **Privacy Policy and Terms** | Gawa's own pages (the app still links to Cashew's `cashewapp.web.app/policy.html`). The Privacy Policy describes the privacy model (§2) accurately: group data on Supabase in Frankfurt, visible to group members; personal data local only; Google Drive backup in the user's own account; the processors (Supabase, Google, SMTP provider); retention; account deletion; contact. Linked from the sign-in screen (§3.4), the About page, and the Play listing; Data safety form consistent with it. Required by Google Play. |
+| L7 | **Final application ID + Play App Signing with the existing key** | §12.1 and §12.6 (the ID itself must be fixed **now**, in P0). |
+| L8 | **Prod project & config** | Separate prod Supabase project (Frankfurt); prod `.env`; RLS and privacy tests passing against it; Security Advisor clean. |
+| L9 | **Upstream links** | The "open source" link should point to **Gawa's** repository (GPL-3.0 requires offering Gawa's source to APK recipients). FAQ and other `cashewapp.web.app` links replaced. |
 
 ---
 
-## 13. Decisions (recorded)
+## 14. Decisions (recorded)
 
 | # | Decision |
 |---|---|
-| D1 | Personal ledger: **share + clearing** (§8.1) |
-| D2 | Sign-in: **Google + email code**; custom SMTP before launch; phone later if there's budget (§2.1) |
-| D3 | Old local groups: **retire as read-only with CSV export**; drop in schema 52 (§2.5) |
-| D4 | **Any active member** can edit or delete expenses; activity log + undo/history (§3.4, §4.4) |
-| D5 | **One currency per group** in v1; `currency` columns kept for later (§3.1) |
-| D6 | Removed or departed members see **their own** expenses read-only (§4.3) |
-| D7 | Leave/remove **blocked until net = 0**; the creditor can record a payment or **forgive** (logged) (§3.4, §4.4) |
-| D8 | **Invite codes + share message**; App Links once we own a domain (§6) |
-| D9 | **No push** in v1; local notifications after a pull (§7.2) |
-| D10 | **Frankfurt** for development; NCSA/consent before launch (§2.4, L1) |
-| D11 | **Free tier** for dev with a 3-day keepalive; **paid plan** before launch (§9.5, L4) |
-| D12 | Config via **`--dart-define-from-file`** (§10.1) |
-| D13 | Members see **display names only** (§2.3) |
-| D14 | **Fixed shared category keys** mapped to local categories per device (§3.2) |
-| D15 | Title **pre-filled and editable**, never SMS text (§8.6) |
+| D1 | Personal ledger: **share + clearing** (§9.1) |
+| D2 | Sign-in: **Google + email code**; custom SMTP before launch; phone later if there's budget (§3.1) |
+| D3 | Old local groups: **retire as read-only with CSV export**; drop in schema 52 (§3.5) |
+| D4 | **Any active member** can edit or delete expenses; activity log + undo/history (§4.4, §5.4) |
+| D5 | **One currency per group** in v1; `currency` columns kept for later (§4.1) |
+| D6 | Removed or departed members see **their own** expenses read-only (§5.3) |
+| D7 | Leave/remove **blocked until net = 0**; the creditor can record a payment or **forgive** (logged) (§4.4, §5.4) |
+| D8 | **Invite codes + share message**; App Links once we own a domain (§7) |
+| D9 | **No push** in v1; local notifications after a pull (§8.2) |
+| D10 | **Backend is final: Supabase, Frankfurt** (dev and prod) |
+| D11 | **Free tier** for dev with a 3-day keepalive; **paid plan** before launch (§10.5, L3) |
+| D16 | No consent checkbox or consent records: a standard "By continuing you agree to the Terms and Privacy Policy" line on the sign-in screen (§3.4) |
+| D17 | **Privacy model:** group data on the server (members only); personal data local only, never uploaded; my share becomes a local transaction (§2) |
+| D12 | Config via **`--dart-define-from-file`** (§11.1) |
+| D13 | Members see **display names only** (§3.3) |
+| D14 | **Fixed shared category keys** mapped to local categories per device (§4.2) |
+| D15 | Title **pre-filled and editable**, never SMS text (§9.6) |
 
 ---
 
-## 14. Open questions
+## 15. Open questions
 
 | # | Question | Recommendation |
 |---|---|---|
-| **Q1** | **Which application ID?** It must be decided before the first release APK (§11.1) and can never change afterwards. It should be a reverse domain you control or plan to own. | Pick the domain you intend to buy for support email and App Links (e.g. `gawa.rw` → `rw.gawa.app`) and use that. If no domain is decided yet, a neutral ID that's clearly yours (e.g. `io.github.codez47.gawa`) is safe and permanent. |
-| **Q2** | Should admins be able to forgive on behalf of a **placeholder** creditor, who has no account and can't act themselves? | **Yes** (as designed in §4.3), logged as "Admin forgave on behalf of <placeholder>". |
-| **Q3** | Play upload key: reuse the original key or create a separate upload key at launch? | **Separate upload key** (Google can reset it if it's lost); the app signing key stays the original (§11.6). |
-| **Q4** | Prod region if NCSA authorisation for the EU is slow or refused | Find out about the NCSA timeline early in P3. Fallback: a self-hosted Supabase (or plain Postgres + the same SQL) at a Rwandan provider. The schema and RLS here don't depend on Supabase-hosted features except Auth and Realtime. |
+| **Q1** | **Which application ID?** It must be decided before the first release APK (§12.1) and can never change afterwards. It should be a reverse domain you control or plan to own. | Pick the domain you intend to buy for support email and App Links (e.g. `gawa.rw` → `rw.gawa.app`) and use that. If no domain is decided yet, a neutral ID that's clearly yours (e.g. `io.github.codez47.gawa`) is safe and permanent. |
+| **Q2** | Should admins be able to forgive on behalf of a **placeholder** creditor, who has no account and can't act themselves? | **Yes** (as designed in §5.3), logged as "Admin forgave on behalf of <placeholder>". |
+| **Q3** | Play upload key: reuse the original key or create a separate upload key at launch? | **Separate upload key** (Google can reset it if it's lost); the app signing key stays the original (§12.6). |
