@@ -110,9 +110,11 @@ select set_eq(
     'expense_shares.expense_id','expense_shares.group_id','expense_shares.member_id',
     'expense_shares.owed_minor','expense_shares.share_input',
     'expense_items.id','expense_items.expense_id','expense_items.group_id','expense_items.position',
+    'expense_items.kind','expense_items.split',
     'expense_items.name','expense_items.amount_minor','expense_items.category_key',
     'expense_item_shares.item_id','expense_item_shares.expense_id','expense_item_shares.group_id',
-    'expense_item_shares.member_id','expense_item_shares.weight',
+    'expense_item_shares.member_id','expense_item_shares.weight','expense_item_shares.exact_minor',
+    'expense_item_shares.owed_minor',
     'expense_revisions.id','expense_revisions.expense_id','expense_revisions.group_id',
     'expense_revisions.version','expense_revisions.snapshot','expense_revisions.replaced_by',
     'expense_revisions.replaced_at',
@@ -156,14 +158,17 @@ The exact privileges of every API role are tested in `privileges_test.sql` (§5.
    - a personal transaction named `CANARY_PERSONAL_NAME` with note `CANARY_NOTE`;
    - an SMS draft whose note is `[sms_draft]\nCANARY_SMS_BODY bal 999,999 RWF`;
    - a wallet `CANARY_WALLET`;
-   - a budget `CANARY_BUDGET`.
+   - a budget `CANARY_BUDGET`;
+   - on the SMS draft's bill (30,000), a personal-only item `CANARY_PERSONAL_ITEM` of **6,123** (an amount that appears nowhere else) that I paid for alone.
 2. **Gateway:** replace `SupabaseGateway` with a `RecordingGateway` that records every RPC name, parameter, and table call and returns canned responses.
 3. **Run a full cycle:** sign in (fake) → create a group → add a placeholder → split the SMS draft with the group → edit it → record a settlement and a forgiveness → flush the outbox → pull.
 4. **Assert:**
    - every RPC is on the allowlist (`create_group`, `save_expense`, `save_settlement`, `sync_pull`, …), and there are **no direct table writes**;
    - each `save_expense` payload's keys are **exactly** the `SharedExpensePayload` allowlist, recursively for payers, shares, and items;
    - the JSON-encoded recording contains **none** of the canary strings;
-   - it also contains **no** `transactionPk`, local `walletPk`, `budgetPk`, or local `categoryPk` from the local database.
+   - it also contains **no** `transactionPk`, local `walletPk`, `budgetPk`, or local `categoryPk` from the local database;
+   - **personal-only items are never in the payload:** no item named `CANARY_PERSONAL_ITEM`, no item or share with amount 6,123, no id of a `LocalExpenseItems` row, and the expense's `amount_minor` equals the shared items only (30,000 − 6,123).
+6. **Same rules as the server** (`budget/test/split/split_vectors_test.dart`): `split_calculator.dart` reproduces every case in `supabase/tests/fixtures/split_vectors.json` exactly, and its preview for the canary bill equals the shares in the payload.
 5. **Architecture check** (same test file): scanning `budget/lib/`, only files under `lib/services/supabase/` import `package:supabase_flutter`, and no file there calls `.toJson()` on a Drift `Transaction`, `TransactionWallet`, or `Budget`.
 
 ### 2.5 Backups of personal data
@@ -432,38 +437,49 @@ create index expense_shares_group  on public.expense_shares (group_id);
 create index expense_shares_member on public.expense_shares (member_id);
 ```
 
-#### `expense_items`, `expense_item_shares` (itemised bills)
+#### `expense_items`, `expense_item_shares` (itemized bills, D22–D24)
 ```sql
+create type public.item_kind  as enum ('item', 'tax', 'tip', 'service', 'discount');
+create type public.item_split as enum ('equal', 'shares', 'exact', 'proportional');
+
 create table public.expense_items (
   id            uuid primary key,
   expense_id    uuid not null,
   group_id      uuid not null,
   position      smallint not null default 0,
+  kind          public.item_kind  not null default 'item',    -- 'item' or an adjustment line
+  split         public.item_split not null default 'equal',
   name          text not null check (char_length(name) between 1 and 80),
-  amount_minor  bigint not null check (amount_minor > 0),
-  category_key  public.shared_category,
+  amount_minor  bigint not null check (amount_minor > 0),     -- a discount is stored positive and subtracted
+  category_key  public.shared_category,                       -- items only
+  check (kind <> 'item' or split <> 'proportional'),          -- 'proportional' is for adjustment lines
+  check (kind = 'item' or category_key is null),
   foreign key (expense_id, group_id) references public.expenses (id, group_id) on delete cascade
 );
 create index expense_items_expense on public.expense_items (expense_id);
 
+-- one row per participant of a line
 create table public.expense_item_shares (
-  item_id     uuid not null references public.expense_items(id) on delete cascade,
-  expense_id  uuid not null,
-  group_id    uuid not null,
-  member_id   uuid not null,
-  weight      numeric(12,4) not null default 1 check (weight > 0),
+  item_id      uuid not null references public.expense_items(id) on delete cascade,
+  expense_id   uuid not null,
+  group_id     uuid not null,
+  member_id    uuid not null,
+  weight       numeric(12,4) check (weight > 0),          -- 'shares' split only ("portions" in the UI)
+  exact_minor  bigint        check (exact_minor >= 0),    -- 'exact' split only
+  owed_minor   bigint not null check (owed_minor >= 0),   -- computed by save_expense, never taken from the client
   primary key (item_id, member_id),
   foreign key (expense_id, group_id) references public.expenses (id, group_id) on delete cascade,
   foreign key (member_id,  group_id) references public.group_members (id, group_id)
 );
 create index expense_item_shares_group on public.expense_item_shares (group_id);
 ```
-How itemised expenses are computed (on the device, validated by the server):
-1. Each item is split among its participants by `weight`.
-2. Any unitemised remainder (tax, tip, unlisted items) is shared in proportion to each member's item subtotal.
-3. The result is written to `expense_shares.owed_minor`.
 
-A personal-only item is an item whose only participant is me. This replaces today's `isGroupItem` flag.
+**Adjustment lines (tax, tip, service charge, discount) are an item `kind`, not a separate table (D22).** They need exactly what items need: an amount, an order, participant rows, a split, the same foreign keys, RLS, allowlist and allocator. A fixed per-person service charge is just an `exact` split, and "split by what each person had" is the `proportional` split. A separate table would duplicate all of that and add a second ordering problem.
+
+**Only shared lines reach the server (D24).** A line is **personal-only** when its only participant is me **and** I'm the only payer of the bill. Personal-only lines stay on my phone (§9.8): not their names, not their amounts. Consequences:
+- The server's `expenses.amount_minor` is the shared lines plus their share of tax, tip and service, minus their share of discounts. It is **not** the bill total when I had personal items.
+- **If anyone else paid** (alone or with me), nothing is personal-only: an item that's only mine is shared, because I owe the payer for it.
+- `save_expense` **rejects** a line whose only participant is the expense's only payer (`22023`). Such a line changes no balance, so if it ever arrives, the app has a bug that leaks personal data. The server refuses it rather than storing it.
 
 #### `expense_revisions` (undo for edits and deletes)
 ```sql
@@ -610,7 +626,7 @@ create trigger bump_parent after insert or update or delete on public.expense_sh
 create trigger bump_parent after insert or update or delete on public.expense_items       for each row execute function private.bump_parent_expense();
 create trigger bump_parent after insert or update or delete on public.expense_item_shares for each row execute function private.bump_parent_expense();
 ```
-Rules that depend on the split method are checked in `save_expense`:
+Rules that depend on the split method are checked in `save_expense` (with the computation in §4.7):
 - `equal`: owed amounts are within 1 minor unit of each other.
 - `percent`: `Σ share_input = 100`.
 - `shares`: every `share_input > 0`.
@@ -622,7 +638,8 @@ Rules that depend on the split method are checked in `save_expense`:
 create or replace function public.save_expense(
   p_expense      jsonb,   -- {id, group_id, title, amount_minor, currency, category_key, spent_at, split_method,
                           --  payers:[{member_id, paid_minor}], shares:[{member_id, owed_minor, share_input}],
-                          --  items:[{id, position, name, amount_minor, category_key, shares:[{member_id, weight}]}]}
+                          --  items:[{id, position, kind, split, name, amount_minor, category_key,
+                          --          shares:[{member_id, weight, exact_minor}]}]}   (shared lines only, D24)
   p_base_version bigint,  -- null for a create
   p_mutation_id  uuid     -- outbox entry id; makes retries idempotent
 ) returns jsonb
@@ -642,6 +659,18 @@ begin
       raise exception 'field % is not allowed', k using errcode = '22023';
     end if;
   end loop;
+  -- nested allowlists too, so nothing (e.g. a "note") can hide inside a payer, share or item
+  if exists (select 1 from jsonb_array_elements(coalesce(p_expense->'payers','[]')) x, jsonb_object_keys(x) k
+             where k not in ('member_id','paid_minor'))
+  or exists (select 1 from jsonb_array_elements(coalesce(p_expense->'shares','[]')) x, jsonb_object_keys(x) k
+             where k not in ('member_id','owed_minor','share_input'))
+  or exists (select 1 from jsonb_array_elements(coalesce(p_expense->'items','[]')) x, jsonb_object_keys(x) k
+             where k not in ('id','position','kind','split','name','amount_minor','category_key','shares'))
+  or exists (select 1 from jsonb_array_elements(coalesce(p_expense->'items','[]')) i,
+                           jsonb_array_elements(coalesce(i->'shares','[]')) x, jsonb_object_keys(x) k
+             where k not in ('member_id','weight','exact_minor')) then
+    raise exception 'nested field not allowed' using errcode = '22023';
+  end if;
 
   -- Explicit checks, because a definer function bypasses RLS:
   if v_uid is null then
@@ -696,21 +725,27 @@ begin
   select v_id, v_group, (s->>'member_id')::uuid, (s->>'owed_minor')::bigint, (s->>'share_input')::numeric
   from jsonb_array_elements(p_expense->'shares') s;
 
-  insert into public.expense_items (id, expense_id, group_id, position, name, amount_minor, category_key)
-  select (i->>'id')::uuid, v_id, v_group, coalesce((i->>'position')::smallint,0), i->>'name',
-         (i->>'amount_minor')::bigint, i->>'category_key'
+  insert into public.expense_items (id, expense_id, group_id, position, kind, split, name, amount_minor, category_key)
+  select (i->>'id')::uuid, v_id, v_group, coalesce((i->>'position')::smallint,0),
+         coalesce(i->>'kind','item')::public.item_kind, coalesce(i->>'split','equal')::public.item_split,
+         i->>'name', (i->>'amount_minor')::bigint, i->>'category_key'
   from jsonb_array_elements(coalesce(p_expense->'items','[]'::jsonb)) i;
 
-  insert into public.expense_item_shares (item_id, expense_id, group_id, member_id, weight)
-  select (i->>'id')::uuid, v_id, v_group, (s->>'member_id')::uuid, coalesce((s->>'weight')::numeric, 1)
+  insert into public.expense_item_shares (item_id, expense_id, group_id, member_id, weight, exact_minor, owed_minor)
+  select (i->>'id')::uuid, v_id, v_group, (s->>'member_id')::uuid,
+         (s->>'weight')::numeric, (s->>'exact_minor')::bigint, 0          -- owed_minor is computed next
   from jsonb_array_elements(coalesce(p_expense->'items','[]'::jsonb)) i,
        jsonb_array_elements(i->'shares') s;
 
-  perform private.assert_split_method_rules(v_id);
+  -- The server computes every owed_minor itself (§4.7): item shares, adjustments, member totals.
+  -- The client's `shares` are only its preview: any difference is rejected (22023, the server's
+  -- result in the error detail), so the app's preview and the stored split can never disagree.
+  -- Also rejects personal-only lines (D24) and totals that don't add up (23514).
+  perform private.compute_expense_shares(v_id);
   return jsonb_build_object('status','ok','version',v_version);
 end $$;
 ```
-`private.expense_snapshot(id)` builds the expense, payers, shares, and items as JSON from **allowlisted columns only**. `private.assert_split_method_rules` applies the rules listed at the end of §4.5.
+`private.expense_snapshot(id)` builds the expense, payers, shares, and items as JSON from **allowlisted columns only**. `private.compute_expense_shares` computes and checks the split (§4.7), including the rules listed at the end of §4.5.
 
 `private.write_expense_revision(id)` builds the snapshot with `private.expense_snapshot` and inserts the `expense_revisions` row with `replaced_by = auth.uid()`. It's an **internal** helper: only the definer RPCs call it, and `authenticated` has no EXECUTE on it and no INSERT on `expense_revisions` (§5.2). A client can never write its own JSON into `snapshot`, which keeps the privacy rule that JSON columns are only built by the server (§2.4).
 
@@ -738,6 +773,70 @@ Other RPCs:
 3. Derive the group from the **stored** row when one exists (never trust the payload's `group_id` for an existing row; a mismatch is `42501`), then check `private.can_write(group)` or, for admin actions, `private.is_group_admin(group)`.
 4. Validate every referenced id against that group: composite foreign keys for member ids, explicit checks otherwise.
 5. Return only data the caller could read through RLS anyway.
+
+### 4.7 How shares are computed (the server and the app use the same rules)
+
+`private.compute_expense_shares(expense_id)` runs inside `save_expense` (definer, not granted to anyone). The app runs the same algorithm in `budget/lib/services/split_calculator.dart` to show the preview. **The server never trusts client-sent amounts:** it recomputes them and rejects the save if the client's `shares` differ.
+
+**Order of computation (itemized expenses):**
+1. **Each `item` line** is divided among its participants:
+   - `equal` (default): weight 1 each;
+   - `shares`: by `weight` ("portions" in the UI);
+   - `exact`: `exact_minor` per participant, which must add up to the line amount (`22023` otherwise).
+2. **Each member's subtotal** = the sum of their `item` amounts.
+3. **Each adjustment line** (tax, tip, service, discount, in `position` order):
+   - `proportional` (default): divided among its participants **in proportion to their subtotals** (`22023` if those subtotals are all 0);
+   - `equal`, `shares` or `exact`: as in step 1 (e.g. a fixed service charge per person).
+4. **Member total** = items + tax + tip + service − discount. A member's total can't go below 0, and the discounts can't exceed the items total (`22023`).
+5. **Checks:**
+   - `expenses.amount_minor` = Σ items + Σ tax/tip/service − Σ discounts (`23514`);
+   - Σ payers = amount (`23514`);
+   - no personal-only line (D24, `22023`);
+   - the client's `shares` equal the computed totals for every member (`22023`).
+   Then `expense_shares.owed_minor` and `expense_item_shares.owed_minor` are written from the server's result.
+
+The non-itemized methods use the same allocator: `equal` (weight 1), `shares` and `percent` (`share_input` as the weight). For `exact`, the amounts must add up to the total.
+
+**Rounding: largest remainder, ties broken by member id (D23).** For an amount `A ≥ 0` and participants with weights `wᵢ > 0`:
+1. Scale every weight to an integer (`wᵢ × 10⁴`; weights have at most 4 decimals), so all arithmetic is exact. Use **no floating point**: `numeric` in Postgres and `BigInt` in Dart.
+2. `W = Σ wᵢ`. Each participant gets `qᵢ = ⌊A·wᵢ / W⌋`, with remainder `rᵢ = A·wᵢ mod W`.
+3. `L = A − Σ qᵢ` units are left over (`0 ≤ L < n`). They go one each to the `L` participants with the **largest `rᵢ`**; on equal `rᵢ`, the **smaller member id** wins. Member ids compare as lowercase canonical UUID strings, which is the same as Postgres's `uuid` order.
+
+```sql
+create or replace function private.allocate(p_amount bigint, p_members uuid[], p_weights numeric[])
+returns table (member_id uuid, owed_minor bigint)
+language sql immutable set search_path = '' as $$
+  with w as (
+    select u.m as member_id, round(u.wt * 10000)::numeric as w
+    from unnest(p_members, p_weights) as u(m, wt)
+  ), tot as (select sum(w) as total from w),
+  q as (
+    select w.member_id, div(p_amount * w.w, tot.total) as base, mod(p_amount * w.w, tot.total) as rem
+    from w, tot
+  ), lo as (select p_amount - sum(base) as left_over from q)
+  select q.member_id,
+         (q.base + case when row_number() over (order by q.rem desc, q.member_id) <= lo.left_over
+                        then 1 else 0 end)::bigint
+  from q, lo;
+$$;
+-- Callers validate first: same array lengths, distinct members, every weight > 0.
+```
+
+**Shared test vectors.** `supabase/tests/fixtures/split_vectors.json` is the single source. The Dart unit test reads it directly. `tool/gen_split_vector_tests.dart` turns it into `supabase/tests/split_vectors_test.sql`, and CI regenerates that file and fails if it differs (`git diff --exit-code`). Vectors (A, B, C are member ids with A < B < C):
+
+| Case | Amount | Weights | Result (A, B, C) |
+|---|---|---|---|
+| equal, remainder 1 | 100 | 1, 1, 1 | 34, 33, 33 |
+| equal, remainder 1 | 10 | 1, 1, 1 | 4, 3, 3 |
+| equal, tie broken by id (input order C, A, B) | 2 | 1, 1, 1 | 1, 1, 0 |
+| equal, exact | 24,000 | 1, 1, 1 | 8,000, 8,000, 8,000 |
+| portions 1.5 / 1 / 0.5 (extra unit to C, not A) | 1,000 | 1.5, 1, 0.5 | 500, 333, 167 |
+| tax by subtotal | 1,000 | 8,000, 8,000, 8,000 | 334, 333, 333 |
+| tip by subtotal (extra units to C and B) | 999 | 5,000, 3,000, 2,000 | 499, 300, 200 |
+| tax by subtotal, exact | 2,400 | 8,000, 8,000, 8,000 | 800, 800, 800 |
+| zero amount | 0 | 1, 1 (A, B) | 0, 0 |
+| one participant | 777 | 2.5 (B only) | B 777 |
+
 
 ---
 
@@ -826,7 +925,7 @@ grant execute on function
   private.is_group_admin(uuid), private.group_is_writable(uuid), private.involved_in_expense(uuid),
   private.my_left_at(uuid), private.shares_group_with(uuid), private.can_write(uuid)
   to authenticated;
--- Not granted: expense_snapshot, assert_split_method_rules, write_expense_revision and every
+-- Not granted: expense_snapshot, compute_expense_shares, allocate, write_expense_revision and every
 -- trigger function. Only the definer RPCs call them, running as the function owner.
 ```
 
@@ -1378,7 +1477,7 @@ class CloudExpenseItems extends Table {
   TextColumn get name => text()();
   IntColumn get amountMinor => integer()();
   TextColumn get categoryKey => text().nullable()();
-  TextColumn get sharesJson => text()();                     // [{memberId, weight}] (display/edit only)
+  TextColumn get sharesJson => text()();                     // [{memberId, weight, exactMinor, owedMinor}] (owedMinor from the server)
   @override Set<Column> get primaryKey => {id};
 }
 
@@ -1527,13 +1626,217 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 2. **Split with group:** the sheet is pre-filled with amount, date, the group's currency (a mismatch with the wallet is shown as an error), `category_key` (reverse-mapped from the local category, or `other`), payer = me, and an **editable title** pre-filled from the transaction **name**. The title is **never** taken from the note or the SMS body (decided).
 3. The app builds a **`SharedExpensePayload`** from an allowlist: `id, group_id, title, amount_minor, currency, category_key, spent_at, split_method, payers, shares, items`. A unit test asserts that the keys are exactly that list. The server enforces the same allowlist (§4.6).
 4. Guard: the save is refused if the title contains `[sms_draft]`, equals the note, or is longer than 120 characters.
-5. **The draft becomes my share transaction** (−P → −S) and a clearing transaction (S − P) is added. The wallet total doesn't change, and the SMS note stays on that local transaction.
+5. **The draft becomes my share transaction** (−P → −S) and a clearing transaction (S − P) is added. The wallet total doesn't change, and the SMS note stays on that local transaction. **With personal-only items** (§9.8) the draft instead becomes the **personal part** (it keeps the SMS note), and the share and clearing transactions are added next to it. The wallet total still equals the SMS amount.
 
 ### 9.7 Local deletes and sign-out
 
 - **Deleting a linked transaction** asks: **Delete for everyone** (queues `delete_expense`, which can be undone), or **Hide from my ledger** (`hiddenByUser`, not recreated).
 - **Sign-out or a different account:** links are removed; the transactions stay as ordinary personal transactions.
 - Other members' transactions are never created on my device.
+
+### 9.8 Itemized bills in the personal ledger
+
+Personal-only items (D24) are stored only in a local Drift table, next to the cache:
+
+```dart
+class LocalExpenseItems extends Table {               // never synced, never in a payload
+  TextColumn get id => text()();                      // local uuid
+  TextColumn get expenseId => text()();               // the shared expense it belongs to
+  TextColumn get name => text()();
+  IntColumn  get amountMinor => integer()();          // includes its share of tax, tip and discount
+  TextColumn get categoryFk => text().nullable()();   // local category
+  IntColumn  get position => integer()();
+  @override Set<Column> get primaryKey => {id};
+}
+```
+
+**Tax, tip and discounts on a bill with personal items.** The user enters them for the whole bill. On the phone, each adjustment is first split between a **personal part** and a **shared part** in proportion to the personal and shared item totals, using the same allocator (§4.7; on a tie the shared part gets the extra unit). Only the shared part is sent, as the adjustment line's amount. The server can then work out the tax *rate*, but never the personal amount.
+
+**Example 1: I paid 30,000.** 6,000 of items are just mine; 24,000 is shared equally by me, Alice and Bob. The server expense is **24,000**: paid by me, shares 8,000 / 8,000 / 8,000. My phone keeps:
+
+| Local transaction | Amount | Category | Why |
+|---|---|---|---|
+| Personal part ("Dinner — just me") | **−6,000** | the items' local category | my spending, never shared |
+| Share (linked) | **−8,000** | mapped from `category_key` | my share of the shared part |
+| Clearing (linked) | **−16,000** | Settlement | money I fronted for Alice and Bob |
+| **Wallet** | **−30,000** | | matches the real payment |
+
+**Spending = 14,000** (6,000 personal + 8,000 share). The clearing line is a −16,000 transaction because the cash left my wallet. The group shows it as **"you get back 16,000"** (Settlement total −16,000 = minus my +16,000 balance, §9.1). When Alice and Bob pay me back (+8,000 each, Settlement category), the clearing total returns to 0 and the wallet ends at −14,000 = my real spending.
+
+**Example 2: the same bill with 10% tax (3,000), paid by me.** The tax is split 600 personal / 2,400 shared. The server gets a `tax` line of 2,400, split by subtotal (800 each). Server expense 26,400; my share 8,800. Locally: personal −6,600, share −8,800, clearing −17,600; wallet −33,000.
+
+**Example 3: Alice paid 30,000.** Nothing is personal-only, so my 6,000 of items **are sent** (Alice paid for them). Server expense **30,000**: paid by Alice; shares me 14,000 (6,000 + 8,000), Alice 8,000, Bob 8,000. My phone:
+
+| Local transaction | Amount | Category |
+|---|---|---|
+| Share (linked) | **−14,000** | mapped from `category_key` |
+| Clearing (linked) | **+14,000** | Settlement (Alice paid for me) |
+| **Wallet** | **0** | no cash left my wallet yet |
+
+When I pay Alice 14,000: −14,000 in Settlement, so the wallet is −14,000 and the clearing total is 0.
+
+**Rules:**
+- Personal items show only on my phone, on the expense screen under "Only on your phone". Other members see the server expense and its shared items.
+- If the payer changes from me to someone else, my personal items **become shared** and are uploaded, but only after the review screen shows the change (§9.9, Edit).
+- Deleting the shared expense deletes its `LocalExpenseItems` and the personal-part transaction asks "Keep as a personal expense?" (default: keep).
+
+### 9.9 UI flow: adding and editing a shared expense (screen by screen)
+
+**Principles applied to every screen:**
+- The common case is fast: **"paid by me, split equally with everyone" is 1 tap after the amount** (the primary button).
+- Smart defaults: paid by me, everyone in the group, split equally. Itemizing, portions, exact amounts, several payers and tax/tip/discount are **hidden until asked for**.
+- One main decision per screen or sheet. Secondary choices sit behind a **"More options"** row (`AnimatedExpanded`), never inline.
+- **One persistent summary bar** and **one primary button** per screen. The button stays disabled with the reason as its label ("3,000 left to assign") instead of error dialogs.
+- Plain words: "Who paid?", "Who's in?", "Just me", "Everyone", "Portions", "Exact amounts". Never "allocation", "weights" or "itemized split".
+- Cashew's own components: `openBottomSheet` + `PopupFramework` for sheets, `SelectAmount` (number pad), `SelectChips`, `CheckItems`, `SettingsContainer` rows, `Button`, `TextFont`, `TappableTextEntry`, `AnimatedExpanded`.
+- Accessibility:
+  - touch targets ≥ 48 dp; amounts in large type;
+  - rows wrap (amount under name) instead of truncating at large font sizes;
+  - every avatar, chip and amount has a semantics label ("Alice, Bob and you", "You owe Alice 8,000 Rwandan francs");
+  - the summary bar is announced politely when it changes.
+
+---
+
+**Screen 1: Add expense** (from a group's ➕, or from a transaction's "Split with group")
+
+```
+┌──────────────────────────────────┐
+│ ←  Add expense          [Flat ▾] │  group chip (current or last used)
+│                                  │
+│           RWF 30,000             │  large amount (SelectAmount pad)
+│  [ Dinner at Heaven          ]   │  title (prefilled from the name)
+│                                  │
+│  Who paid?        You         ›  │  SettingsContainer rows
+│  Split            Equally · 3 ›  │
+│  ▸ More options                  │  date, category, itemize
+├──────────────────────────────────┤
+│  You get back 20,000             │  summary bar
+│  [        Save                 ] │  primary
+└──────────────────────────────────┘
+```
+- **Visible:** group, amount, title, "Who paid?" (You), "Split" (Equally · everyone), summary, **Save**. With the defaults, Save is the only tap needed after the amount.
+- **Hidden under "More options":** date (default today, or the SMS date), category, and **"Itemize the bill"** (opens Screen 3).
+- Title empty → the button reads "Add a title" (disabled).
+
+**Sheet 2: Split** (tap "Split")
+
+```
+┌──────────────────────────────────┐
+│  Who's in?                       │
+│  (●) Everyone (3)                │
+│  ( ) Some people                 │  → member checklist (CheckItems)
+│  ▸ More options                  │
+│      How to split: Equally ▾     │  Equally · Portions · Exact amounts · Percent
+│  [ Itemize the bill instead ]    │  text button
+│              [ Done ]            │
+└──────────────────────────────────┘
+```
+- **Visible:** Who's in (Everyone / Some people), **Done**.
+- **Hidden:** how to split (Portions, Exact amounts and Percent open inline per-person fields with a "left to assign" counter), "Itemize the bill instead".
+
+**Screen 3: Items** (itemizing)
+
+```
+┌──────────────────────────────────┐
+│ ←  Items                         │
+│  ┌────────────────────────────┐  │
+│  │ 6,000 left to assign       │  │  summary bar (sticky)
+│  └────────────────────────────┘  │
+│  Brochettes      9,000   (A)(B)(Y)│  name · amount · avatars
+│  Wine            6,000   (A)(Y)   │
+│  Salad           3,000   🔒 Just me│
+│  [ + Add item ]                  │
+│  Tax, tip & discount    None   › │  collapsed row
+├──────────────────────────────────┤
+│  [ 6,000 left to assign        ] │  primary, disabled until 0
+└──────────────────────────────────┘
+```
+- **Visible:** "left to assign" bar, item rows (name, amount, up to 3 avatars + "+2"; "Just me" with a lock), **+ Add item**, the collapsed "Tax, tip & discount" row, primary button (reads **Next** when nothing is left).
+- **Row actions:** tap = open Sheet 4; swipe = delete with an Undo snackbar. Nothing else on the row.
+- **Add item:** an inline name + amount line with the number pad. Who's in defaults to the previous item's people (the first item: everyone).
+- If items add up to more than the bill: the bar reads "2,000 over the total" and offers "Update total to 32,000".
+
+**Sheet 4: Item** (tap an item)
+
+```
+┌──────────────────────────────────┐
+│  Wine                    6,000   │
+│  Who's in?                       │
+│  [Everyone] [Some people] [Just me]│ SelectChips
+│   (A) Alice ✓  (B) Bob  (Y) You ✓ │ (when "Some people")
+│  ▸ More options                  │
+│      Split this item: Equally ▾  │  Equally · Portions · Exact amounts
+│              [ Done ]            │
+└──────────────────────────────────┘
+```
+- **Visible:** name, amount, Who's in (Everyone / Some people / Just me), **Done**.
+- **Hidden:** split method for this item. Portions and exact amounts show per-person fields with their own "left" counter.
+- **"Just me" when I paid:** helper text "Stays on your phone. The group won't see this item."
+- **"Just me" when someone else paid:** "Alice paid, so this goes on your tab with Alice." (It's shared, D24.)
+
+**Sheet 5: Tax, tip & discount**
+
+```
+┌──────────────────────────────────┐
+│  Add:  [Tax] [Tip] [Service] [Discount] │
+│  Tax          [ 10 % | 3,000 ]   │  % of items or an amount
+│  Split by what each person had ✓ │  default (proportional)
+│  ▸ More options                  │  same amount for each person · choose who
+│  Alice +900 · Bob +900 · You +1,200 │ live preview
+│              [ Done ]            │
+└──────────────────────────────────┘
+```
+- **Visible:** line type chips, amount or %, the default "Split by what each person had", live per-person preview, **Done**.
+- **Hidden:** "Same amount for each person" (exact per person), "Choose who".
+
+**Sheet 6: Who paid?**
+
+```
+┌──────────────────────────────────┐
+│  Who paid?                       │
+│  (●) You                         │
+│  ( ) Alice                       │
+│  ( ) Bob                         │
+│  ▸ More options → Several people │  amounts per payer + "left" counter
+│              [ Done ]            │
+└──────────────────────────────────┘
+```
+- **Visible:** one choice per member (you first), **Done**.
+- **Hidden:** "Several people paid".
+- Switching from you to someone else while there are "Just me" items: an inline note "Your 1 item just for you (3,000) will be added to the split." The review screen shows it moving.
+
+**Screen 7: Review** (only after itemizing, several payers or tax/tip; the fast path saves from Screen 1)
+
+```
+┌──────────────────────────────────┐
+│ ←  Review                        │
+│  You paid 30,000                 │
+│  Alice owes you          8,000   │
+│  Bob owes you            8,000   │
+│  Your share              8,000   │
+│  ┌ What the group sees ───────┐  │
+│  │ Dinner at Heaven   24,000  │  │
+│  │ Brochettes 9,000 · Wine…   │  │  shared items + their tax
+│  └────────────────────────────┘  │
+│  ┌ 🔒 Only on your phone ─────┐  │
+│  │ Salad               6,000  │  │  greyed, lock icon
+│  │ Not shared with the group  │  │
+│  └────────────────────────────┘  │
+├──────────────────────────────────┤
+│  [            Save             ] │
+└──────────────────────────────────┘
+```
+- **Visible:** per-person results in plain sentences, the exact preview of the group's view (built from the same `SharedExpensePayload` that will be sent), the personal items card, **Save**.
+- **Hidden:** nothing. This screen exists to be explicit. "Edit items" is the back arrow.
+
+**Starting from an SMS draft:** the draft's "Split with group" action opens Screen 1 with the amount, date, group (last used) and a title taken from the transaction **name** (never the SMS text, §9.6). The flow is the same. On save, the draft becomes the personal part (if any) and the share and clearing transactions are added (§9.8).
+
+**Editing after saving:**
+- Tapping the expense (in the group, or the "Shared · Flat" chip on a linked transaction) opens Screen 1 in edit mode. My personal items come back from `LocalExpenseItems`; other members' phones show only the shared items.
+- Saving an edit uses the same review rules. If an edit turns a personal item into a shared one (who's in, or who paid), the review screen shows it moving into "What the group sees" before anything is sent.
+- If someone else changed the expense meanwhile, the conflict flow applies (§8.4). My personal items are never part of a conflict, because the server doesn't have them.
+- Undo and history work on the server expense as before (§4.4). Personal items have their own local undo (snackbar).
+
 
 ---
 
@@ -1564,7 +1867,10 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 | `budget/lib/services/supabase/cloud_sync_service.dart` | pull, Realtime ping, applies results to the cache |
 | `budget/lib/services/supabase/outbox_service.dart` | queue, merging edits, push, backoff, conflict/failed |
 | `budget/lib/services/shared_ledger_service.dart` | §9 |
-| `budget/lib/services/split_calculator.dart`, `debt_simplifier.dart`, `money.dart`, `shared_category.dart` | pure logic, with unit tests |
+| `budget/lib/services/split_calculator.dart`, `debt_simplifier.dart`, `money.dart`, `shared_category.dart` | pure logic, with unit tests. `split_calculator.dart` implements §4.7 exactly (BigInt, largest remainder, ties by member id) |
+| `supabase/tests/fixtures/split_vectors.json`, `tool/gen_split_vector_tests.dart` | shared rounding vectors (§4.7); the generator writes `supabase/tests/split_vectors_test.sql`, and CI fails if it's stale |
+| `budget/lib/pages/groups/expense/` (`addSharedExpensePage.dart`, `splitSheet.dart`, `itemsPage.dart`, `itemSheet.dart`, `adjustmentsSheet.dart`, `whoPaidSheet.dart`, `reviewPage.dart`) | the flow in §9.9 |
+| `LocalExpenseItems` (Drift, v51) | personal-only items, never synced (§9.8) |
 | `budget/lib/services/legacy_groups_export.dart` | §3.5 CSV export |
 | `budget/lib/pages/account/signInPage.dart`, `accountPage.dart` | sign-in (with the Terms / Privacy Policy line, §3.4), profile, sign-out, **delete account** |
 | `budget/lib/pages/groups/settleUpSheet.dart` (payment + forgive), `groupActivityPage.dart`, `expenseHistoryPage.dart`, `conflictReviewSheet.dart`, `sharedCategoryMappingPage.dart` | |
@@ -1591,7 +1897,7 @@ When creditor C forgives debtor D an amount X, each side gets two linked transac
 |---|---|
 | **P0: Distribution setup** (now, before any release APK goes to testers) | **Code part (in the repo):** `applicationId` and iOS bundle ID changed to `io.github.codez47.gawa` (§12.1); hard-coded package names updated; the `google-services` Gradle plugin and `google-services.json` removed, with Firebase initialization failing gracefully. **Your part:** create the release keystore and back it up (§12.3), and build the first release APK locally. Testers uninstall the old build once and install the new one; Gawa can now be installed next to Cashew. |
 | **P1: Server** | `supabase/` migrations (§4–7) + pgTAP tests passing locally (`supabase start`, `supabase test db`), **including the server-side privacy tests (§2.4) and the exact-grants test (§5.2)**, plus a CI job that runs them. Every migration revokes, grants and enables RLS explicitly (§5.2). Frankfurt **dev** project. Keepalive workflow (§10.5). No app changes. |
-| **Flutter upgrade** (own branch, after P1, before P2) | Upgrade to the **latest stable Flutter ≥ 3.41.0**. Flutter < 3.41.0 is affected by **CVE-2026-27704**, a zip-slip in pub package extraction: a malicious package archive can write files outside the pub cache. Update the CI pin (`FLUTTER_VERSION` in `.github/workflows/android-build.yml`) to the same version, regenerate `pubspec.lock` with it, and fix any analyzer errors or build breakages. Merge before P2 starts, so P2 adds `supabase_flutter` on the new SDK. Local SDK, CI pin and lockfile must always match. |
+| **Flutter upgrade** (own branch, after P1, before P2) | Upgrade to the **latest stable Flutter ≥ 3.41.0**. Flutter < 3.41.0 is affected by **CVE-2026-27704**, a zip-slip in pub package extraction: a malicious package archive can write files outside the pub cache. Update the CI pin (`FLUTTER_VERSION` in `.github/workflows/android-build.yml`) to the same version, regenerate `pubspec.lock` with it, and fix any analyzer errors or build breakages. Merge before P2 starts, so P2 adds `supabase_flutter` on the new SDK. Local SDK, CI pin and lockfile must always match. **16 KB page size (§10.6, L10):** keep AGP ≥ 8.5.1 (already 8.11.1); `sqlite3_flutter_libs` ≥ 0.5.25 (0.5.42 resolves today and can go in earlier, see §10.6); re-check DataStore (1.1.7 via `shared_preferences_android` and Glance, already 16 KB); confirm `libVkLayer_khronos_validation.so` is still debug-only; add the `native-alignment` CI job. |
 | **P2: Foundation** | **Prerequisites first:** **(a)** add `isExcludedFromTotals(categoryPk)` = `{"0", SettlementCategory.categoryPk}`. Audit the 33 `"0"` checks (`tables.dart` ×6, `addCategoryPage.dart` ×10, `addTransactionPage.dart` ×6, `homePageLineGraph.dart` ×2, `upcomingTransactionsFunctions.dart` ×3, `selectedTransactionsAppBar.dart` ×3, `editCategoriesPage.dart`, `transactionEntries.dart`, `transactionEntryAmount.dart`). Switch **only the ones that compute spending or income totals** (budgets, home graphs, wallet summaries, category totals). Settlement stays a normal, visible, editable category; it doesn't get "0"'s balance-correction UI. Add tests for the totals. **(b)** Generate proper Drift schema snapshots for **v47–v50** (`dart run drift_dev schema dump` per version, then `schema steps`) and fix `schema_versions.dart`, which reuses `Schema46` for steps 47–50. Add migration tests. **Then:** `supabase_flutter`; config via `--dart-define-from-file`; auth (sign-in screen with the Terms / Privacy Policy line) + account pages; Drift **v51**; sync/outbox/pure services with unit tests, **including the "personal data never sent" Dart test (§2.4)**; hidden debug screen showing the cache. Old group screens are untouched. |
 | **P3: New groups** | Rebuild the group screens on the cache; invites; settle-up, forgive, undo, history; `SharedLedgerService`; SMS → split flow; category mapping. Behind the setting `useCloudGroups`, which becomes the default when P3 is done. Friends start using it. |
 | **P4: Remove Firebase & legacy** | Everything in §10.1; legacy export + schema **52**; account deletion finished. |
@@ -1639,6 +1945,80 @@ Notes:
 - `keepalive()` reads no data. It's the only function `anon` can call.
 
 ---
+
+### 10.6 16 KB page size (native libraries)
+
+**Measured on the current debug APK** (Flutter 3.38.0, AGP 8.11.1, commit `93fed3f4`), with `llvm-readelf -lW` (ELF `LOAD` `p_align`) and `zipalign -c -P 16 -v 4`:
+
+| Library (`arm64-v8a`, `x86_64`) | From | ELF alignment | In the release APK? | Status |
+|---|---|---|---|---|
+| `libflutter.so` | Flutter engine | 64 KB (release engine too) | yes | ✅ |
+| `libVkLayer_khronos_validation.so` | Flutter **debug** engine only (the `*_release` engine jars contain only `libflutter.so`) | 64 KB | **no** | ✅ debug-only |
+| `libdatastore_shared_counter.so` | `androidx.datastore` **1.1.7**: requested by `shared_preferences_android` and (as 1.0.0, raised to 1.1.7) by Glance via `home_widget` | 16 KB | yes | ✅ |
+| `libsqlite3.so` | `sqlite3_flutter_libs` **0.5.15** | **4 KB** | yes | ❌ |
+
+- `zipalign -c -P 16` **passed for every library, including the 4 KB `libsqlite3.so`**. It only checks where an uncompressed `.so` starts inside the ZIP, not the ELF segments. The CI check must test both.
+- The phone's warning also listed `libflutter.so` and `libdatastore_shared_counter.so`, which are 16 KB-aligned in the current build. That APK was most likely an older build (older DataStore or engine). Re-check with a fresh build.
+- **AGP ≥ 8.5.1:** already met (8.11.1). AGP stores uncompressed `.so` files 16 KB-aligned in the APK.
+- **Fix for `libsqlite3.so`:** `sqlite3_flutter_libs` 0.5.42 (within the existing `^0.5.0` constraint) uses `eu.simonbinder:sqlite3-native-library:3.52.0`, whose `arm64-v8a` and `x86_64` libraries are 16 KB-aligned. It needs no newer toolchain (AAR metadata: no minimum compileSdk or AGP; the plugin compiles against SDK 35). Raise the constraint to `^0.5.25` so it can't fall back.
+
+**CI job** (add to `android-build.yml`). CI builds an **unsigned** release APK; it never sees the release key:
+
+```groovy
+// budget/android/app/build.gradle: only CI sets GAWA_UNSIGNED_RELEASE, so a local release
+// build without key.properties still fails (§12.5).
+buildTypes {
+    release {
+        signingConfig System.getenv("GAWA_UNSIGNED_RELEASE") == "true" ? null : signingConfigs.release
+    }
+}
+```
+
+```yaml
+  native-alignment:
+    name: 16 KB page size (unsigned release APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: budget
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: "${{ env.FLUTTER_VERSION }}", cache: true }
+      - run: flutter pub get
+      - run: flutter build apk --release --config-only
+      - name: Build unsigned release APK
+        working-directory: budget/android
+        env: { GAWA_UNSIGNED_RELEASE: "true" }
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Check 16 KB alignment (ZIP offsets and ELF segments)
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/apk/release/app-release-unsigned.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/zipalign" -c -P 16 -v 4 "$apk"
+          readelf=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf | sort -V | tail -1)
+          tmp=$(mktemp -d)
+          unzip -q "$apk" 'lib/arm64-v8a/*' 'lib/x86_64/*' -d "$tmp"
+          fail=0
+          for so in "$tmp"/lib/*/*.so; do
+            for a in $("$readelf" -lW "$so" | awk '$1=="LOAD"{print $NF}'); do
+              if (( a < 0x4000 )); then
+                echo "::error::${so#$tmp/}: LOAD segment aligned to $a (< 16 KB)"; fail=1
+              fi
+            done
+          done
+          exit $fail
+```
+The readelf loop does what Android's `check_elf_alignment.sh` does, without downloading a script. Debug APKs aren't checked: they contain debug-only libraries and never ship.
+
+**Can anything be fixed before the Flutter upgrade?** Yes, two things, both independent of the SDK version:
+1. Bump `sqlite3_flutter_libs` to 0.5.42 (one lockfile change; SQLite itself goes to 3.52.0, which reads existing databases). Smoke-test the app on a phone and run the Drift migration tests.
+2. Add the `native-alignment` job and the `GAWA_UNSIGNED_RELEASE` switch.
+Everything else on the list is already compliant, and needs re-checking after the upgrade, not fixing.
 
 ## 11. Security checklist
 
@@ -1849,7 +2229,101 @@ More test files are needed for:
 - `save_expense` rejecting a `note` key, unbalanced totals, a currency mismatch, and an unknown category key;
 - `delete_expense`, `restore_expense`, `revert_expense` and `delete_settlement` refusing non-members and former members (each definer RPC, D21);
 - `revert_expense` restoring a revision;
+- **itemized splitting** (`supabase/tests/itemized_test.sql`, below) and the generated **rounding vectors** (`split_vectors_test.sql`, §4.7);
 - `anon` being unable to read anything and only able to call `keepalive()`.
+
+```sql
+-- supabase/tests/itemized_test.sql: the server computes itemized shares itself (§4.7, D23/D24).
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(7);
+
+insert into auth.users (id, email, aud, role) values
+  ('11111111-1111-1111-1111-111111111111', 'alice@test.local', 'authenticated', 'authenticated');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+select public.create_group('aaaaaaaa-0000-0000-0000-000000000001', 'Flat', '#B3522E', 'RWF', 'Alice');
+insert into public.group_members (id, group_id, display_name) values
+  ('bbbbbbbb-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'Bob'),
+  ('cccccccc-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000001', 'Carol');
+
+-- helper: Alice's member id, and a payload builder for "Alice paid; items + 10% tax on the shared part"
+create temp table me on commit drop as
+  select id from public.group_members where user_id = auth.uid();
+create or replace function pg_temp.bill(p_shares jsonb, p_items jsonb, p_amount bigint) returns jsonb
+language sql as $$
+  select jsonb_build_object(
+    'id','eeeeeeee-0000-0000-0000-000000000001','group_id','aaaaaaaa-0000-0000-0000-000000000001',
+    'title','Dinner','amount_minor',p_amount,'currency','RWF','category_key','food','spent_at',now(),
+    'split_method','itemized',
+    'payers', jsonb_build_array(jsonb_build_object('member_id',(select id from me),'paid_minor',p_amount)),
+    'shares', p_shares, 'items', p_items)
+$$;
+
+-- shared part of the 30,000 example: 24,000 of items for 3 people + 2,400 tax by subtotal
+create temp table good on commit drop as select
+  jsonb_build_array(
+    jsonb_build_object('id','11110000-0000-0000-0000-000000000001','position',0,'name','Brochettes','amount_minor',15000,
+      'shares', jsonb_build_array(jsonb_build_object('member_id',(select id from me)),
+                                  jsonb_build_object('member_id','bbbbbbbb-0000-0000-0000-000000000002'),
+                                  jsonb_build_object('member_id','cccccccc-0000-0000-0000-000000000003'))),
+    jsonb_build_object('id','11110000-0000-0000-0000-000000000002','position',1,'name','Wine','amount_minor',9000,
+      'shares', jsonb_build_array(jsonb_build_object('member_id',(select id from me)),
+                                  jsonb_build_object('member_id','bbbbbbbb-0000-0000-0000-000000000002'),
+                                  jsonb_build_object('member_id','cccccccc-0000-0000-0000-000000000003'))),
+    jsonb_build_object('id','11110000-0000-0000-0000-000000000003','position',2,'kind','tax','split','proportional',
+      'name','Tax','amount_minor',2400,
+      'shares', jsonb_build_array(jsonb_build_object('member_id',(select id from me)),
+                                  jsonb_build_object('member_id','bbbbbbbb-0000-0000-0000-000000000002'),
+                                  jsonb_build_object('member_id','cccccccc-0000-0000-0000-000000000003')))
+  ) as items,
+  jsonb_build_array(
+    jsonb_build_object('member_id',(select id from me),'owed_minor',8800),
+    jsonb_build_object('member_id','bbbbbbbb-0000-0000-0000-000000000002','owed_minor',8800),
+    jsonb_build_object('member_id','cccccccc-0000-0000-0000-000000000003','owed_minor',8800)) as shares;
+
+-- 1. a correct itemized expense is accepted
+select is((public.save_expense(pg_temp.bill((select shares from good), (select items from good), 26400),
+           null, gen_random_uuid()))->>'status', 'ok', 'itemized expense with tax is accepted');
+
+-- 2. item totals add up: item shares = item amounts, member totals = expense amount
+select is_empty($$ select i.id from public.expense_items i
+                   join public.expense_item_shares s on s.item_id = i.id
+                   where i.expense_id = 'eeeeeeee-0000-0000-0000-000000000001'
+                   group by i.id, i.amount_minor having sum(s.owed_minor) <> i.amount_minor $$,
+  'every line''s participant amounts add up to the line amount');
+select is((select sum(owed_minor) from public.expense_shares where expense_id = 'eeeeeeee-0000-0000-0000-000000000001'),
+  26400::numeric, 'member totals add up to the expense amount');
+select results_eq($$ select owed_minor from public.expense_shares
+                     where expense_id = 'eeeeeeee-0000-0000-0000-000000000001' order by member_id $$,
+  $$ values (8800::bigint), (8800::bigint), (8800::bigint) $$,
+  'server-computed shares: 5,000 + 3,000 + 800 tax each');
+
+-- 3. client shares that don't match the server's computation are rejected
+select throws_ok($$ select public.save_expense(pg_temp.bill(
+    jsonb_build_array(
+      jsonb_build_object('member_id',(select id from me),'owed_minor',8801),
+      jsonb_build_object('member_id','bbbbbbbb-0000-0000-0000-000000000002','owed_minor',8800),
+      jsonb_build_object('member_id','cccccccc-0000-0000-0000-000000000003','owed_minor',8799)),
+    (select items from good), 26400), 1, gen_random_uuid()) $$,
+  '22023', null, 'shares that differ from the server''s own computation are rejected');
+
+-- 4. an item with only me as participant, when I'm the only payer, is rejected (must stay on the phone)
+select throws_ok($$ select public.save_expense(pg_temp.bill(
+    jsonb_build_array(jsonb_build_object('member_id',(select id from me),'owed_minor',6000)),
+    jsonb_build_array(jsonb_build_object('id','11110000-0000-0000-0000-000000000009','position',0,'name','Salad',
+      'amount_minor',6000,'shares', jsonb_build_array(jsonb_build_object('member_id',(select id from me))))),
+    6000), null, gen_random_uuid()) $$,
+  '22023', null, 'a personal-only item (only me, paid by me) is never accepted');
+
+-- 5. a "note" hidden inside an item is rejected by the nested allowlist
+select throws_ok($$ select public.save_expense(pg_temp.bill((select shares from good),
+    jsonb_set((select items from good), '{0,note}', '"x"'), 26400), 1, gen_random_uuid()) $$,
+  '22023', null, 'unknown keys inside items are rejected');
+
+select * from finish();
+rollback;
+```
 
 ### 11.5 Rate limits and abuse
 - Invites: §7. Auth: built-in limits + captcha. Data API: no per-user limit by default, and abuse is limited to the user's own groups by RLS. Add per-user write quotas in the RPCs if needed.
@@ -1979,6 +2453,7 @@ The goal is that testers who sideloaded release APKs can **update through the Pl
 | L7 | **Play App Signing with the existing key + separate upload key** | §12.6. The application ID (`io.github.codez47.gawa`) was fixed in P0 (§12.1). |
 | L8 | **Prod project & config** | Separate prod Supabase project (Frankfurt); prod `.env`; RLS and privacy tests passing against it; Security Advisor clean. |
 | L9 | **Upstream links** | The "open source" link should point to **Gawa's** repository (GPL-3.0 requires offering Gawa's source to APK recipients). FAQ and other `cashewapp.web.app` links replaced. |
+| L10 | **16 KB page size** | Google Play requires 16 KB page-size support for new apps and updates that target Android 15+. Every `arm64-v8a` and `x86_64` `.so` in the **release** build must have ELF `LOAD` segments aligned to ≥ 16 KB and be 16 KB-aligned in the APK. Enforced by the `native-alignment` CI job (§10.6). |
 
 ---
 
@@ -2007,6 +2482,9 @@ The goal is that testers who sideloaded release APKs can **update through the Pl
 | D19 | The group **owner or an admin** can forgive on behalf of a **placeholder** creditor, logged "on behalf of" (§4.4, §5.3) |
 | D20 | **Separate upload key** at launch; the original key stays the app signing key (§12.6) |
 | D21 | Expenses, their child tables, settlements, revisions and activity are **written only by `security definer` RPCs** that check `auth.uid()` and membership themselves; `authenticated` has no direct write grants on them (§4.6, §5.2) |
+| D22 | Tax, tip, service charge and discount are **item kinds** (`expense_items.kind`), not a separate table; split by subtotal by default, or fixed per person (§4.4) |
+| D23 | **The server computes every share** from the items and rejects client shares that differ; rounding is **largest remainder, ties by member id**, with shared test vectors for Dart and SQL (§4.7) |
+| D24 | **Personal-only items never reach the server**: only lines with another member involved are sent; if someone else paid, my items are shared (§4.4, §9.8) |
 
 ---
 
