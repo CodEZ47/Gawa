@@ -6,8 +6,10 @@
 # will NOT install over a previously installed build (uninstall the old one
 # first; this also deletes the app's local data).
 #
-# Release builds are not made here: they are built and signed locally with the
-# single Gawa release key, which is never committed or uploaded to CI.
+# Signed release builds are not made here: they are built and signed locally with
+# the single Gawa release key, which is never committed or uploaded to CI. The
+# native-alignment job builds an UNSIGNED release APK only to check 16 KB page
+# alignment, and doesn't upload it.
 #
 # No secrets, no signing keys, no deploy steps.
 name: Android debug build
@@ -76,6 +78,83 @@ jobs:
           path: budget/build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 7
           if-no-files-found: error
+
+  # Google Play requires 16 KB page-size support (docs/supabase-design.md, §10.6, L10).
+  # Builds an UNSIGNED release APK: no signing key or secret is used here, and the
+  # APK is not uploaded. zipalign -P 16 only checks where each .so starts inside the
+  # APK, so every arm64-v8a/x86_64 library's ELF LOAD segments are checked as well.
+  native-alignment:
+    name: 16 KB page size (unsigned release APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: budget
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      # Writes android/local.properties and the Flutter Gradle config without building.
+      - name: Configure release build
+        run: flutter build apk --release --config-only
+
+      - name: Build unsigned release APK
+        working-directory: budget/android
+        env:
+          GAWA_UNSIGNED_RELEASE: "true"
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Check 16 KB alignment (ZIP offsets and ELF segments)
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/apk/release/app-release-unsigned.apk
+          test -f "$apk" || { echo "::error::$apk not found"; exit 1; }
+
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "zipalign from $bt"
+          "$bt/zipalign" -c -P 16 -v 4 "$apk"
+
+          readelf=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf 2>/dev/null | sort -V | tail -1 || true)
+          readelf=${readelf:-readelf}
+          echo "ELF reader: $readelf"
+
+          tmp=$(mktemp -d)
+          unzip -q "$apk" 'lib/arm64-v8a/*' 'lib/x86_64/*' -d "$tmp"
+          shopt -s nullglob
+          libs=("$tmp"/lib/arm64-v8a/*.so "$tmp"/lib/x86_64/*.so)
+          (( ${#libs[@]} > 0 )) || { echo "::error::no arm64-v8a/x86_64 libraries in $apk"; exit 1; }
+
+          fail=0
+          for so in "${libs[@]}"; do
+            name=${so#"$tmp"/}
+            aligns=$("$readelf" -lW "$so" | awk '$1=="LOAD"{print $NF}')
+            [ -n "$aligns" ] || { echo "::error::$name: no LOAD segments found"; fail=1; continue; }
+            ok=1
+            for a in $aligns; do
+              if (( a < 0x4000 )); then
+                echo "::error::$name: LOAD segment aligned to $a (< 16 KB)"; ok=0; fail=1
+              fi
+            done
+            (( ok )) && echo "OK  $name ($(echo $aligns | tr '\n' ' '))"
+          done
+          exit $fail
 
   secret-scan:
     name: gitleaks (full history)
