@@ -26,9 +26,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # budget/pubspec.lock requires flutter >=3.38.0 and dart >=3.10.0.
-  # Flutter 3.38.0 (stable) ships Dart 3.10.0.
-  FLUTTER_VERSION: "3.38.0"
+  # Must match the local SDK used to generate budget/pubspec.lock.
+  # Flutter 3.50.1 (stable, Dart 3.14.0). Never below 3.41.0: older Flutter is
+  # affected by CVE-2026-27704 (zip-slip in pub package extraction).
+  FLUTTER_VERSION: "3.50.1"
 
 jobs:
   build-android-debug:
