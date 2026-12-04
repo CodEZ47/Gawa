@@ -765,7 +765,7 @@ Other RPCs:
 | `archive_group` / `unarchive_group` | definer | archiving requires every member's net to be 0 |
 | `create_invite(group_id, placeholder_member_id?, max_uses?, expires_in?)` / `preview_invite(code)` / `accept_invite(code, display_name)` / `revoke_invite(invite_id)` | definer | §7 |
 | `sync_pull(since?, last_activity_id?, group_id?)` / `sync_pull_group(group_id)` | invoker | §8 (activity in pages of 1,000 with `activity_has_more`) |
-| `delete_my_account()` | definer | §11.3: ownership passes to an admin (else the longest-standing member with an account); memberships become "Deleted user", `user_id` null, status `left` (so no invite can take them over); then deletes the `auth.users` row (cascades to `profiles`). Tested locally; check on the hosted project that `postgres` may delete from `auth.users`, otherwise move that last step to an Edge Function |
+| `delete_my_account()` | definer | **Step 1 of account deletion** (§11.3), called by the `delete-account` Edge Function with the user's own JWT. Group cleanup only: ownership passes to an admin (else the longest-standing active member with an account); every group the user was active in with **no other active member who has an account is archived**, not left ownerless; memberships become "Deleted user", `user_id` null, status `left` (so no invite can take them over); the invite-attempt log is deleted. Idempotent. It does **not** delete the auth user |
 | `keepalive()` | invoker | development only, §10.5 |
 
 **Rules for every `security definer` function that `authenticated` can execute** (RLS doesn't apply inside them):
@@ -2045,10 +2045,12 @@ Everything else on the list is already compliant, and needs re-checking after th
 - [ ] **Custom SMTP** on a domain we own. **🚫 LAUNCH BLOCKER**
 - [ ] Google OAuth clients in Gawa's Google Cloud project with the **release** SHA-1 and each **debug** SHA-1; `TODO_GAWA_GOOGLE_*` filled in. **🚫 LAUNCH BLOCKER**
 - [ ] Sign-in screen shows "By continuing you agree to the Terms and Privacy Policy" with working links to Gawa's own pages (§3.4). **🚫 LAUNCH BLOCKER** (the line ships in P2; final pages before launch)
-- [ ] **Account deletion** in the app (Settings → Account → Delete account) **and** on a web page reachable without the app (a Play requirement for apps that create accounts). Deleting runs `delete_my_account()` / an Edge Function that:
-  - sets `group_members.user_id = null` and `display_name = 'Deleted user'` (balances keep working);
-  - deletes `profiles` and the `auth.users` row (Auth admin API, so done in an Edge Function using the service role stored as an Edge secret, never in the app);
-  - logs `member.account_deleted` with no personal data.
+- [ ] **Account deletion** in the app (Settings → Account → Delete account) **and** on a web page reachable without the app (a Play requirement for apps that create accounts). Deleting calls the **Edge Function `delete-account`** (`supabase/functions/delete-account/index.ts`, `POST /functions/v1/delete-account` with the user's access token), which:
+  1. verifies the JWT with Supabase Auth and takes the user id from it (never from the request body, so a user can only delete themselves);
+  2. calls `public.delete_my_account()` **as the user** (their JWT): ownership handover, archiving groups nobody with an account is left in, memberships turned into "Deleted user" with `user_id = null` (balances keep working), `member.account_deleted` logged with no personal data;
+  3. deletes the `auth.users` row with the **Auth admin API** (`auth.admin.deleteUser`). `profiles` cascades; `created_by`/`*_by` columns become null. The service role key is read only from the Edge Function environment (`SUPABASE_SERVICE_ROLE_KEY`, a built-in Edge secret): never in the app, the repo or CI, and `service_role` still has **no** database grants (§5.2).
+
+  Hosted projects may not let `postgres` delete from `auth.users`, which is why step 3 isn't SQL. A retry after a failure is safe: step 2 is idempotent. Deploy with `supabase functions deploy delete-account` (JWT verification on, the default).
 
   **🚫 LAUNCH BLOCKER** (the in-app part ships in P4)
 
