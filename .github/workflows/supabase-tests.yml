@@ -1,0 +1,54 @@
+# Database tests: applies every migration in supabase/migrations to a fresh local
+# Postgres (Docker, on the runner) and runs the pgTAP tests in supabase/tests
+# (docs/supabase-design.md §2.4, §5.2, §11.4).
+#
+# Local only: no project is linked, nothing is pushed to Supabase, and no secrets
+# are used.
+name: Supabase tests
+
+on:
+  push:
+    paths:
+      - "supabase/**"
+      - "tool/gen_split_vector_tests.dart"
+      - ".github/workflows/supabase-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pgtap:
+    name: Migrations + pgTAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # The SQL vector test is generated from supabase/tests/fixtures/split_vectors.json;
+      # fail if the committed file is stale (§4.7).
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Split vectors test is up to date
+        run: |
+          dart tool/gen_split_vector_tests.dart
+          git diff --exit-code -- supabase/tests/split_vectors_test.sql
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Start local Postgres and apply migrations
+        run: supabase db start
+
+      - name: Run pgTAP tests
+        run: supabase test db --local
