@@ -1,0 +1,30 @@
+# gitleaks configuration for the CI secret scan (.github/workflows/android-build.yml).
+# Uses the default gitleaks rules, plus one narrow allowlist for known findings.
+
+title = "Gawa gitleaks config"
+
+[extend]
+useDefault = true
+
+# Firebase *client* API keys (AIza…) that were committed in these historical
+# commits. They were reviewed in the 2026-12-02 security audit:
+#   - upstream Cashew's public Firebase config (project budget-app-flutter), and
+#   - Gawa's own dev Firebase project, which has since been deleted.
+# Client config keys are not secrets, and none of these projects is ours to rotate
+# or still exists. Both conditions must match (condition = "AND"), so:
+#   - any OTHER kind of secret in these commits is still reported, and
+#   - a Google API key in any NEW commit is still reported.
+[[allowlists]]
+description = "Audited public Firebase client keys in historical commits"
+condition = "AND"
+commits = [
+  "441bfe2ad113b1fecc2d9291f9d100b95b2eea7f",
+  "53307cea9e210107995ac80128f1f37f47c2314c",
+  "093872996bbc314b8d571883d22715fa8d629a8f",
+  "aff9f96f53e833dd2510334ed54c0bae34aef167",
+  "7621babba0e12afdb63678a39cb59e35ea4dae43",
+  "9780a489a9a92cbe2659e568844fc33b0a9f4770",
+]
+regexes = [
+  '''AIza[0-9A-Za-z_\-]{35}''',
+]

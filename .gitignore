@@ -2,8 +2,59 @@
 /.vscode/
 
 # Agent session handoff (local only; next agent reads agentshandoff/README.md)
-# /agentshandoff/
+/agentshandoff/
+
+# Local security audit report (never commit; see SECURITY_NOTES.md)
+/SECURITY_AUDIT.md
 
 # Flutter run session logs (latest: budget/logs/app-latest.log on desktop debug)
 budget/logs/*
 !budget/logs/.gitkeep
+
+# ---- Secrets and environment files ----
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Android / iOS signing material
+key.properties
+**/key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.mobileprovision
+
+# Service-account / admin credentials (must never be in the repo)
+*service-account*.json
+*service_account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+*.service_role*
+
+# ---- Local data ----
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sql.gz
+*.log
+
+# ---- Build outputs ----
+**/build/
+**/.dart_tool/
+*.apk
+*.aab
+*.ipa
+**/local.properties
+
+# ---- Supabase CLI local state ----
+supabase/.temp/
+supabase/.branches/
+**/supabase/.temp/
+**/supabase/.branches/

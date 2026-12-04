@@ -1,0 +1,83 @@
+# Database tests: applies every migration in supabase/migrations to a fresh local
+# Postgres (Docker, on the runner) and runs the pgTAP tests in supabase/tests
+# (docs/supabase-design.md §2.4, §5.2, §11.4).
+#
+# Local only: no project is linked, nothing is pushed to Supabase, and no secrets
+# are used.
+name: Supabase tests
+
+on:
+  push:
+    paths:
+      - "supabase/**"
+      - "tool/gen_split_vector_tests.dart"
+      - ".github/workflows/supabase-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pgtap:
+    name: Migrations + pgTAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # The SQL vector test is generated from supabase/tests/fixtures/split_vectors.json;
+      # fail if the committed file is stale (§4.7).
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Split vectors test is up to date
+        run: |
+          dart tool/gen_split_vector_tests.dart
+          git diff --exit-code -- supabase/tests/split_vectors_test.sql
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Start local Postgres and apply migrations
+        run: supabase db start
+
+      - name: Run pgTAP tests
+        run: supabase test db --local
+
+      # The read-only drift check (supabase/checks/api_privileges.sql) must come back
+      # clean on a fresh database too, so its reviewed list can't drift from the one in
+      # privileges_test.sql. The same file is what we run against hosted projects.
+      #
+      # CLI 3.5.0 with --output-format json prints the rows as one JSON array on stdout
+      # (the "Target: …" line goes to stderr). --agent no keeps it from switching to the
+      # agent format ({"boundary", "rows", "warning"}) if it ever thinks it's run by an
+      # agent; the parser accepts both shapes anyway, and fails on anything else, on an
+      # empty result, or on any row whose status isn't "ok".
+      - name: Privilege drift check is clean
+        run: |
+          supabase db query -f supabase/checks/api_privileges.sql --output-format json --agent no > drift.json
+          node -e '
+            const out = require("fs").readFileSync("drift.json", "utf8");
+            let parsed;
+            try { parsed = JSON.parse(out); } catch (e) {
+              console.log("unexpected output from supabase db query:\n" + out.slice(0, 500));
+              process.exit(1);
+            }
+            const rows = Array.isArray(parsed) ? parsed : parsed && parsed.rows;
+            if (!Array.isArray(rows) || rows.length === 0) {
+              console.log("no rows from the drift check:\n" + out.slice(0, 500));
+              process.exit(1);
+            }
+            const bad = rows.filter(r => r.status !== "ok");
+            bad.forEach(r => console.log(`${r.status} ${r.object}`));
+            console.log(`${rows.length - bad.length} reviewed privileges ok, ${bad.length} findings`);
+            process.exit(bad.length ? 1 : 0);'

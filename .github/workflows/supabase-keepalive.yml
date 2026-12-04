@@ -1,0 +1,36 @@
+# DEVELOPMENT ONLY: remove once the dev project is on a paid plan
+# (docs/supabase-design.md §10.5).
+#
+# Free-tier projects pause after about a week without activity. This calls the
+# trivial public.keepalive() RPC (reads nothing; the only function anon can call)
+# every 3 days.
+#
+# Needs two repository secrets: SUPABASE_DEV_URL and SUPABASE_DEV_ANON_KEY.
+# Scheduled workflows only run from the default branch (main), and GitHub disables
+# them in public repos after 60 days without activity (re-enable in the Actions tab).
+name: Supabase dev keepalive
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *"     # every 3rd day 06:17 UTC; at month end the gap is at most 4 days
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping dev project
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_DEV_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_DEV_ANON_KEY }}
+        # Only the apikey header: it works with both the legacy anon JWT and the newer
+        # publishable key (sb_publishable_...), which is not a JWT and must not be sent
+        # as a Bearer token. Without a user token the request runs as the anon role.
+        run: |
+          curl -sSf -X POST "$SUPABASE_URL/rest/v1/rpc/keepalive" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}' -o /dev/null

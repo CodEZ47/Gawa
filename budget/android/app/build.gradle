@@ -11,6 +11,8 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
+    // The Kotlin/Java package (namespace) stays com.budget.tracker_app: it's only
+    // the code's package. The installed app's identity is applicationId below.
     namespace "com.budget.tracker_app"
     compileSdk flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
@@ -30,7 +32,9 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.budget.tracker_app"
+        // Gawa's own, permanent application ID (docs/supabase-design.md, D18).
+        // Never change it: updates only install over the same ID + signing key.
+        applicationId "io.github.codez47.gawa"
         minSdkVersion flutter.minSdkVersion
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutter.versionCode
@@ -56,7 +60,10 @@ android {
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            // CI's native-alignment job sets GAWA_UNSIGNED_RELEASE=true to build an
+            // unsigned release APK (docs/supabase-design.md, §10.6); CI never has the
+            // release key. Without it, a release build still needs key.properties.
+            signingConfig System.getenv("GAWA_UNSIGNED_RELEASE") == "true" ? null : signingConfigs.release
         }
     }
 }
@@ -72,5 +79,3 @@ dependencies {
     implementation 'com.google.android.play:review:2.0.1'
     implementation 'com.google.android.play:review-ktx:2.0.1'
 }
-
-apply plugin: 'com.google.gms.google-services'

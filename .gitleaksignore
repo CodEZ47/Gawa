@@ -1,0 +1,37 @@
+# gitleaks ignore list for the CI secret scan (.github/workflows/android-build.yml).
+#
+# Each line ignores exactly ONE finding, by fingerprint (commit:file:rule:line), so the
+# same rule still fires anywhere else: in any other file, line, or commit. All twelve
+# are in upstream Cashew's history (before the fork) and were reviewed 2026-12-05.
+# Don't add to this file without the same review; never broaden .gitleaks.toml instead.
+
+# --- budget/ios/Podfile.lock, upstream commit 8f6f941e (2024-07-27) ---------------
+# False positives: "SPEC CHECKSUMS" entries (the SHA-1 of a CocoaPods podspec) for pods
+# whose names contain "auth" (AppAuth, firebase_auth, FirebaseAuth, GTMAppAuth,
+# local_auth_darwin). The generic-api-key rule reads "auth: <40 hex>" as a key.
+8f6f941e40f53d65de745d91916d6de6ff9f5f29:budget/ios/Podfile.lock:generic-api-key:1362
+8f6f941e40f53d65de745d91916d6de6ff9f5f29:budget/ios/Podfile.lock:generic-api-key:1370
+8f6f941e40f53d65de745d91916d6de6ff9f5f29:budget/ios/Podfile.lock:generic-api-key:1373
+8f6f941e40f53d65de745d91916d6de6ff9f5f29:budget/ios/Podfile.lock:generic-api-key:1389
+8f6f941e40f53d65de745d91916d6de6ff9f5f29:budget/ios/Podfile.lock:generic-api-key:1396
+
+# --- budget/ios/Podfile.lock, upstream commit 57fb7514 (2023-06-25) ---------------
+# False positives: the same kind of podspec checksums (AppAuth, firebase_auth,
+# FirebaseAuth, GTMAppAuth, local_auth_ios) in an older version of the lock file.
+57fb7514967714492c12170a85b75a01997ca91b:budget/ios/Podfile.lock:generic-api-key:957
+57fb7514967714492c12170a85b75a01997ca91b:budget/ios/Podfile.lock:generic-api-key:965
+57fb7514967714492c12170a85b75a01997ca91b:budget/ios/Podfile.lock:generic-api-key:968
+57fb7514967714492c12170a85b75a01997ca91b:budget/ios/Podfile.lock:generic-api-key:981
+57fb7514967714492c12170a85b75a01997ca91b:budget/ios/Podfile.lock:generic-api-key:985
+
+# --- budget/assets/translations/generated/pl.json, upstream commit 08ebb205 (2023-10-07)
+# False positive: a Polish UI string (the "notification-reminder-5" text), not a key.
+08ebb205c80ecb14e6ac84099fac7d73c7abc9ed:budget/assets/translations/generated/pl.json:generic-api-key:331
+
+# --- budget/android/app/google-services.json, upstream commit 71b63600 (2022-04-15) -
+# Real, but not ours: upstream Cashew's Firebase Android client key (AIzaSy…2bA,
+# project budget-app-flutter), where upstream first added it. Classified Low (L1) in
+# SECURITY_AUDIT.md: a public client config key in upstream's own public repository,
+# nothing for us to rotate, and no longer in the tree. The .gitleaks.toml allowlist
+# covers the later commits it appears in; this is the commit it was first added in.
+71b636000cd81dc44ea9070f55fbbb9e53bb96ff:budget/android/app/google-services.json:gcp-api-key:31
