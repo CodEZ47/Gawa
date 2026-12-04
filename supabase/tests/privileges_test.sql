@@ -38,13 +38,19 @@ select set_eq('select priv from api_privs', array[
   -- table and view SELECT
   'public.currencies:authenticated:SELECT', 'public.profiles:authenticated:SELECT',
   'public.groups:authenticated:SELECT', 'public.group_members:authenticated:SELECT',
-  'public.group_invites:authenticated:SELECT', 'public.expenses:authenticated:SELECT',
+  'public.expenses:authenticated:SELECT',
   'public.expense_payers:authenticated:SELECT', 'public.expense_shares:authenticated:SELECT',
   'public.expense_items:authenticated:SELECT', 'public.expense_item_shares:authenticated:SELECT',
   'public.expense_revisions:authenticated:SELECT', 'public.settlements:authenticated:SELECT',
   'public.activity:authenticated:SELECT',
   'public.group_member_balances:authenticated:SELECT', 'public.group_pair_balances:authenticated:SELECT',
   -- no table-level writes at all (D21)
+  -- group_invites: every column except code_hash (column-level SELECT)
+  'public.group_invites.id:authenticated:SELECT', 'public.group_invites.group_id:authenticated:SELECT',
+  'public.group_invites.created_by:authenticated:SELECT', 'public.group_invites.placeholder_member_id:authenticated:SELECT',
+  'public.group_invites.max_uses:authenticated:SELECT', 'public.group_invites.use_count:authenticated:SELECT',
+  'public.group_invites.expires_at:authenticated:SELECT', 'public.group_invites.revoked_at:authenticated:SELECT',
+  'public.group_invites.created_at:authenticated:SELECT',
   -- column-level writes
   'public.profiles.display_name:authenticated:UPDATE', 'public.profiles.avatar_url:authenticated:UPDATE',
   'public.profiles.default_currency:authenticated:UPDATE',

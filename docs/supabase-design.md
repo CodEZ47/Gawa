@@ -481,6 +481,8 @@ create index expense_item_shares_group on public.expense_item_shares (group_id);
 - The server's `expenses.amount_minor` is the shared lines plus their share of tax, tip and service, minus their share of discounts. It is **not** the bill total when I had personal items.
 - **If anyone else paid** (alone or with me), nothing is personal-only: an item that's only mine is shared, because I owe the payer for it.
 - `save_expense` **rejects** a line whose only participant is the expense's only payer (`22023`). Such a line changes no balance, so if it ever arrives, the app has a bug that leaks personal data. The server refuses it rather than storing it.
+- The check runs **after** allocation, on the computed amounts: a line where nobody but the only payer ends up owing anything is personal-only, so padding it with a participant who owes 0 (an `exact` share of 0, or a by-subtotal line including someone with no items) is rejected too.
+- Fields a split doesn't use must be empty (`22023`): `share_input` only for `shares`/`percent`, `weight` only on `shares` lines, `exact_minor` only on `exact` lines. Otherwise they could carry arbitrary numbers to the server.
 
 #### `expense_revisions` (undo for edits and deletes)
 ```sql
@@ -525,7 +527,7 @@ create table public.settlements (
 );
 create index settlements_group_upd on public.settlements (group_id, updated_at);
 ```
-**Forgiveness (decided):** the member who is owed can **forgive** all or part of a debt. It's recorded as `kind = 'forgiveness'` and appears in the activity log ("Alice forgave Bob 5,000 RWF"). For balances it counts exactly like a payment. In the personal ledger it moves no cash (§9.4). Only the **creditor** can record a forgiveness, or the group **owner or an admin** when the creditor is a placeholder with no account (D19). That case is logged **on behalf of** the placeholder: the `settlement.forgiven` activity row has `actor_id` = the admin and `summary.on_behalf_of` = the placeholder's display name, shown as "Alice forgave Bob 5,000 RWF on behalf of Grandma". `created_by` on the settlement is the admin, so the record always traces to a real account. `save_settlement` checks that the amount is no more than what the debtor currently owes the creditor.
+**Forgiveness (decided):** the member who is owed can **forgive** all or part of a debt. It's recorded as `kind = 'forgiveness'` and appears in the activity log ("Alice forgave Bob 5,000 RWF"). For balances it counts exactly like a payment. In the personal ledger it moves no cash (§9.4). Only the **creditor** can record a forgiveness, or the group **owner or an admin** when the creditor is a placeholder with no account (D19). That case is logged **on behalf of** the placeholder: the `settlement.forgiven` activity row has `actor_id` = the admin and `summary.on_behalf_of` = the placeholder's display name, shown as "Alice forgave Bob 5,000 RWF on behalf of Grandma". `created_by` on the settlement is the admin, so the record always traces to a real account. An admin can't use this to forgive **their own** debt to a placeholder (`42501`). `save_settlement` checks that the amount is no more than what the debtor currently owes the creditor **directly**; the simplified-debts allowance (§4.6) applies to payments only.
 
 #### `activity` (append-only feed, written only by triggers)
 ```sql
@@ -758,14 +760,14 @@ Other RPCs:
 |---|---|---|
 | `create_group(id, name, color_hex, currency, my_display_name)` | definer | inserts the group plus the caller's `owner` membership |
 | `delete_expense(id, base_version, mutation_id)` / `restore_expense(…)` / `revert_expense(id, revision_id, base_version, mutation_id)` | definer | soft delete, undo, and restoring a revision (writes a revision first, via `private.write_expense_revision`). Group taken from the stored expense; `private.can_write` |
-| `save_settlement(payload, base_version, mutation_id)` / `delete_settlement(id, base_version, mutation_id)` | definer | payload allowlist; version check; `private.can_write`. **Kind rules:** a payment is recorded by the payer, the receiver, or an admin; a forgiveness only by the creditor, or by the owner/an admin when the creditor is a placeholder (logged "on behalf of", D19). The amount must be **≤ what the debtor currently owes the creditor** (`23514`). With `simplify_debts` on, a suggested transfer can go between two people with no direct debt, so the limit is the larger of the pair debt and min(what the debtor owes overall, what the creditor is owed overall). Edits and soft deletes: the creator or an admin |
-| `leave_group(group_id)` | definer | **refused unless my net balance is 0** (§5.4); the owner must hand over ownership first |
-| `remove_member(member_id)` | definer | admins only; **refused unless that member's net is 0** |
+| `save_settlement(payload, base_version, mutation_id)` / `delete_settlement(id, base_version, mutation_id)` | definer | payload allowlist; version check; `private.can_write`. **Kind rules:** a payment is recorded by the payer, the receiver, or an admin; a forgiveness only by the creditor, or by the owner/an admin when the creditor is a placeholder (logged "on behalf of", D19). The amount must be **≤ what the debtor currently owes the creditor** (`23514`). With `simplify_debts` on, a suggested **payment** can go between two people with no direct debt, so for payments the limit is the larger of the pair debt and min(what the debtor owes overall, what the creditor is owed overall); a forgiveness is always limited to the direct pair debt. An admin can't forgive their own debt on a placeholder's behalf. Edits and soft deletes: the creator or an admin |
+| `leave_group(group_id)` | definer | **refused unless my net balance is 0** (§5.4); the owner must hand over ownership first, unless nobody else with an account is left, in which case the group is **archived**. My role drops to `member` and my unrevoked invites to the group are revoked |
+| `remove_member(member_id)` | definer | admins only; **refused unless that member's net is 0**. Their role drops to `member` (a returning member is never re-admitted with an old role) and their invites are revoked |
 | `set_member_role(member_id, role)` | definer | owner/admin rules |
 | `archive_group` / `unarchive_group` | definer | archiving requires every member's net to be 0 |
 | `create_invite(group_id, placeholder_member_id?, max_uses?, expires_in?)` / `preview_invite(code)` / `accept_invite(code, display_name)` / `revoke_invite(invite_id)` | definer | §7 |
 | `sync_pull(since?, last_activity_id?, group_id?)` / `sync_pull_group(group_id)` | invoker | §8 (activity in pages of 1,000 with `activity_has_more`) |
-| `delete_my_account()` | definer | **Step 1 of account deletion** (§11.3), called by the `delete-account` Edge Function with the user's own JWT. Group cleanup only: ownership passes to an admin (else the longest-standing active member with an account); every group the user was active in with **no other active member who has an account is archived**, not left ownerless; memberships become "Deleted user", `user_id` null, status `left` (so no invite can take them over); the invite-attempt log is deleted. Idempotent. It does **not** delete the auth user |
+| `delete_my_account()` | definer | **Step 1 of account deletion** (§11.3), called by the `delete-account` Edge Function with the user's own JWT. Group cleanup only: ownership passes to an admin (else the longest-standing active member with an account); every group the user was active in with **no other active member who has an account is archived**, not left ownerless; memberships become "Deleted user", `user_id` null, status `left` (so no invite can take them over, and nobody can rename them); the user's invites are revoked and the invite-attempt log is deleted. Idempotent. It does **not** delete the auth user |
 | `keepalive()` | invoker | development only, §10.5 |
 
 **Rules for every `security definer` function that `authenticated` can execute** (RLS doesn't apply inside them):
@@ -774,6 +776,10 @@ Other RPCs:
 3. Derive the group from the **stored** row when one exists (never trust the payload's `group_id` for an existing row; a mismatch is `42501`), then check `private.can_write(group)` or, for admin actions, `private.is_group_admin(group)`.
 4. Validate every referenced id against that group: composite foreign keys for member ids, explicit checks otherwise.
 5. Return only data the caller could read through RLS anyway.
+
+**Balance rules shared by every write that moves money** (`save_expense`, `delete_expense`, `restore_expense`, `revert_expense`, `save_settlement`, `delete_settlement`, `leave_group`, `remove_member`, `archive_group`):
+- **One writer per group at a time:** each takes `private.lock_group(group)` (`for no key update` on the group row) before reading balances, so a "net is 0" check can't race with a concurrent expense or settlement.
+- **Former members' balances are frozen.** Someone who left or was removed did so at net 0 (or, for a deleted account, with whatever was left). Nobody can add them to an expense they weren't already on (`22023`), and no write may move a former member's net **away from 0** (`private.assert_inactive_nets`, `23514`). Moving it toward 0 (e.g. forgiving a deleted account's debt) is allowed.
 
 ### 4.7 How shares are computed (the server and the app use the same rules)
 
@@ -1042,13 +1048,19 @@ select set_eq('select priv from api_privs', array[
   -- table and view SELECT
   'public.currencies:authenticated:SELECT', 'public.profiles:authenticated:SELECT',
   'public.groups:authenticated:SELECT', 'public.group_members:authenticated:SELECT',
-  'public.group_invites:authenticated:SELECT', 'public.expenses:authenticated:SELECT',
+  'public.expenses:authenticated:SELECT',
   'public.expense_payers:authenticated:SELECT', 'public.expense_shares:authenticated:SELECT',
   'public.expense_items:authenticated:SELECT', 'public.expense_item_shares:authenticated:SELECT',
   'public.expense_revisions:authenticated:SELECT', 'public.settlements:authenticated:SELECT',
   'public.activity:authenticated:SELECT',
   'public.group_member_balances:authenticated:SELECT', 'public.group_pair_balances:authenticated:SELECT',
   -- no table-level writes at all (D21)
+  -- group_invites: every column except code_hash (column-level SELECT)
+  'public.group_invites.id:authenticated:SELECT', 'public.group_invites.group_id:authenticated:SELECT',
+  'public.group_invites.created_by:authenticated:SELECT', 'public.group_invites.placeholder_member_id:authenticated:SELECT',
+  'public.group_invites.max_uses:authenticated:SELECT', 'public.group_invites.use_count:authenticated:SELECT',
+  'public.group_invites.expires_at:authenticated:SELECT', 'public.group_invites.revoked_at:authenticated:SELECT',
+  'public.group_invites.created_at:authenticated:SELECT',
   -- column-level writes
   'public.profiles.display_name:authenticated:UPDATE', 'public.profiles.avatar_url:authenticated:UPDATE',
   'public.profiles.default_currency:authenticated:UPDATE',
@@ -1143,13 +1155,16 @@ create policy members_select on public.group_members for select to authenticated
   using (private.is_any_member(group_id));
 create policy members_insert_placeholder on public.group_members for insert to authenticated
   with check (private.can_write(group_id) and user_id is null and role = 'member' and status = 'active');
+-- my own name, or an active placeholder's (not a "Deleted user" row, which has status left)
 create policy members_update_name on public.group_members for update to authenticated
-  using (private.can_write(group_id) and (user_id = (select auth.uid()) or user_id is null))
-  with check (private.can_write(group_id) and (user_id = (select auth.uid()) or user_id is null));
+  using (private.can_write(group_id) and (user_id = (select auth.uid()) or (user_id is null and status = 'active')))
+  with check (private.can_write(group_id) and (user_id = (select auth.uid()) or (user_id is null and status = 'active')));
 
--- group_invites (create/revoke/accept via RPC)
+-- group_invites (create/revoke/accept via RPC); only active members, and code_hash is
+-- not granted at all (column grants, §5.2)
 create policy invites_select on public.group_invites for select to authenticated
-  using (private.is_group_admin(group_id) or created_by = (select auth.uid()));
+  using (private.is_active_member(group_id)
+         and (private.is_group_admin(group_id) or created_by = (select auth.uid())));
 
 -- expenses: active members read all; former members read only their own
 create policy expenses_select on public.expenses for select to authenticated
@@ -1308,12 +1323,15 @@ All invite logic is **Postgres RPCs** (`security definer`). No Edge Function is 
   - only hashes stored;
   - the same "invalid" answer for unknown, expired, revoked, and used-up codes;
   - revocable;
-  - a **removed** member can't rejoin with an invite created before their removal.
+  - a **removed** member can't rejoin with an invite created before their removal;
+  - an invite only works while its creator is still an active member **allowed to invite** (owner/admin, or any member while `members_can_invite` is on). Leaving, removal and account deletion also revoke the person's invites;
+  - `code_hash` isn't readable through the API (column grants): a 50-bit hash could be brute-forced offline;
+  - a returning member always rejoins as a plain `member`.
 - Invalid attempts **return** a status instead of raising an error, because an exception would roll back the logged attempt and the rate limit wouldn't work.
 - `preview_invite(code)` returns only `{group_name, member_count, inviter_display_name, placeholder_name?}`. It's rate-limited in the same way.
 - **Normalisation:** upper case, no dashes or spaces, and Crockford's look-alikes `O → 0`, `I`/`L → 1`, so a misread character still matches.
 - **Already a member:** accepting returns `already_member` and doesn't use up the invite. Archived groups' invites are `invalid`. A placeholder-bound invite is always single-use.
-- The SQL below is the design sketch; the migration (`20261204000900_invites.sql`) also re-checks the use count under the row lock.
+- The SQL below is the design sketch; the migration (`20261204000900_invites.sql`) also serialises each user's attempts with an advisory lock (so parallel requests can't all slip under the failure limit) and re-checks the whole invite under the row lock.
 
 ```sql
 create or replace function public.accept_invite(p_code text, p_display_name text)
@@ -2224,7 +2242,7 @@ select * from finish();
 rollback;
 ```
 
-Further test files (all in `supabase/tests/`, run by `.github/workflows/supabase-tests.yml`): `rls_membership_test.sql`, `settlements_test.sql`, `invites_test.sql`, `expense_rpcs_test.sql`, `anon_test.sql`, `sync_account_test.sql`. They cover:
+Further test files (all in `supabase/tests/`, run by `.github/workflows/supabase-tests.yml`): `rls_membership_test.sql`, `settlements_test.sql`, `invites_test.sql`, `expense_rpcs_test.sql`, `anon_test.sql`, `sync_account_test.sql`, `review_fixes_test.sql` (one or more tests per fixed finding of the pre-launch security review). They cover:
 - a former member seeing only their own expenses;
 - an archived group rejecting writes;
 - a member being unable to change `role`, `status`, `archived_at`, or `currency` once the group has expenses;
@@ -2237,6 +2255,7 @@ Further test files (all in `supabase/tests/`, run by `.github/workflows/supabase
 - `revert_expense` restoring a revision;
 - **itemized splitting** (`supabase/tests/itemized_test.sql`, below) and the generated **rounding vectors** (`split_vectors_test.sql`, §4.7);
 - `anon` being unable to read anything and only able to call `keepalive()`.
+- former members' balances staying frozen, roles resetting on rejoin, invites dying with their creator's right to invite, padded personal-only lines and unused split fields being rejected, and `code_hash` being unreadable (`review_fixes_test.sql`).
 
 ```sql
 -- supabase/tests/itemized_test.sql: the server computes itemized shares itself (§4.7, D23/D24).

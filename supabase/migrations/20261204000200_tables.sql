@@ -81,7 +81,10 @@ create table public.group_invites (
 create index group_invites_group_idx on public.group_invites (group_id);
 alter table public.group_invites enable row level security;
 revoke all on public.group_invites from public, anon, authenticated, service_role;
-grant select on public.group_invites to authenticated;
+-- every column except code_hash: the hash of a 50-bit code can be brute-forced offline,
+-- so it is never readable through the API (only the definer invite RPCs use it)
+grant select (id, group_id, created_by, placeholder_member_id, max_uses, use_count, expires_at,
+               revoked_at, created_at) on public.group_invites to authenticated;
 
 -- invite rate limiting; only definer RPCs touch it (no policies, no grants)
 create table private.invite_attempts (

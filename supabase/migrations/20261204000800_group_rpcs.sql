@@ -43,7 +43,9 @@ begin
 end $$;
 
 -- Leaving is refused unless my net balance is 0; the owner hands over ownership first
--- (unless nobody else with an account is still in the group).
+-- (unless nobody else with an account is still in the group: then the group is
+-- archived, as for a deleted account). Leaving drops any admin role, so a later
+-- rejoin starts as a plain member, and revokes the invites I created there.
 create or replace function public.leave_group(p_group_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_me public.group_members%rowtype; v_net bigint;
@@ -55,6 +57,7 @@ begin
   if v_me.id is null or v_me.status <> 'active' then
     raise exception 'not an active member of this group' using errcode = '42501';
   end if;
+  perform private.lock_group(p_group_id);
   if v_me.role = 'owner' and exists (
        select 1 from public.group_members
         where group_id = p_group_id and id <> v_me.id and status = 'active' and user_id is not null) then
@@ -64,7 +67,13 @@ begin
   if v_net <> 0 then
     raise exception 'settle up first: your balance is %', v_net using errcode = '23514';
   end if;
-  update public.group_members set status = 'left', left_at = now() where id = v_me.id;
+  update public.group_members set status = 'left', left_at = now(), role = 'member' where id = v_me.id;
+  update public.group_invites set revoked_at = now()
+   where group_id = p_group_id and created_by = auth.uid() and revoked_at is null;
+  if v_me.role = 'owner' then        -- only possible when no one with an account is left
+    update public.groups set archived_at = now(), archived_by = auth.uid()
+     where id = p_group_id and archived_at is null;
+  end if;
   return jsonb_build_object('status', 'ok');
 end $$;
 
@@ -88,11 +97,16 @@ begin
   if v_target.status <> 'active' then
     raise exception 'member is not active' using errcode = '22023';
   end if;
+  perform private.lock_group(v_target.group_id);
   v_net := private.member_net(v_target.id);
   if v_net <> 0 then
     raise exception 'settle up first: their balance is %', v_net using errcode = '23514';
   end if;
-  update public.group_members set status = 'removed', left_at = now() where id = v_target.id;
+  update public.group_members set status = 'removed', left_at = now(), role = 'member' where id = v_target.id;
+  if v_target.user_id is not null then           -- their invites stop working
+    update public.group_invites set revoked_at = now()
+     where group_id = v_target.group_id and created_by = v_target.user_id and revoked_at is null;
+  end if;
   return jsonb_build_object('status', 'ok');
 end $$;
 
@@ -143,6 +157,7 @@ begin
   if not (private.is_group_admin(p_group_id) and private.can_write(p_group_id)) then
     raise exception 'only an admin can archive an active group' using errcode = '42501';
   end if;
+  perform private.lock_group(p_group_id);
   if exists (select 1 from public.group_members m
               where m.group_id = p_group_id and private.member_net(m.id) <> 0) then
     raise exception 'every balance must be 0 before archiving' using errcode = '23514';

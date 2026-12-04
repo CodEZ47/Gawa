@@ -35,6 +35,7 @@ declare
   v_net_to   bigint;
   v_simplify boolean;
   v_version  bigint;
+  v_before   jsonb;
   v_key      text;
 begin
   if jsonb_typeof(p_settlement) is distinct from 'object' then
@@ -66,6 +67,8 @@ begin
   if not private.can_write(v_group) then
     raise exception 'not an active member of this group' using errcode = '42501';
   end if;
+  perform private.lock_group(v_group);              -- serialise balance changes per group
+  v_before := private.inactive_nets(v_group);
   v_me    := private.my_member(v_group);
   v_admin := private.is_group_admin(v_group);
 
@@ -98,19 +101,20 @@ begin
       raise exception 'a payment is recorded by the payer, the receiver or an admin' using errcode = '42501';
     end if;
   else
-    if not (v_me.id = v_to.id or (v_admin and v_to.user_id is null)) then
+    -- an admin acting for a placeholder creditor may not forgive their own debt to it
+    if not (v_me.id = v_to.id or (v_admin and v_to.user_id is null and v_from.id <> v_me.id)) then
       raise exception 'only the creditor can forgive (or an admin, for a placeholder creditor)'
         using errcode = '42501';
     end if;
   end if;
 
   -- The amount must not exceed what the debtor owes the creditor (the edited settlement
-  -- itself left out). With simplified debts, a suggested transfer can go between two
+  -- itself left out). With simplified debts, a suggested PAYMENT can go between two
   -- people without a direct debt, so it may also go up to what the debtor owes overall
-  -- and the creditor is owed overall.
+  -- and the creditor is owed overall. Forgiveness is always limited to the direct debt.
   v_limit := private.pair_debt(v_group, v_from.id, v_to.id, case when v_exists then v_id end);
   select simplify_debts into v_simplify from public.groups where id = v_group;
-  if v_simplify then
+  if v_simplify and v_kind = 'payment' then
     v_net_from := private.member_net(v_from.id);
     v_net_to   := private.member_net(v_to.id);
     if v_exists then           -- undo the edited settlement's own effect on both nets
@@ -138,12 +142,13 @@ begin
             (p_settlement->>'settled_at')::timestamptz, p_settlement->>'method', v_uid, p_mutation_id)
     returning version into v_version;
   end if;
+  perform private.assert_inactive_nets(v_group, v_before);
   return jsonb_build_object('status', 'ok', 'version', v_version);
 end $$;
 
 create or replace function public.delete_settlement(p_settlement_id uuid, p_base_version bigint, p_mutation_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_group uuid; v_cur public.settlements%rowtype;
+declare v_group uuid; v_cur public.settlements%rowtype; v_before jsonb;
 begin
   if auth.uid() is null then
     raise exception 'not signed in' using errcode = '42501';
@@ -155,6 +160,7 @@ begin
   if not private.can_write(v_group) then
     raise exception 'not an active member of this group' using errcode = '42501';
   end if;
+  perform private.lock_group(v_group);
   select * into v_cur from public.settlements where id = p_settlement_id for update;
   if v_cur.last_mutation_id = p_mutation_id then
     return jsonb_build_object('status', 'ok', 'version', v_cur.version);
@@ -166,9 +172,11 @@ begin
     raise exception 'only its creator or an admin can delete a settlement' using errcode = '42501';
   end if;
   if v_cur.deleted_at is null then
+    v_before := private.inactive_nets(v_group);
     update public.settlements
        set deleted_at = now(), deleted_by = auth.uid(), last_mutation_id = p_mutation_id
      where id = p_settlement_id returning * into v_cur;
+    perform private.assert_inactive_nets(v_group, v_before);
   end if;
   return jsonb_build_object('status', 'ok', 'version', v_cur.version);
 end $$;

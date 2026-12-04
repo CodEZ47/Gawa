@@ -97,13 +97,15 @@ create policy members_select on public.group_members for select to authenticated
   using (private.is_any_member(group_id));
 create policy members_insert_placeholder on public.group_members for insert to authenticated
   with check (private.can_write(group_id) and user_id is null and role = 'member' and status = 'active');
+-- my own name, or an active placeholder's (not a "Deleted user" row, which has status left)
 create policy members_update_name on public.group_members for update to authenticated
-  using (private.can_write(group_id) and (user_id = (select auth.uid()) or user_id is null))
-  with check (private.can_write(group_id) and (user_id = (select auth.uid()) or user_id is null));
+  using (private.can_write(group_id) and (user_id = (select auth.uid()) or (user_id is null and status = 'active')))
+  with check (private.can_write(group_id) and (user_id = (select auth.uid()) or (user_id is null and status = 'active')));
 
 -- group_invites (create / revoke / accept via RPC)
 create policy invites_select on public.group_invites for select to authenticated
-  using (private.is_group_admin(group_id) or created_by = (select auth.uid()));
+  using (private.is_active_member(group_id)
+         and (private.is_group_admin(group_id) or created_by = (select auth.uid())));
 
 -- expenses and children: active members read all; former members only their own
 create policy expenses_select on public.expenses for select to authenticated

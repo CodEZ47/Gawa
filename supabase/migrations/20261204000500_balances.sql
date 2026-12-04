@@ -109,3 +109,44 @@ $$;
 
 revoke all on function private.member_net(uuid), private.pair_debt(uuid, uuid, uuid, uuid)
   from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Serialises every balance-changing RPC per group (expenses, settlements, leave,
+-- remove, archive), so a limit or zero-balance check can't race a concurrent write.
+-- FOR NO KEY UPDATE conflicts with itself but not with foreign-key checks.
+create or replace function private.lock_group(p_group_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.groups where id = p_group_id for no key update;
+end $$;
+
+-- Former members (left, removed, deleted accounts) can't act in the group, so no one
+-- else may push their balance away from zero: their net may only stay the same or
+-- move toward 0 (e.g. settling with a deleted account that still owes or is owed).
+-- RPCs take inactive_nets() before writing and assert_inactive_nets() after.
+create or replace function private.inactive_nets(p_group_id uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(m.id, private.member_net(m.id)), '{}'::jsonb)
+  from public.group_members m
+  where m.group_id = p_group_id and m.status <> 'active'
+$$;
+
+create or replace function private.assert_inactive_nets(p_group_id uuid, p_before jsonb)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v record; v_before bigint;
+begin
+  for v in select m.id, private.member_net(m.id) as net
+             from public.group_members m
+            where m.group_id = p_group_id and m.status <> 'active' loop
+    v_before := coalesce((p_before->>(v.id::text))::bigint, 0);
+    if not (v.net = v_before
+            or (v_before > 0 and v.net >= 0 and v.net < v_before)
+            or (v_before < 0 and v.net <= 0 and v.net > v_before)) then
+      raise exception 'this would change the balance of someone who has left the group'
+        using errcode = '23514';
+    end if;
+  end loop;
+end $$;
+
+revoke all on function private.lock_group(uuid), private.inactive_nets(uuid), private.assert_inactive_nets(uuid, jsonb)
+  from public, anon, authenticated, service_role;

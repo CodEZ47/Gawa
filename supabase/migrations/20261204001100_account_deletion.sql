@@ -13,7 +13,7 @@
 --     account left is ARCHIVED (read-only) instead of being left ownerless;
 --   * the caller's memberships stay, so balances and history keep working, but become
 --     "Deleted user" with no account and status `left` (no invite can take them over);
---   * the caller's invite-attempt log is deleted.
+--   * the caller's invites are revoked and their invite-attempt log is deleted.
 -- When the auth user is then deleted, profiles cascade and every *_by column is set null.
 
 create or replace function public.delete_my_account()
@@ -56,6 +56,7 @@ begin
                       where m.group_id = g.id and m.status = 'active' and m.user_id is not null);
   get diagnostics v_archived = row_count;
 
+  update public.group_invites set revoked_at = now() where created_by = v_uid and revoked_at is null;
   delete from private.invite_attempts where user_id = v_uid;
   return jsonb_build_object('status', 'ok', 'archived_groups', v_archived);
 end $$;

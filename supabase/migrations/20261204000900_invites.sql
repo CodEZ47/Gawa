@@ -25,8 +25,9 @@ returns void language sql security definer set search_path = '' as $$
   insert into private.invite_attempts (user_id, success) values (p_user_id, p_success);
 $$;
 
--- The invite for a code, or nothing when it's unknown, revoked, expired, used up, or
--- its group is archived (all look the same to the caller).
+-- The invite for a code, or nothing when it's unknown, revoked, expired, used up, its
+-- group is archived, or its creator is no longer an active member allowed to invite
+-- (all look the same to the caller).
 create or replace function private.usable_invite(p_code text)
 returns public.group_invites language sql stable security definer set search_path = '' as $$
   select i.* from public.group_invites i
@@ -35,6 +36,16 @@ returns public.group_invites language sql stable security definer set search_pat
     and i.revoked_at is null and i.expires_at > now()
     and (i.max_uses is null or i.use_count < i.max_uses)
     and g.archived_at is null
+    and exists (select 1 from public.group_members c
+                 where c.group_id = i.group_id and c.user_id = i.created_by and c.status = 'active'
+                   and (c.role in ('owner', 'admin') or g.members_can_invite))
+$$;
+
+-- One invite attempt at a time per user, so a burst of parallel requests can't all
+-- pass the failure count before any of them is logged.
+create or replace function private.lock_invite_attempts(p_user_id uuid)
+returns void language sql security definer set search_path = '' as $$
+  select pg_advisory_xact_lock(hashtextextended('gawa.invite_attempts:' || p_user_id::text, 0));
 $$;
 
 create or replace function public.create_invite(p_group_id uuid, p_placeholder_member_id uuid default null,
@@ -107,6 +118,7 @@ begin
   if v_uid is null then
     raise exception 'not signed in' using errcode = '42501';
   end if;
+  perform private.lock_invite_attempts(v_uid);
   if private.invite_failures(v_uid) >= 10 then
     return jsonb_build_object('status', 'rate_limited');
   end if;
@@ -136,6 +148,7 @@ begin
   if v_uid is null then
     raise exception 'not signed in' using errcode = '42501';
   end if;
+  perform private.lock_invite_attempts(v_uid);
   if private.invite_failures(v_uid) >= 10 then
     return jsonb_build_object('status', 'rate_limited');
   end if;
@@ -145,8 +158,9 @@ begin
     perform private.log_invite_attempt(v_uid, false);
     return jsonb_build_object('status', 'invalid');
   end if;
-  -- re-check under the lock (a concurrent accept may have used the last use)
-  if v_inv.max_uses is not null and v_inv.use_count >= v_inv.max_uses then
+  -- re-check everything under the row lock (a concurrent accept, revoke, removal or
+  -- archive may have committed meanwhile)
+  if (private.usable_invite(p_code)).id is distinct from v_inv.id then
     perform private.log_invite_attempt(v_uid, false);
     return jsonb_build_object('status', 'invalid');
   end if;
@@ -164,12 +178,14 @@ begin
       perform private.log_invite_attempt(v_uid, false);   -- an invite from before the removal
       return jsonb_build_object('status', 'invalid');
     end if;
-    update public.group_members set status = 'active', left_at = null, joined_at = now()
+    -- a returning member always comes back as a plain member, whatever role they had
+    update public.group_members set status = 'active', left_at = null, joined_at = now(), role = 'member'
      where id = v_member.id returning * into v_member;
   elsif v_inv.placeholder_member_id is not null then
     v_member := null;
     update public.group_members
-       set user_id = v_uid, joined_at = now(), display_name = coalesce(nullif(btrim(p_display_name), ''), display_name)
+       set user_id = v_uid, joined_at = now(),
+           display_name = coalesce(left(nullif(btrim(p_display_name), ''), 60), display_name)
      where id = v_inv.placeholder_member_id and user_id is null and status = 'active'
      returning * into v_member;
   else
@@ -206,7 +222,7 @@ end $$;
 
 revoke all on function
   private.invite_code_hash(text), private.invite_failures(uuid), private.log_invite_attempt(uuid, boolean),
-  private.usable_invite(text),
+  private.usable_invite(text), private.lock_invite_attempts(uuid),
   public.create_invite(uuid, uuid, int, interval), public.preview_invite(text),
   public.accept_invite(text, text), public.revoke_invite(uuid)
   from public, anon, authenticated, service_role;

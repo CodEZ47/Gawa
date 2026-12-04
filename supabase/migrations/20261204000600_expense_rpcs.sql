@@ -85,6 +85,11 @@ begin
     if not exists (select 1 from public.expense_shares where expense_id = p_expense_id) then
       raise exception 'an expense needs at least one share' using errcode = '22023';
     end if;
+    -- share_input only where the method uses it: no free numeric field for anything else
+    if v_e.split_method in ('equal', 'exact') and exists (
+         select 1 from public.expense_shares where expense_id = p_expense_id and share_input is not null) then
+      raise exception 'share_input is only used by the shares and percent methods' using errcode = '22023';
+    end if;
 
     if v_e.split_method = 'exact' then
       null;                                            -- amounts as given; totals checked below
@@ -125,6 +130,14 @@ begin
   end if;
   if not exists (select 1 from public.expense_items where expense_id = p_expense_id and kind = 'item') then
     raise exception 'an itemized expense needs at least one item line' using errcode = '22023';
+  end if;
+  -- unused numeric fields must be empty: weight only for "shares" lines, exact_minor only for
+  -- "exact" lines, no share_input on an itemized expense
+  if exists (select 1 from public.expense_item_shares x join public.expense_items i on i.id = x.item_id
+              where i.expense_id = p_expense_id
+                and ((x.weight is not null and i.split <> 'shares') or (x.exact_minor is not null and i.split <> 'exact')))
+     or exists (select 1 from public.expense_shares where expense_id = p_expense_id and share_input is not null) then
+    raise exception 'weight, exact_minor and share_input are only allowed where the split uses them' using errcode = '22023';
   end if;
 
   -- items first, then adjustment lines in position order (their split may depend on subtotals)
@@ -180,6 +193,16 @@ begin
      where s.item_id = v_line.id and s.member_id = a.member_id;
   end loop;
 
+  -- D24 again, after allocation: a line where nobody but the only payer owes anything is
+  -- personal-only, however it was padded (zero exact amounts, participants with no subtotal)
+  if v_payer is not null and exists (
+       select 1 from public.expense_items i
+        where i.expense_id = p_expense_id
+          and not exists (select 1 from public.expense_item_shares x
+                           where x.item_id = i.id and x.owed_minor > 0 and x.member_id <> v_payer)) then
+    raise exception 'personal-only lines are never stored on the server' using errcode = '22023';
+  end if;
+
   -- member totals = items + tax + tip + service − discount
   select coalesce(jsonb_agg(jsonb_build_object('member_id', t.member_id, 'owed_minor', t.owed) order by t.member_id), '[]'::jsonb),
          coalesce(bool_or(t.owed < 0), false), coalesce(sum(t.owed), 0)
@@ -223,9 +246,16 @@ end $$;
 create or replace function private.apply_expense(p jsonb, p_id uuid, p_group uuid, p_mutation_id uuid,
                                                  p_exists boolean, p_undelete boolean)
 returns bigint language plpgsql security definer set search_path = '' as $$
-declare v_version bigint;
+declare
+  v_version bigint;
+  v_before  jsonb := private.inactive_nets(p_group);   -- former members' balances before the change
+  v_prev    uuid[];                                     -- members already on the stored expense
 begin
   perform set_config('gawa.saving_expense', 'on', true);
+  select coalesce(array_agg(distinct member_id), '{}') into v_prev from (
+    select member_id from public.expense_payers      where expense_id = p_id union all
+    select member_id from public.expense_shares      where expense_id = p_id union all
+    select member_id from public.expense_item_shares where expense_id = p_id) x;
 
   if p_exists then
     update public.expenses set
@@ -271,7 +301,19 @@ begin
   from jsonb_array_elements(coalesce(p->'items', '[]'::jsonb)) i,
        jsonb_array_elements(coalesce(i->'shares', '[]'::jsonb)) s;
 
+  -- someone who has left (or was removed, or deleted their account) can't be ADDED to an
+  -- expense; members already on it stay, so old expenses remain editable
+  if exists (select 1 from (
+               select member_id from public.expense_payers      where expense_id = p_id union
+               select member_id from public.expense_shares      where expense_id = p_id union
+               select member_id from public.expense_item_shares where expense_id = p_id) n
+             join public.group_members m on m.id = n.member_id
+             where m.status <> 'active' and not (n.member_id = any(v_prev))) then
+    raise exception 'someone who has left the group can''t be added to an expense' using errcode = '22023';
+  end if;
+
   perform private.compute_expense_shares(p_id);
+  perform private.assert_inactive_nets(p_group, v_before);
   return v_version;
 end $$;
 
@@ -292,6 +334,7 @@ begin
   if not private.can_write(v_group) then
     raise exception 'not an active member of this group' using errcode = '42501';
   end if;
+  perform private.lock_group(v_group);                -- serialise balance changes per group
   select * into v_cur from public.expenses where id = p_expense_id for update;
   return v_cur;
 end $$;
@@ -361,6 +404,7 @@ begin
   if not private.can_write(v_group) then      -- caller is an active member of a non-archived group
     raise exception 'not an active member of this group' using errcode = '42501';
   end if;
+  perform private.lock_group(v_group);                -- serialise balance changes per group
 
   if v_exists then
     select * into v_cur from public.expenses where id = v_id for update;
@@ -382,7 +426,7 @@ end $$;
 
 create or replace function public.delete_expense(p_expense_id uuid, p_base_version bigint, p_mutation_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_cur public.expenses%rowtype;
+declare v_cur public.expenses%rowtype; v_before jsonb;
 begin
   v_cur := private.lock_expense_for_write(p_expense_id);
   if v_cur.last_mutation_id = p_mutation_id then
@@ -392,17 +436,19 @@ begin
     return jsonb_build_object('status', 'conflict', 'server', private.expense_snapshot(p_expense_id));
   end if;
   if v_cur.deleted_at is null then
+    v_before := private.inactive_nets(v_cur.group_id);
     perform private.write_expense_revision(p_expense_id);
     update public.expenses
        set deleted_at = now(), deleted_by = auth.uid(), updated_by = auth.uid(), last_mutation_id = p_mutation_id
      where id = p_expense_id returning * into v_cur;
+    perform private.assert_inactive_nets(v_cur.group_id, v_before);
   end if;
   return jsonb_build_object('status', 'ok', 'version', v_cur.version);
 end $$;
 
 create or replace function public.restore_expense(p_expense_id uuid, p_base_version bigint, p_mutation_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_cur public.expenses%rowtype;
+declare v_cur public.expenses%rowtype; v_before jsonb;
 begin
   v_cur := private.lock_expense_for_write(p_expense_id);
   if v_cur.last_mutation_id = p_mutation_id then
@@ -412,10 +458,12 @@ begin
     return jsonb_build_object('status', 'conflict', 'server', private.expense_snapshot(p_expense_id));
   end if;
   if v_cur.deleted_at is not null then
+    v_before := private.inactive_nets(v_cur.group_id);
     perform private.write_expense_revision(p_expense_id);
     update public.expenses
        set deleted_at = null, deleted_by = null, updated_by = auth.uid(), last_mutation_id = p_mutation_id
      where id = p_expense_id returning * into v_cur;
+    perform private.assert_inactive_nets(v_cur.group_id, v_before);
   end if;
   return jsonb_build_object('status', 'ok', 'version', v_cur.version);
 end $$;
