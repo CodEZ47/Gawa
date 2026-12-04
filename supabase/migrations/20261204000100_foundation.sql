@@ -65,7 +65,9 @@ begin
       raise exception 'group_id is immutable' using errcode = '42501';
     end if;
     if to_jsonb(new) ? 'created_by'
-       and (to_jsonb(new)->>'created_by') is distinct from (to_jsonb(old)->>'created_by') then
+       and (to_jsonb(new)->>'created_by') is distinct from (to_jsonb(old)->>'created_by')
+       -- only a deleted account (on delete set null) may clear it
+       and (to_jsonb(new)->>'created_by') is not null then
       raise exception 'created_by is immutable' using errcode = '42501';
     end if;
   end if;
