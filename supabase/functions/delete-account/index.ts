@@ -11,10 +11,24 @@
 // 3. Deletes the auth user with the Auth admin API. Profiles cascade; created_by
 //    and similar columns become null.
 //
+// JWT verification is on twice: the platform gateway checks the token's signature
+// before this code runs (verify_jwt = true in supabase/config.jsonc; never deploy with
+// --no-verify-jwt), and getUser() below asks Supabase Auth whether the user exists.
+// The request body and query string are never read.
+//
 // The service role key is read only here, from the Edge Function environment
 // (SUPABASE_SERVICE_ROLE_KEY, a built-in Edge Function secret). It is never in
 // the app, the repo or CI, and it is used for nothing but the admin delete.
-// Retrying after a failure is safe: step 2 is idempotent.
+//
+// Failure and retry (the app simply calls again until it gets 200):
+//   * step 2 fails: its transaction rolls back, nothing has changed;
+//   * step 3 fails after step 2 succeeded: the user still exists with their groups
+//     already cleaned up; a retry re-runs step 2 (idempotent: it finds nothing, or
+//     cleans up a group they rejoined meanwhile) and then step 3;
+//   * step 3 succeeds but the response is lost: on retry Auth reports the token's
+//     user no longer exists, and since the gateway has verified the token, that means
+//     this very account is gone, so the answer is 200 "deleted" again.
+// No path deletes the auth user before the group cleanup has committed.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const json = (status: number, body: Record<string, unknown>) =>
@@ -47,7 +61,11 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // The ONLY source of the user id: Supabase Auth's answer for this verified token.
   const { data: userData, error: userError } = await asUser.auth.getUser(token);
+  if (userError?.code === "user_not_found") {
+    return json(200, { status: "deleted", archived_groups: 0 });   // a retry after success
+  }
   const userId = userData?.user?.id;
   if (userError || !userId) {
     return json(401, { error: "not_signed_in" });

@@ -465,6 +465,14 @@
     // },
   },
 
+  // Edge Functions. delete-account must only ever run for a verified user JWT:
+  // never deploy it with --no-verify-jwt (docs/supabase-design.md §11.3).
+  "functions": {
+    "delete-account": {
+      "verify_jwt": true
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

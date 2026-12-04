@@ -74,3 +74,31 @@ begin
   return new;
 end $$;
 revoke all on function private.touch_row() from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Size limits (docs/supabase-design.md §4.8), in one place. Exceeding one raises
+-- 54000 (program_limit_exceeded) with the key as the HINT, so the app can match on
+-- it: "limit reached: <key> (max <n>)".
+create or replace function private.cap(p_key text)
+returns int language sql immutable set search_path = '' as $$
+  select case p_key
+    when 'active_members_per_group'      then 50     -- accounts + placeholders
+    when 'member_rows_per_group'         then 200    -- every row ever, incl. left/removed/deleted
+    when 'payers_per_expense'            then 50
+    when 'shares_per_expense'            then 50
+    when 'items_per_expense'             then 100    -- items + tax/tip/service/discount lines
+    when 'item_shares_per_expense'       then 1000   -- participants summed over all lines
+    when 'groups_created_per_day'        then 20     -- per user, rolling 24 hours
+    when 'open_invites_per_group'        then 20     -- not revoked, expired or used up
+    when 'invites_created_per_group_per_day' then 50 -- rolling 24 hours
+  end
+$$;
+
+create or replace function private.over_limit(p_key text)
+returns void language plpgsql set search_path = '' as $$
+begin
+  raise exception 'limit reached: % (max %)', p_key, private.cap(p_key)
+    using errcode = '54000', hint = p_key;
+end $$;
+
+revoke all on function private.cap(text), private.over_limit(text) from public, anon, authenticated, service_role;

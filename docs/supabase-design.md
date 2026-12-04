@@ -844,6 +844,24 @@ $$;
 | zero amount | 0 | 1, 1 (A, B) | 0, 0 |
 | one participant | 777 | 2.5 (B only) | B 777 |
 
+### 4.8 Size limits
+
+Every list a client can grow has a cap, so one member can't bloat a group, its sync payload or the database. The caps live in one function, `private.cap(key)` (migration 1). Going over one raises **`54000`** (`program_limit_exceeded`) with the message `limit reached: <key> (max <n>)` and the key as the `HINT`; the app maps the hint to a friendly message. Tested in `limits_test.sql`.
+
+| Key | Cap | Enforced by |
+|---|---|---|
+| `active_members_per_group` | 50 (accounts + placeholders) | trigger on `group_members` insert and on re-activation (rejoin), so it covers `accept_invite`, placeholder inserts and any future path |
+| `member_rows_per_group` | 200 (every row ever, incl. left/removed/deleted) | same trigger |
+| `payers_per_expense` | 50 | `save_expense`, on the payload before anything is parsed |
+| `shares_per_expense` | 50 | `save_expense` |
+| `items_per_expense` | 100 (items + tax/tip/service/discount lines) | `save_expense` |
+| `item_shares_per_expense` | 1,000 (participants summed over all lines) | `save_expense` |
+| `groups_created_per_day` | 20 per user, rolling 24 h | trigger on `groups` insert (a retried `create_group` inserts nothing and doesn't count) |
+| `open_invites_per_group` | 20 (not revoked, expired or used up) | trigger on `group_invites` insert |
+| `invites_created_per_group_per_day` | 50, rolling 24 h (so create + revoke can't grow the table) | same trigger |
+
+The triggers take the group lock (or a per-user advisory lock for groups) before counting, so two concurrent writes can't both slip under a cap. Payers, shares and item participants are also bounded by the member cap, because each must be a member of the group. Expenses and settlements per group are **not** capped; the sync payload they produce is handled by paging (§8.2, L11).
+
 
 ---
 
@@ -1394,6 +1412,7 @@ end $$;
 - **Writes go to Drift and the outbox first.** Client-generated UUIDs plus `mutation_id` make every push safe to retry.
 
 ### 8.2 Pull
+- **Paging (P2, 🚫 LAUNCH BLOCKER L11):** today `sync_pull` pages only `activity`; groups, members, expenses and settlements come back as one document, which grows with the group's history. With the sync client in P2, add keyset paging for every entity (`updated_at, id` cursor and a page size, returning `has_more` per entity), and make `sync_pull_group` page the same way.
 - **`sync_pull(p_since timestamptz)`** (`security invoker`, so RLS applies) returns `server_time`, `memberships` (all of my `group_members` rows), plus every visible `groups`, `group_members`, `expenses` (with payers, shares, items, and revisions metadata), and `settlements` row whose `updated_at > p_since − 30 s`, and `activity` with `id > last_activity_id`.
 - **Cursor:** `sync_state.pull_cursor = server_time` after the response is applied. The 30-second overlap catches late commits. Upserts are idempotent (skipped when `version ≤ cached`).
 - **Newly visible groups** (in `memberships` but not in the cache): `sync_pull_group(group_id)` fetches the whole group.
@@ -1920,7 +1939,7 @@ When I pay Alice 14,000: −14,000 in Settlement, so the wallet is −14,000 and
 | **P0: Distribution setup** (now, before any release APK goes to testers) | **Code part (in the repo):** `applicationId` and iOS bundle ID changed to `io.github.codez47.gawa` (§12.1); hard-coded package names updated; the `google-services` Gradle plugin and `google-services.json` removed, with Firebase initialization failing gracefully. **Your part:** create the release keystore and back it up (§12.3), and build the first release APK locally. Testers uninstall the old build once and install the new one; Gawa can now be installed next to Cashew. |
 | **P1: Server** (built locally on `supabase-migration`, not yet pushed to the dev project: review the migrations first, then `supabase db push`) | `supabase/` migrations (§4–7) + pgTAP tests passing locally (`supabase start`, `supabase test db`), **including the server-side privacy tests (§2.4) and the exact-grants test (§5.2)**, plus a CI job that runs them. Every migration revokes, grants and enables RLS explicitly (§5.2). Frankfurt **dev** project. Keepalive workflow (§10.5). No app changes. |
 | **Flutter upgrade** (own branch, after P1, before P2) | Upgrade to the **latest stable Flutter ≥ 3.41.0**. Flutter < 3.41.0 is affected by **CVE-2026-27704**, a zip-slip in pub package extraction: a malicious package archive can write files outside the pub cache. Update the CI pin (`FLUTTER_VERSION` in `.github/workflows/android-build.yml`) to the same version, regenerate `pubspec.lock` with it, and fix any analyzer errors or build breakages. Merge before P2 starts, so P2 adds `supabase_flutter` on the new SDK. Local SDK, CI pin and lockfile must always match. **16 KB page size (§10.6, L10):** keep AGP ≥ 8.5.1 (already 8.11.1); `sqlite3_flutter_libs` ≥ 0.5.25 (0.5.42 resolves today and can go in earlier, see §10.6); re-check DataStore (1.1.7 via `shared_preferences_android` and Glance, already 16 KB); confirm `libVkLayer_khronos_validation.so` is still debug-only; add the `native-alignment` CI job. |
-| **P2: Foundation** | **Prerequisites first:** **(a)** add `isExcludedFromTotals(categoryPk)` = `{"0", SettlementCategory.categoryPk}`. Audit the 33 `"0"` checks (`tables.dart` ×6, `addCategoryPage.dart` ×10, `addTransactionPage.dart` ×6, `homePageLineGraph.dart` ×2, `upcomingTransactionsFunctions.dart` ×3, `selectedTransactionsAppBar.dart` ×3, `editCategoriesPage.dart`, `transactionEntries.dart`, `transactionEntryAmount.dart`). Switch **only the ones that compute spending or income totals** (budgets, home graphs, wallet summaries, category totals). Settlement stays a normal, visible, editable category; it doesn't get "0"'s balance-correction UI. Add tests for the totals. **(b)** Generate proper Drift schema snapshots for **v47–v50** (`dart run drift_dev schema dump` per version, then `schema steps`) and fix `schema_versions.dart`, which reuses `Schema46` for steps 47–50. Add migration tests. **Then:** `supabase_flutter`; config via `--dart-define-from-file`; auth (sign-in screen with the Terms / Privacy Policy line) + account pages; Drift **v51**; sync/outbox/pure services with unit tests, **including the "personal data never sent" Dart test (§2.4)**; hidden debug screen showing the cache. Old group screens are untouched. |
+| **P2: Foundation** | **Prerequisites first:** **(a)** add `isExcludedFromTotals(categoryPk)` = `{"0", SettlementCategory.categoryPk}`. Audit the 33 `"0"` checks (`tables.dart` ×6, `addCategoryPage.dart` ×10, `addTransactionPage.dart` ×6, `homePageLineGraph.dart` ×2, `upcomingTransactionsFunctions.dart` ×3, `selectedTransactionsAppBar.dart` ×3, `editCategoriesPage.dart`, `transactionEntries.dart`, `transactionEntryAmount.dart`). Switch **only the ones that compute spending or income totals** (budgets, home graphs, wallet summaries, category totals). Settlement stays a normal, visible, editable category; it doesn't get "0"'s balance-correction UI. Add tests for the totals. **(b)** Generate proper Drift schema snapshots for **v47–v50** (`dart run drift_dev schema dump` per version, then `schema steps`) and fix `schema_versions.dart`, which reuses `Schema46` for steps 47–50. Add migration tests. **Then:** `supabase_flutter`; config via `--dart-define-from-file`; auth (sign-in screen with the Terms / Privacy Policy line) + account pages; Drift **v51**; sync/outbox/pure services with unit tests, **including the "personal data never sent" Dart test (§2.4)**; hidden debug screen showing the cache. **`sync_pull` / `sync_pull_group` paging** for every entity, built with the sync client (§8.2, L11). **End-to-end account-deletion test** with a real sign-in against gawa-dev (§11.3): delete through the Edge Function; check the auth user and profile are gone, groups are handed over or archived, memberships read "Deleted user", the user's invites are revoked; that a retry after success still answers `deleted`; that a request with no token, the anon key, or another user's id in the body or query can't delete anyone else. Old group screens are untouched. |
 | **P3: New groups** | Rebuild the group screens on the cache; invites; settle-up, forgive, undo, history; `SharedLedgerService`; SMS → split flow; category mapping. Behind the setting `useCloudGroups`, which becomes the default when P3 is done. Friends start using it. |
 | **P4: Remove Firebase & legacy** | Everything in §10.1; legacy export + schema **52**; account deletion finished. |
 | **P5: Launch readiness** | Clear every item in §13; Play Console setup (§12.6). |
@@ -2064,11 +2083,15 @@ Everything else on the list is already compliant, and needs re-checking after th
 - [ ] Google OAuth clients in Gawa's Google Cloud project with the **release** SHA-1 and each **debug** SHA-1; `TODO_GAWA_GOOGLE_*` filled in. **🚫 LAUNCH BLOCKER**
 - [ ] Sign-in screen shows "By continuing you agree to the Terms and Privacy Policy" with working links to Gawa's own pages (§3.4). **🚫 LAUNCH BLOCKER** (the line ships in P2; final pages before launch)
 - [ ] **Account deletion** in the app (Settings → Account → Delete account) **and** on a web page reachable without the app (a Play requirement for apps that create accounts). Deleting calls the **Edge Function `delete-account`** (`supabase/functions/delete-account/index.ts`, `POST /functions/v1/delete-account` with the user's access token), which:
-  1. verifies the JWT with Supabase Auth and takes the user id from it (never from the request body, so a user can only delete themselves);
+  1. verifies the JWT twice: the platform gateway checks its signature before the function runs (`verify_jwt = true`, set explicitly in `supabase/config.jsonc`; never deploy with `--no-verify-jwt`), and `auth.getUser(token)` asks Supabase Auth for the user. The user id comes **only** from that answer; the function never reads the request body or query string, so a user can only delete themselves;
   2. calls `public.delete_my_account()` **as the user** (their JWT): ownership handover, archiving groups nobody with an account is left in, memberships turned into "Deleted user" with `user_id = null` (balances keep working), `member.account_deleted` logged with no personal data;
   3. deletes the `auth.users` row with the **Auth admin API** (`auth.admin.deleteUser`). `profiles` cascades; `created_by`/`*_by` columns become null. The service role key is read only from the Edge Function environment (`SUPABASE_SERVICE_ROLE_KEY`, a built-in Edge secret): never in the app, the repo or CI, and `service_role` still has **no** database grants (§5.2).
 
-  Hosted projects may not let `postgres` delete from `auth.users`, which is why step 3 isn't SQL. A retry after a failure is safe: step 2 is idempotent. Deploy with `supabase functions deploy delete-account` (JWT verification on, the default).
+  Hosted projects may not let `postgres` delete from `auth.users`, which is why step 3 isn't SQL. **No failure leaves a state a retry can't finish; the app calls again until it gets 200:**
+  - step 2 fails: its transaction rolls back, nothing has changed;
+  - step 3 fails after step 2 committed: the account still exists with its groups already cleaned up, and the user can still sign in. A retry re-runs step 2 (idempotent: it finds nothing, or cleans up a group rejoined in between), then step 3;
+  - step 3 succeeds but the response is lost: on retry, Auth answers `user_not_found` for the (gateway-verified) token, so the function answers 200 `deleted` again.
+  The auth user is never deleted before the group cleanup has committed. Deploy with `supabase functions deploy delete-account` (it needs no extra secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are built in). An end-to-end test with a real sign-in is on the P2 checklist (§10).
 
   **🚫 LAUNCH BLOCKER** (the in-app part ships in P4)
 
@@ -2242,7 +2265,7 @@ select * from finish();
 rollback;
 ```
 
-Further test files (all in `supabase/tests/`, run by `.github/workflows/supabase-tests.yml`): `rls_membership_test.sql`, `settlements_test.sql`, `invites_test.sql`, `expense_rpcs_test.sql`, `anon_test.sql`, `sync_account_test.sql`, `review_fixes_test.sql` (one or more tests per fixed finding of the pre-launch security review). They cover:
+Further test files (all in `supabase/tests/`, run by `.github/workflows/supabase-tests.yml`): `rls_membership_test.sql`, `settlements_test.sql`, `invites_test.sql`, `expense_rpcs_test.sql`, `anon_test.sql`, `sync_account_test.sql`, `review_fixes_test.sql` (one or more tests per fixed finding of the pre-launch security review), `limits_test.sql` (§4.8). They cover:
 - a former member seeing only their own expenses;
 - an archived group rejecting writes;
 - a member being unable to change `role`, `status`, `archived_at`, or `currency` once the group has expenses;
@@ -2351,7 +2374,7 @@ rollback;
 ```
 
 ### 11.5 Rate limits and abuse
-- Invites: §7. Auth: built-in limits + captcha. Data API: no per-user limit by default, and abuse is limited to the user's own groups by RLS. Add per-user write quotas in the RPCs if needed.
+- Invites: §7. Auth: built-in limits + captcha. Data API: no per-user request limit by default, and abuse is limited to the user's own groups by RLS. Size limits on members, lines, groups and invites: §4.8.
 - Length checks on every text column.
 
 ### 11.6 Plan, region, and operations
@@ -2479,6 +2502,7 @@ The goal is that testers who sideloaded release APKs can **update through the Pl
 | L8 | **Prod project & config** | Separate prod Supabase project (Frankfurt); prod `.env`; RLS and privacy tests passing against it; Security Advisor clean. |
 | L9 | **Upstream links** | The "open source" link should point to **Gawa's** repository (GPL-3.0 requires offering Gawa's source to APK recipients). FAQ and other `cashewapp.web.app` links replaced. |
 | L10 | **16 KB page size** | Google Play requires 16 KB page-size support for new apps and updates that target Android 15+. Every `arm64-v8a` and `x86_64` `.so` in the **release** build must have ELF `LOAD` segments aligned to ≥ 16 KB and be 16 KB-aligned in the APK. Enforced by the `native-alignment` CI job (§10.6). |
+| L11 | **`sync_pull` paging** | Every entity paged (keyset on `updated_at, id`), not only `activity`, so a large group can't produce an unbounded response (§8.2). Built with the sync client in P2. |
 
 ---
 

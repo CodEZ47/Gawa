@@ -380,10 +380,19 @@ begin
              where k not in ('member_id', 'weight', 'exact_minor')) then
     raise exception 'nested field not allowed' using errcode = '22023';
   end if;
-  if jsonb_array_length(coalesce(p_expense->'items', '[]')) > 200
-     or jsonb_array_length(coalesce(p_expense->'shares', '[]')) > 200
-     or jsonb_array_length(coalesce(p_expense->'payers', '[]')) > 200 then
-    raise exception 'too many lines' using errcode = '22023';
+  -- size limits (§4.8), checked on the payload before anything is parsed or written
+  if jsonb_array_length(coalesce(p_expense->'payers', '[]')) > private.cap('payers_per_expense') then
+    perform private.over_limit('payers_per_expense');
+  end if;
+  if jsonb_array_length(coalesce(p_expense->'shares', '[]')) > private.cap('shares_per_expense') then
+    perform private.over_limit('shares_per_expense');
+  end if;
+  if jsonb_array_length(coalesce(p_expense->'items', '[]')) > private.cap('items_per_expense') then
+    perform private.over_limit('items_per_expense');
+  end if;
+  if (select coalesce(sum(jsonb_array_length(coalesce(i->'shares', '[]'))), 0)
+        from jsonb_array_elements(coalesce(p_expense->'items', '[]')) i) > private.cap('item_shares_per_expense') then
+    perform private.over_limit('item_shares_per_expense');
   end if;
 
   -- Explicit checks, because a definer function bypasses RLS:
