@@ -52,3 +52,17 @@ jobs:
 
       - name: Run pgTAP tests
         run: supabase test db --local
+
+      # The read-only drift check (supabase/checks/api_privileges.sql) must come back
+      # clean on a fresh database too, so its reviewed list can't drift from the one in
+      # privileges_test.sql. The same file is what we run against hosted projects.
+      - name: Privilege drift check is clean
+        run: |
+          supabase db query -f supabase/checks/api_privileges.sql --output-format json > drift.json
+          node -e '
+            const s = require("fs").readFileSync("drift.json", "utf8");
+            const rows = JSON.parse(s.slice(s.indexOf("{"))).rows;
+            const bad = rows.filter(r => r.status !== "ok");
+            bad.forEach(r => console.log(`${r.status} ${r.object}`));
+            console.log(`${rows.length - bad.length} reviewed privileges ok, ${bad.length} findings`);
+            process.exit(bad.length ? 1 : 0);'

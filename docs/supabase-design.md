@@ -1118,10 +1118,14 @@ select is_empty($$ select priv from api_privs where priv like '%:service_role:%'
 select schema_privs_are('private', 'authenticated', array['USAGE'], 'authenticated may only use the private schema');
 select schema_privs_are('private', 'anon', array[]::text[], 'anon cannot use the private schema');
 
--- 4. Every security definer function pins its search_path (rules in §4.6)
+-- 4. Every security definer function pins its search_path (rules in §4.6). Event-trigger
+--    functions the platform adds (e.g. public.rls_auto_enable on hosted projects) can't
+--    be called directly and may pin pg_catalog instead (same rule as supabase/checks/).
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                    where n.nspname in ('public', 'private') and p.prosecdef
-                     and not coalesce(p.proconfig @> array['search_path=""'], false) $$,
+                     and not coalesce(p.proconfig @> array['search_path=""'], false)
+                     and not (p.prorettype = 'event_trigger'::regtype
+                              and coalesce(p.proconfig && array['search_path=pg_catalog', 'search_path=""'], false)) $$,
   'every security definer function sets search_path = ''''');
 
 -- 5. RLS on every table in both schemas (even with the project setting ON)
@@ -1133,6 +1137,20 @@ select * from finish();
 rollback;
 ```
 Two separate assertions repeat what `set_eq` already covers for `anon` and `service_role`, so a failure names the role directly. Functions are compared by name: an overload with a different grant still shows up, since it adds a `name():role:privilege` entry that isn't on the list.
+
+#### Drift check on hosted projects (read-only, `supabase/checks/api_privileges.sql`)
+
+The pgTAP test only sees the local database built from our migrations. A hosted project can also hold objects **we didn't create** (dashboard settings, platform features), so the same list is checked against it with a single read-only query: no temp objects, run in a read-only transaction, safe on any project.
+
+```bash
+supabase db query --remote --read-only -f supabase/checks/api_privileges.sql   # the linked project
+```
+
+It returns one row per privilege an API role holds in `public`/`private`, plus one per broken invariant, with a `status`: `ok` (reviewed and present), **`NOT_REVIEWED`** (drift: an API role holds something not on the list), **`MISSING`** (a reviewed privilege is absent: a migration wasn't applied) or **`PROBLEM`** (a definer function without a pinned `search_path`, a table without RLS, or a privilege on the `private` schema beyond `authenticated` USAGE). Clean = only `ok` rows. CI runs it on the fresh local database after the pgTAP tests and fails on any other row, so its list can't drift from `privileges_test.sql`'s. **Run it after every `db push`, after changing project settings in the dashboard, and before launch on prod (L8).**
+
+**Objects we don't create.** The dashboard setting "Enable RLS on new tables automatically" adds `public.rls_auto_enable()` (`SECURITY DEFINER`, owned by `postgres`, returning `event_trigger`) and the event trigger `ensure_rls` (`ddl_command_end` on `CREATE TABLE`, `CREATE TABLE AS`, `SELECT INTO`). With its default ACL, PUBLIC (so `anon` and `authenticated`) could execute it, and the API listed it as `/rest/v1/rpc/rls_auto_enable`. A direct call already failed ("trigger functions can only be called as triggers"), but migration 13 (`20261205000100_platform_function_grants.sql`) revokes EXECUTE anyway, guarded so it does nothing where the function doesn't exist (the local stack). Revoking doesn't stop the event trigger: Postgres checks EXECUTE only on direct calls, never when a function fires as a trigger (verified locally: with EXECUTE revoked, a table created by a role without EXECUTE still got RLS). If the setting is toggled and the function recreated, the drift check flags it again.
+
+**Security Advisor: expected warnings.** The Advisor warns that `authenticated` can execute `SECURITY DEFINER` functions for **our own reviewed RPCs and policy helpers**: the `public.*` RPCs (`save_expense` … `delete_my_account`) and the `private.*` helpers on the list above. That is by design (D21: every write goes through a definer RPC that checks `auth.uid()`, membership and the stored group itself, §4.6), and each one is on the reviewed list. Treat as real only a warning for a function **not** on that list; the drift check shows the same thing as `NOT_REVIEWED`.
 
 
 ### 5.3 Policies (every table)
@@ -2070,7 +2088,7 @@ Everything else on the list is already compliant, and needs re-checking after th
 - [ ] Separate **dev** and **prod** projects with separate keys. Release APKs for friends use **dev** until the prod project exists.
 
 ### 11.2 Database
-- [ ] RLS enabled on every table in the migration that creates it; Supabase Security Advisor shows no warnings.
+- [ ] RLS enabled on every table in the migration that creates it; Supabase Security Advisor shows no warnings except the expected "authenticated can execute SECURITY DEFINER" ones for our reviewed RPCs and helpers (§5.2); the drift check (`supabase/checks/api_privileges.sql`) returns only `ok` rows against the project.
 - [ ] Project settings: automatic API grants **OFF**, automatic RLS **ON**; migrations still revoke, grant and enable RLS explicitly (§5.2).
 - [ ] `anon` has no table access and can execute only `keepalive()`; `service_role` holds no grants; exact privileges per object tested (`privileges_test.sql`, §5.2).
 - [ ] Views use `security_invoker = true`. Every definer function has `search_path = ''` and an explicit `auth.uid()` check.
@@ -2499,7 +2517,7 @@ The goal is that testers who sideloaded release APKs can **update through the Pl
 | L5 | **Play Store account deletion** | In-app deletion **and** a public web page/URL to request deletion; listed in the Data safety form (§11.3). Required by Google Play for apps that create accounts. |
 | L6 | **Privacy Policy and Terms** | Gawa's own pages (the app still links to Cashew's `cashewapp.web.app/policy.html`). The Privacy Policy describes the privacy model (§2) accurately: group data on Supabase in Frankfurt, visible to group members; personal data local only; Google Drive backup in the user's own account; the processors (Supabase, Google, SMTP provider); retention; account deletion; contact. Linked from the sign-in screen (§3.4), the About page, and the Play listing; Data safety form consistent with it. Required by Google Play. |
 | L7 | **Play App Signing with the existing key + separate upload key** | §12.6. The application ID (`io.github.codez47.gawa`) was fixed in P0 (§12.1). |
-| L8 | **Prod project & config** | Separate prod Supabase project (Frankfurt); prod `.env`; RLS and privacy tests passing against it; Security Advisor clean. |
+| L8 | **Prod project & config** | Separate prod Supabase project (Frankfurt); prod `.env`; RLS and privacy tests passing against it; the read-only drift check (§5.2) clean against it; Security Advisor clean apart from the expected definer-RPC warnings. |
 | L9 | **Upstream links** | The "open source" link should point to **Gawa's** repository (GPL-3.0 requires offering Gawa's source to APK recipients). FAQ and other `cashewapp.web.app` links replaced. |
 | L10 | **16 KB page size** | Google Play requires 16 KB page-size support for new apps and updates that target Android 15+. Every `arm64-v8a` and `x86_64` `.so` in the **release** build must have ELF `LOAD` segments aligned to ≥ 16 KB and be 16 KB-aligned in the APK. Enforced by the `native-alignment` CI job (§10.6). |
 | L11 | **`sync_pull` paging** | Every entity paged (keyset on `updated_at, id`), not only `activity`, so a large group can't produce an unbounded response (§8.2). Built with the sync client in P2. |

@@ -90,10 +90,14 @@ select is_empty($$ select priv from api_privs where priv like '%:service_role:%'
 select schema_privs_are('private', 'authenticated', array['USAGE'], 'authenticated may only use the private schema');
 select schema_privs_are('private', 'anon', array[]::text[], 'anon cannot use the private schema');
 
--- 4. Every security definer function pins its search_path (rules in §4.6)
+-- 4. Every security definer function pins its search_path (rules in §4.6). Event-trigger
+--    functions the platform adds (e.g. public.rls_auto_enable on hosted projects) can't
+--    be called directly and may pin pg_catalog instead (same rule as supabase/checks/).
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                    where n.nspname in ('public', 'private') and p.prosecdef
-                     and not coalesce(p.proconfig @> array['search_path=""'], false) $$,
+                     and not coalesce(p.proconfig @> array['search_path=""'], false)
+                     and not (p.prorettype = 'event_trigger'::regtype
+                              and coalesce(p.proconfig && array['search_path=pg_catalog', 'search_path=""'], false)) $$,
   'every security definer function sets search_path = ''''');
 
 -- 5. RLS on every table in both schemas (even with the project setting ON)
