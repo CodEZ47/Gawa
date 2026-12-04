@@ -291,7 +291,8 @@ begin
     if to_jsonb(new) ? 'group_id' and (to_jsonb(new)->>'group_id') is distinct from (to_jsonb(old)->>'group_id') then
       raise exception 'group_id is immutable' using errcode = '42501';
     end if;
-    if to_jsonb(new) ? 'created_by' and (to_jsonb(new)->>'created_by') is distinct from (to_jsonb(old)->>'created_by') then
+    if to_jsonb(new) ? 'created_by' and (to_jsonb(new)->>'created_by') is distinct from (to_jsonb(old)->>'created_by')
+       and (to_jsonb(new)->>'created_by') is not null then   -- a deleted account (on delete set null) may clear it
       raise exception 'created_by is immutable' using errcode = '42501';
     end if;
   end if;
@@ -343,7 +344,7 @@ create table public.group_members (
   status        public.member_status not null default 'active',
   joined_at     timestamptz,
   left_at       timestamptz,
-  added_by      uuid references auth.users(id) on delete set null,
+  added_by      uuid default auth.uid() references auth.users(id) on delete set null,  -- clients can't set it
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
   version       bigint not null default 1,
@@ -534,11 +535,11 @@ create table public.activity (
   actor_id    uuid references auth.users(id) on delete set null,
   kind        text not null,
   -- expense.created | expense.updated | expense.deleted | expense.restored | expense.reverted
-  -- settlement.created | settlement.forgiven | settlement.deleted
-  -- member.joined | member.added | member.left | member.removed | member.role_changed
+  -- settlement.created | settlement.forgiven | settlement.updated | settlement.deleted
+  -- member.joined | member.added | member.left | member.removed | member.role_changed | member.account_deleted
   -- group.created | group.updated | group.archived | group.unarchived
   entity_id   uuid,
-  summary     jsonb not null default '{}'::jsonb,   -- only title, amount_minor, currency, display names (incl. on_behalf_of)
+  summary     jsonb not null default '{}'::jsonb,   -- only title, amount_minor, currency, display names (member, from, to, on_behalf_of), role
   created_at  timestamptz not null default now()
 );
 create index activity_group_id on public.activity (group_id, id desc);
@@ -651,23 +652,23 @@ declare
   v_group   uuid := (p_expense->>'group_id')::uuid;
   v_cur     public.expenses%rowtype;
   v_version bigint;
-  k         text;
+  v_key     text;     -- not "k": it would clash with the kk(k) column alias below
 begin
-  for k in select jsonb_object_keys(p_expense) loop            -- allowlist: e.g. "note" is rejected
-    if k not in ('id','group_id','title','amount_minor','currency','category_key','spent_at',
+  for v_key in select jsonb_object_keys(p_expense) loop        -- allowlist: e.g. "note" is rejected
+    if v_key not in ('id','group_id','title','amount_minor','currency','category_key','spent_at',
                  'split_method','payers','shares','items') then
-      raise exception 'field % is not allowed', k using errcode = '22023';
+      raise exception 'field % is not allowed', v_key using errcode = '22023';
     end if;
   end loop;
   -- nested allowlists too, so nothing (e.g. a "note") can hide inside a payer, share or item
-  if exists (select 1 from jsonb_array_elements(coalesce(p_expense->'payers','[]')) x, jsonb_object_keys(x) k
+  if exists (select 1 from jsonb_array_elements(coalesce(p_expense->'payers','[]')) x, jsonb_object_keys(x) as kk(k)
              where k not in ('member_id','paid_minor'))
-  or exists (select 1 from jsonb_array_elements(coalesce(p_expense->'shares','[]')) x, jsonb_object_keys(x) k
+  or exists (select 1 from jsonb_array_elements(coalesce(p_expense->'shares','[]')) x, jsonb_object_keys(x) as kk(k)
              where k not in ('member_id','owed_minor','share_input'))
-  or exists (select 1 from jsonb_array_elements(coalesce(p_expense->'items','[]')) x, jsonb_object_keys(x) k
+  or exists (select 1 from jsonb_array_elements(coalesce(p_expense->'items','[]')) x, jsonb_object_keys(x) as kk(k)
              where k not in ('id','position','kind','split','name','amount_minor','category_key','shares'))
   or exists (select 1 from jsonb_array_elements(coalesce(p_expense->'items','[]')) i,
-                           jsonb_array_elements(coalesce(i->'shares','[]')) x, jsonb_object_keys(x) k
+                           jsonb_array_elements(coalesce(i->'shares','[]')) x, jsonb_object_keys(x) as kk(k)
              where k not in ('member_id','weight','exact_minor')) then
     raise exception 'nested field not allowed' using errcode = '22023';
   end if;
@@ -756,15 +757,15 @@ Other RPCs:
 | RPC | Mode | Notes |
 |---|---|---|
 | `create_group(id, name, color_hex, currency, my_display_name)` | definer | inserts the group plus the caller's `owner` membership |
-| `delete_expense` / `restore_expense` / `revert_expense` | definer | soft delete, undo, and restoring a revision (writes a revision first, via `private.write_expense_revision`). Group taken from the stored expense; `private.can_write` |
-| `save_settlement(payload, base_version, mutation_id)` / `delete_settlement` | definer | payload allowlist; version check; `private.can_write`. **Kind rules:** a payment is recorded by the payer, the receiver, or an admin; a forgiveness only by the creditor, or by the owner/an admin when the creditor is a placeholder (logged "on behalf of", D19). The amount must be **≤ what the debtor currently owes the creditor** (`23514`). Edits and soft deletes: the creator or an admin |
+| `delete_expense(id, base_version, mutation_id)` / `restore_expense(…)` / `revert_expense(id, revision_id, base_version, mutation_id)` | definer | soft delete, undo, and restoring a revision (writes a revision first, via `private.write_expense_revision`). Group taken from the stored expense; `private.can_write` |
+| `save_settlement(payload, base_version, mutation_id)` / `delete_settlement(id, base_version, mutation_id)` | definer | payload allowlist; version check; `private.can_write`. **Kind rules:** a payment is recorded by the payer, the receiver, or an admin; a forgiveness only by the creditor, or by the owner/an admin when the creditor is a placeholder (logged "on behalf of", D19). The amount must be **≤ what the debtor currently owes the creditor** (`23514`). With `simplify_debts` on, a suggested transfer can go between two people with no direct debt, so the limit is the larger of the pair debt and min(what the debtor owes overall, what the creditor is owed overall). Edits and soft deletes: the creator or an admin |
 | `leave_group(group_id)` | definer | **refused unless my net balance is 0** (§5.4); the owner must hand over ownership first |
 | `remove_member(member_id)` | definer | admins only; **refused unless that member's net is 0** |
 | `set_member_role(member_id, role)` | definer | owner/admin rules |
 | `archive_group` / `unarchive_group` | definer | archiving requires every member's net to be 0 |
-| `create_invite` / `preview_invite` / `accept_invite` / `revoke_invite` | definer | §7 |
-| `sync_pull` / `sync_pull_group` | invoker | §8 |
-| `delete_my_account()` | definer | §11.3 (or an Edge Function; see there) |
+| `create_invite(group_id, placeholder_member_id?, max_uses?, expires_in?)` / `preview_invite(code)` / `accept_invite(code, display_name)` / `revoke_invite(invite_id)` | definer | §7 |
+| `sync_pull(since?, last_activity_id?, group_id?)` / `sync_pull_group(group_id)` | invoker | §8 (activity in pages of 1,000 with `activity_has_more`) |
+| `delete_my_account()` | definer | §11.3: ownership passes to an admin (else the longest-standing member with an account); memberships become "Deleted user", `user_id` null, status `left` (so no invite can take them over); then deletes the `auth.users` row (cascades to `profiles`). Tested locally; check on the hosted project that `postgres` may delete from `auth.users`, otherwise move that last step to an Edge Function |
 | `keepalive()` | invoker | development only, §10.5 |
 
 **Rules for every `security definer` function that `authenticated` can execute** (RLS doesn't apply inside them):
@@ -1310,6 +1311,9 @@ All invite logic is **Postgres RPCs** (`security definer`). No Edge Function is 
   - a **removed** member can't rejoin with an invite created before their removal.
 - Invalid attempts **return** a status instead of raising an error, because an exception would roll back the logged attempt and the rate limit wouldn't work.
 - `preview_invite(code)` returns only `{group_name, member_count, inviter_display_name, placeholder_name?}`. It's rate-limited in the same way.
+- **Normalisation:** upper case, no dashes or spaces, and Crockford's look-alikes `O → 0`, `I`/`L → 1`, so a misread character still matches.
+- **Already a member:** accepting returns `already_member` and doesn't use up the invite. Archived groups' invites are `invalid`. A placeholder-bound invite is always single-use.
+- The SQL below is the design sketch; the migration (`20261204000900_invites.sql`) also re-checks the use count under the row lock.
 
 ```sql
 create or replace function public.accept_invite(p_code text, p_display_name text)
@@ -1896,7 +1900,7 @@ When I pay Alice 14,000: −14,000 in Settlement, so the wallet is −14,000 and
 | Phase | Contents |
 |---|---|
 | **P0: Distribution setup** (now, before any release APK goes to testers) | **Code part (in the repo):** `applicationId` and iOS bundle ID changed to `io.github.codez47.gawa` (§12.1); hard-coded package names updated; the `google-services` Gradle plugin and `google-services.json` removed, with Firebase initialization failing gracefully. **Your part:** create the release keystore and back it up (§12.3), and build the first release APK locally. Testers uninstall the old build once and install the new one; Gawa can now be installed next to Cashew. |
-| **P1: Server** | `supabase/` migrations (§4–7) + pgTAP tests passing locally (`supabase start`, `supabase test db`), **including the server-side privacy tests (§2.4) and the exact-grants test (§5.2)**, plus a CI job that runs them. Every migration revokes, grants and enables RLS explicitly (§5.2). Frankfurt **dev** project. Keepalive workflow (§10.5). No app changes. |
+| **P1: Server** (built locally on `supabase-migration`, not yet pushed to the dev project: review the migrations first, then `supabase db push`) | `supabase/` migrations (§4–7) + pgTAP tests passing locally (`supabase start`, `supabase test db`), **including the server-side privacy tests (§2.4) and the exact-grants test (§5.2)**, plus a CI job that runs them. Every migration revokes, grants and enables RLS explicitly (§5.2). Frankfurt **dev** project. Keepalive workflow (§10.5). No app changes. |
 | **Flutter upgrade** (own branch, after P1, before P2) | Upgrade to the **latest stable Flutter ≥ 3.41.0**. Flutter < 3.41.0 is affected by **CVE-2026-27704**, a zip-slip in pub package extraction: a malicious package archive can write files outside the pub cache. Update the CI pin (`FLUTTER_VERSION` in `.github/workflows/android-build.yml`) to the same version, regenerate `pubspec.lock` with it, and fix any analyzer errors or build breakages. Merge before P2 starts, so P2 adds `supabase_flutter` on the new SDK. Local SDK, CI pin and lockfile must always match. **16 KB page size (§10.6, L10):** keep AGP ≥ 8.5.1 (already 8.11.1); `sqlite3_flutter_libs` ≥ 0.5.25 (0.5.42 resolves today and can go in earlier, see §10.6); re-check DataStore (1.1.7 via `shared_preferences_android` and Glance, already 16 KB); confirm `libVkLayer_khronos_validation.so` is still debug-only; add the `native-alignment` CI job. |
 | **P2: Foundation** | **Prerequisites first:** **(a)** add `isExcludedFromTotals(categoryPk)` = `{"0", SettlementCategory.categoryPk}`. Audit the 33 `"0"` checks (`tables.dart` ×6, `addCategoryPage.dart` ×10, `addTransactionPage.dart` ×6, `homePageLineGraph.dart` ×2, `upcomingTransactionsFunctions.dart` ×3, `selectedTransactionsAppBar.dart` ×3, `editCategoriesPage.dart`, `transactionEntries.dart`, `transactionEntryAmount.dart`). Switch **only the ones that compute spending or income totals** (budgets, home graphs, wallet summaries, category totals). Settlement stays a normal, visible, editable category; it doesn't get "0"'s balance-correction UI. Add tests for the totals. **(b)** Generate proper Drift schema snapshots for **v47–v50** (`dart run drift_dev schema dump` per version, then `schema steps`) and fix `schema_versions.dart`, which reuses `Schema46` for steps 47–50. Add migration tests. **Then:** `supabase_flutter`; config via `--dart-define-from-file`; auth (sign-in screen with the Terms / Privacy Policy line) + account pages; Drift **v51**; sync/outbox/pure services with unit tests, **including the "personal data never sent" Dart test (§2.4)**; hidden debug screen showing the cache. Old group screens are untouched. |
 | **P3: New groups** | Rebuild the group screens on the cache; invites; settle-up, forgive, undo, history; `SharedLedgerService`; SMS → split flow; category mapping. Behind the setting `useCloudGroups`, which becomes the default when P3 is done. Friends start using it. |
@@ -1934,11 +1938,11 @@ jobs:
         run: |
           curl -sSf -X POST "$SUPABASE_URL/rest/v1/rpc/keepalive" \
             -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             -H "Content-Type: application/json" \
             -d '{}' -o /dev/null
 ```
 Notes:
+- Only the `apikey` header is sent: it works with both the legacy anon JWT and the newer publishable key (`sb_publishable_…`), which isn't a JWT and mustn't be sent as a Bearer token.
 - The anon key comes from **GitHub Actions secrets** (`SUPABASE_DEV_URL`, `SUPABASE_DEV_ANON_KEY`), not the repo. It is public by design, but keeping it out of the repo keeps the rules simple.
 - **Scheduled workflows only run from the default branch (`main`)**, so this does nothing until merged there.
 - GitHub **disables scheduled workflows in public repos after 60 days without repository activity**. Re-enable it in the Actions tab if that happens.
@@ -2218,7 +2222,7 @@ select * from finish();
 rollback;
 ```
 
-More test files are needed for:
+Further test files (all in `supabase/tests/`, run by `.github/workflows/supabase-tests.yml`): `rls_membership_test.sql`, `settlements_test.sql`, `invites_test.sql`, `expense_rpcs_test.sql`, `anon_test.sql`, `sync_account_test.sql`. They cover:
 - a former member seeing only their own expenses;
 - an archived group rejecting writes;
 - a member being unable to change `role`, `status`, `archived_at`, or `currency` once the group has expenses;
@@ -2313,7 +2317,7 @@ select throws_ok($$ select public.save_expense(pg_temp.bill(
     jsonb_build_array(jsonb_build_object('member_id',(select id from me),'owed_minor',6000)),
     jsonb_build_array(jsonb_build_object('id','11110000-0000-0000-0000-000000000009','position',0,'name','Salad',
       'amount_minor',6000,'shares', jsonb_build_array(jsonb_build_object('member_id',(select id from me))))),
-    6000), null, gen_random_uuid()) $$,
+    6000), 1, gen_random_uuid()) $$,
   '22023', null, 'a personal-only item (only me, paid by me) is never accepted');
 
 -- 5. a "note" hidden inside an item is rejected by the nested allowlist
