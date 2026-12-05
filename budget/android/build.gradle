@@ -51,6 +51,25 @@ subprojects {
     }
 }
 
+// AGP 9 checks AAR metadata for every library module, not only :app: a plugin that
+// compiles against an older SDK than one of its dependencies requires fails the
+// build. flutter_plugin_android_lifecycle (a dependency of many plugins) now requires
+// 36, and several plugins still declare 33/34 (app_settings 5.x, flutter_displaymode
+// 0.6.x, file_picker 8.x, ...; the fixed releases are new major versions). Raise
+// library modules below Flutter's compileSdk to it. compileSdk only changes which
+// APIs a module compiles against, not minSdk/targetSdk or runtime behaviour.
+// Drop this when no plugin needs it.
+subprojects {
+    afterEvaluate { p ->
+        if (p.plugins.hasPlugin("com.android.library")) {
+            def flutterCompileSdk = 36   // FlutterExtension.compileSdkVersion in Flutter 3.50.1
+            if (p.android.compileSdk != null && p.android.compileSdk < flutterCompileSdk) {
+                p.android.compileSdk = flutterCompileSdk
+            }
+        }
+    }
+}
+
 rootProject.buildDir = "../build"
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
