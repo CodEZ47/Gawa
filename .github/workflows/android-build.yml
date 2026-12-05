@@ -119,7 +119,8 @@ jobs:
       - name: Configure release build
         run: flutter build apk --release --config-only
 
-      # Writes to build/app-unsigned/ (android/app/build.gradle), never build/app/.
+      # Unsigned, so AGP names it app-release-unsigned.apk: it can't be mistaken for,
+      # or overwrite, a signed app-release.apk.
       - name: Build unsigned release APK
         working-directory: budget/android
         env:
@@ -129,8 +130,11 @@ jobs:
       - name: Check 16 KB alignment (ZIP offsets and ELF segments)
         run: |
           set -euo pipefail
-          apk=build/app-unsigned/outputs/apk/release/app-release-unsigned.apk
+          apk=build/app/outputs/apk/release/app-release-unsigned.apk
           test -f "$apk" || { echo "::error::$apk not found"; exit 1; }
+          if [ -e build/app/outputs/apk/release/app-release.apk ]; then
+            echo "::error::the unsigned build produced app-release.apk, the signed release's name"; exit 1
+          fi
 
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "zipalign from $bt"

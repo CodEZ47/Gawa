@@ -6,12 +6,11 @@ plugins {
 
 // CI's native-alignment job sets GAWA_UNSIGNED_RELEASE=true to build an unsigned
 // release APK (docs/supabase-design.md, §10.6); CI never has the release key.
-// That build goes to build/app-unsigned/ instead of build/app/, so it never
-// overwrites or sits beside the signed release (build/app/outputs/.../app-release.apk).
+// AGP names an unsigned APK app-release-unsigned.apk, so it never overwrites the
+// signed app-release.apk (both in build/app/outputs/apk/release/). Keep the normal
+// build directory: AGP extracts its default ProGuard files into it, and moving the
+// app module's build dir breaks R8 on a clean checkout.
 def unsignedRelease = System.getenv("GAWA_UNSIGNED_RELEASE") == "true"
-if (unsignedRelease) {
-    layout.buildDirectory = rootProject.layout.buildDirectory.dir("app-unsigned")
-}
 
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('key.properties')
