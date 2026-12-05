@@ -23,34 +23,6 @@ subprojects { subproject ->
     }
 }
 
-// home_widget 0.8.1 depends on "androidx.glance:glance-appwidget:1.+". That floating
-// version now resolves to 1.3.0-alpha02, which needs compileSdk 37 and AGP 9.1, so
-// every fresh build fails. Pin the newest stable release that fits this toolchain
-// (1.2.0: compileSdk >= 35, AGP >= 8.6). Revisit when Flutter/AGP are upgraded.
-subprojects {
-    configurations.configureEach {
-        resolutionStrategy.force "androidx.glance:glance-appwidget:1.2.0"
-    }
-}
-
-// home_widget 0.8.1 also depends on "androidx.work:work-runtime-ktx:2.+", which now
-// resolves to a WorkManager built for JVM 11, while the plugin compiles for JVM 1.8
-// ("Cannot inline bytecode built with JVM target 11 into ... 1.8"). Compile that one
-// plugin for JVM 17, the same target as :app. Java and Kotlin targets must match.
-subprojects {
-    afterEvaluate { p ->
-        if (p.name == "home_widget") {
-            p.android.compileOptions {
-                sourceCompatibility JavaVersion.VERSION_17
-                targetCompatibility JavaVersion.VERSION_17
-            }
-            p.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-                compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-            }
-        }
-    }
-}
-
 // AGP 9 checks AAR metadata for every library module, not only :app: a plugin that
 // compiles against an older SDK than one of its dependencies requires fails the
 // build. flutter_plugin_android_lifecycle (a dependency of many plugins) now requires
