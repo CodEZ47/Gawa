@@ -69,6 +69,9 @@ jobs:
       - name: flutter analyze (errors only)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
 
+      - name: flutter test
+        run: flutter test
+
       - name: flutter build apk --debug
         run: flutter build apk --debug
 
