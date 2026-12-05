@@ -33,6 +33,7 @@
     </intent>
   </queries>
     <application
+        android:name=".GawaApplication"
         android:requestLegacyExternalStorage="true"
         android:label="Gawa"
         android:icon="@mipmap/ic_launcher">

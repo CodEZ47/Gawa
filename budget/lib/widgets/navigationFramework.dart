@@ -73,6 +73,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lazy_indexed_stack/flutter_lazy_indexed_stack.dart';
 import 'package:googleapis/drive/v3.dart';
 import 'package:provider/provider.dart';
+import 'package:budget/struct/startupSteps.dart';
 // import 'package:feature_discovery/feature_discovery.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -377,8 +378,7 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
         key: upcomingOverdueTransactionsStateKey,
         overdueTransactions: null), //16
     CreditDebtTransactions(key: creditDebtTransactionsKey, isCredit: null), //17
-    GroupsListPage(
-        key: groupsListPageStateKey, enableBackButton: false), //18
+    GroupsListPage(key: groupsListPageStateKey, enableBackButton: false), //18
   ];
 
   late int currentPage = widget.widthSideNavigationBar <= 0
@@ -418,41 +418,60 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
       bool isDatabaseCorruptedPopupShown = openDatabaseCorruptedPopup(context);
       if (isDatabaseCorruptedPopupShown) return;
 
-      await initializeNotificationsPlatform();
+      // Each step runs through runOptionalStartupStep: one that throws is logged
+      // and the rest still run (before, a throw silently skipped everything after
+      // it, including marking subscriptions paid and scheduling reminders).
+      await runOptionalStartupStep(
+          'notification permission', initializeNotificationsPlatform);
 
-      bool isChangelogShown = showChangelog(context);
+      bool isChangelogShown = false;
       bool isRatingPopupShown = false;
-      if (isChangelogShown == false) {
-        isRatingPopupShown = openRatingPopupCheck(context);
-      }
+      await runOptionalStartupStep('changelog and rating popups', () {
+        isChangelogShown = showChangelog(context);
+        if (isChangelogShown == false) {
+          isRatingPopupShown = openRatingPopupCheck(context);
+        }
+      });
 
-      await setDailyNotifications(context);
-      await initializeDefaultDatabase();
-      runNotificationPayLoads(context);
-      runQuickActionsPayLoads(context);
-      initializeLocalizedMonthNames();
+      await runOptionalStartupStep(
+          'daily reminders', () => setDailyNotifications(context));
+      await runOptionalStartupStep(
+          'default database entries', initializeDefaultDatabase);
+      await runOptionalStartupStep('notification and quick action payloads',
+          () {
+        runNotificationPayLoads(context);
+        runQuickActionsPayLoads(context);
+      });
+      await runOptionalStartupStep(
+          'localized month names', initializeLocalizedMonthNames);
 
       if (entireAppLoaded == false) {
-        await runAllCloudFunctions(context);
+        await runOptionalStartupStep('cloud sync and exchange rates',
+            () => runAllCloudFunctions(context));
       }
 
       // Do this after cloud functions attempt (i.e. if user is not signed in we can show it)
       if (isRatingPopupShown == false && isChangelogShown == false) {
-        openBackupReminderPopupCheck(context);
+        await runOptionalStartupStep(
+            'backup reminder', () => openBackupReminderPopupCheck(context));
       }
 
       // Mark subscriptions as paid AFTER syncing with cloud
       // Maybe another device already marked them as paid
-      await markSubscriptionsAsPaid(context);
-      await markUpcomingAsPaid();
+      await runOptionalStartupStep(
+          'mark subscriptions paid', () => markSubscriptionsAsPaid(context));
+      await runOptionalStartupStep('mark upcoming paid', markUpcomingAsPaid);
 
       // Should do this after syncing and after the subscriptions/upcoming transactions auto paid for
       // The upcoming transactions may have been modified after a sync
-      await setUpcomingNotifications(context);
+      await runOptionalStartupStep('upcoming transaction reminders',
+          () => setUpcomingNotifications(context));
 
-      await database.deleteWanderingTransactions();
-      await database.deleteWanderingTitles();
-      await database.fixDuplicateAssociatedTitles();
+      await runOptionalStartupStep('database cleanup', () async {
+        await database.deleteWanderingTransactions();
+        await database.deleteWanderingTitles();
+        await database.fixDuplicateAssociatedTitles();
+      });
 
       entireAppLoaded = true;
 
