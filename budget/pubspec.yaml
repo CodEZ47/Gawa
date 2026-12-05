@@ -39,6 +39,7 @@ dependencies:
   share_plus: ^10.0.0
   google_sign_in: ^6.3.0
   googleapis: ^13.1.0
+  http: ^1.6.0   # imported directly (lib/struct/currencyFunctions.dart, accountAndBackup.dart, importCSV.dart)
   universal_html: ^2.2.4
   flutter_charset_detector: ^5.0.0
   # Official package; the old git fork used Flutter v1 embedding (removed in current Flutter).
