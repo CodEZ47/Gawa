@@ -30,6 +30,7 @@ import 'package:budget/widgets/navigationFramework.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:budget/widgets/restartApp.dart';
 import 'package:budget/widgets/startupErrorScreen.dart';
+import 'package:budget/struct/startupSteps.dart';
 import 'package:budget/struct/app_file_logger.dart';
 import 'package:budget/struct/customDelayedCurve.dart';
 import 'package:flutter/foundation.dart';
@@ -86,40 +87,51 @@ void main() async {
   });
 }
 
-/// Everything that must finish before the app can be shown. If any step throws,
-/// [main] shows [StartupErrorApp] instead.
+/// Everything that runs before the app is shown.
+///
+/// Required steps (translations, preferences, database, currencies, settings)
+/// throw on failure and [main] shows [StartupErrorApp]. Optional ones run through
+/// [runOptionalStartupStep]: a failure is logged and the app starts without that
+/// feature.
 Future<void> _initializeApp() async {
-  await AppFileLogger.instance.init();
-  if (AppFileLogger.instance.enabled) {
-    FlutterError.onError = (FlutterErrorDetails details) {
-      AppFileLogger.instance.writeLine(
-        'FlutterError: ${details.exceptionAsString()}',
-      );
-      if (details.stack != null) {
-        AppFileLogger.instance.writeLine(details.stack.toString());
-      }
-      FlutterError.presentError(details);
-    };
-    PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-      AppFileLogger.instance.writeLine('PlatformDispatcher: $error\n$stack');
-      return false;
-    };
-  }
+  await runOptionalStartupStep('file logger', _initializeFileLogger);
+
+  // Required.
   await EasyLocalization.ensureInitialized();
   sharedPreferences = await SharedPreferences.getInstance();
   database = await constructDb('db');
-  notificationPayload = await initializeNotifications();
+
+  // Optional: without it there are no local notifications until the next start.
+  notificationPayload = null;
+  await runOptionalStartupStep('notifications', () async {
+    notificationPayload = await initializeNotifications();
+  });
   entireAppLoaded = false;
+
+  // Required: amounts and settings depend on the currency list.
   await loadCurrencyJSON();
-  await loadLanguageNamesJSON();
+  // Optional: only the language picker's display names; it falls back to codes.
+  await runOptionalStartupStep('language names', loadLanguageNamesJSON);
+  // Required.
   await initializeSettings();
-  await SmsService.instance.initializeAfterSettingsReady();
-  tz.initializeTimeZones();
-  final timezoneInfo = await FlutterTimezone.getLocalTimezone();
-  tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
+
+  await runOptionalStartupStep(
+      'SMS service', SmsService.instance.initializeAfterSettingsReady);
+
+  // Optional, but tz.local must be set (it's `late`): reminders are scheduled
+  // with it. If the device timezone can't be read, they fall back to UTC.
+  tz.setLocalLocation(tz.UTC);
+  await runOptionalStartupStep('timezone', () async {
+    tz.initializeTimeZones();
+    final timezoneInfo = await FlutterTimezone.getLocalTimezone();
+    tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
+  });
+
   iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
       .compareTo((b.mostLikelyCategoryName ?? b.icon)));
+  // Not awaited; catches its own errors.
   setHighRefreshRate();
+
   if (kLegacyFirebaseSyncEnabled &&
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android) {
@@ -145,6 +157,25 @@ Future<void> _initializeApp() async {
     }());
   } else {
     debugPrint('[GawaSync] legacy Firebase sync disabled; groups are offline');
+  }
+}
+
+Future<void> _initializeFileLogger() async {
+  await AppFileLogger.instance.init();
+  if (AppFileLogger.instance.enabled) {
+    FlutterError.onError = (FlutterErrorDetails details) {
+      AppFileLogger.instance.writeLine(
+        'FlutterError: ${details.exceptionAsString()}',
+      );
+      if (details.stack != null) {
+        AppFileLogger.instance.writeLine(details.stack.toString());
+      }
+      FlutterError.presentError(details);
+    };
+    PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+      AppFileLogger.instance.writeLine('PlatformDispatcher: $error\n$stack');
+      return false;
+    };
   }
 }
 
