@@ -61,7 +61,7 @@ dependencies:
   transparent_image: ^2.0.0
   pausable_timer: ^3.1.0+3
   animated_fractionally_sized_box: ^2.0.1
-  flutter_local_notifications: ^17.2.1+1
+  flutter_local_notifications: ^23.0.4
   system_theme: ^3.2.0
   recaptcha_enterprise_flutter: ^18.5.1
   sliver_tools: ^0.2.12
