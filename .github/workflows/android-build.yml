@@ -116,6 +116,7 @@ jobs:
       - name: Configure release build
         run: flutter build apk --release --config-only
 
+      # Writes to build/app-unsigned/ (android/app/build.gradle), never build/app/.
       - name: Build unsigned release APK
         working-directory: budget/android
         env:
@@ -125,7 +126,7 @@ jobs:
       - name: Check 16 KB alignment (ZIP offsets and ELF segments)
         run: |
           set -euo pipefail
-          apk=build/app/outputs/apk/release/app-release-unsigned.apk
+          apk=build/app-unsigned/outputs/apk/release/app-release-unsigned.apk
           test -f "$apk" || { echo "::error::$apk not found"; exit 1; }
 
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)

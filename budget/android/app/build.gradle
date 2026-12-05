@@ -4,6 +4,15 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// CI's native-alignment job sets GAWA_UNSIGNED_RELEASE=true to build an unsigned
+// release APK (docs/supabase-design.md, §10.6); CI never has the release key.
+// That build goes to build/app-unsigned/ instead of build/app/, so it never
+// overwrites or sits beside the signed release (build/app/outputs/.../app-release.apk).
+def unsignedRelease = System.getenv("GAWA_UNSIGNED_RELEASE") == "true"
+if (unsignedRelease) {
+    layout.buildDirectory = rootProject.layout.buildDirectory.dir("app-unsigned")
+}
+
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('key.properties')
 if (keystorePropertiesFile.exists()) {
@@ -14,7 +23,9 @@ android {
     // The Kotlin/Java package (namespace) stays com.budget.tracker_app: it's only
     // the code's package. The installed app's identity is applicationId below.
     namespace "com.budget.tracker_app"
-    compileSdk flutter.compileSdkVersion
+    // At least 37: flutter_local_notifications 23 (androidx.core 1.19) requires it;
+    // Flutter 3.50.1 defaults to 36. Matches the library floor in ../build.gradle.
+    compileSdk Math.max(flutter.compileSdkVersion, 37)
     ndkVersion flutter.ndkVersion
 
     compileOptions {
@@ -60,10 +71,9 @@ android {
 
     buildTypes {
         release {
-            // CI's native-alignment job sets GAWA_UNSIGNED_RELEASE=true to build an
-            // unsigned release APK (docs/supabase-design.md, §10.6); CI never has the
-            // release key. Without it, a release build still needs key.properties.
-            signingConfig System.getenv("GAWA_UNSIGNED_RELEASE") == "true" ? null : signingConfigs.release
+            // Unsigned only for CI's alignment check (see unsignedRelease above).
+            // Otherwise a release build needs key.properties.
+            signingConfig unsignedRelease ? null : signingConfigs.release
         }
     }
 }
