@@ -27,10 +27,12 @@ const Set<String> kAllowedRpcs = {
 };
 
 /// The only direct table writes: adding and renaming a placeholder member
-/// (RLS: members may add placeholders, §5.4). Everything else is an RPC.
+/// (RLS: members may add placeholders, §5.4), and an admin's group settings
+/// (RLS groups_update + the column grant). Everything else is an RPC.
 const Set<String> kAllowedTableWrites = {
   'group_members.insert(id, group_id, display_name)',
   'group_members.update(display_name)',
+  'groups.update(name, simplify_debts)',
 };
 
 /// A server or network error. [code] is the Postgres error code when the
@@ -80,6 +82,11 @@ abstract class SupabaseGateway {
   });
 
   Future<void> renameMember({required String id, required String displayName});
+
+  /// An admin's group settings: the name and "simplify debts" (§6.3). Throws
+  /// GatewayException 42501 when nothing was updated (not an admin).
+  Future<void> updateGroup(
+      {required String id, String? name, bool? simplifyDebts});
 
   /// Realtime as a ping only (§8.2): [onPing] runs when activity is added in
   /// one of [groupIds]. The payload is never read.

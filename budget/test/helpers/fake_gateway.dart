@@ -54,6 +54,17 @@ class FakeGateway implements SupabaseGateway {
   }
 
   @override
+  Future<void> updateGroup(
+      {required String id, String? name, bool? simplifyDebts}) async {
+    calls.add(GatewayCall('groups.update', {
+      'id': id,
+      if (name != null) 'name': name,
+      if (simplifyDebts != null) 'simplify_debts': simplifyDebts,
+    }));
+    handler?.call('groups.update', {});
+  }
+
+  @override
   GatewaySubscription subscribeToActivity(
       List<String> groupIds, void Function() onPing) {
     calls.add(GatewayCall('realtime.activity', {'group_ids': groupIds}));

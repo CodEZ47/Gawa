@@ -1633,5 +1633,9 @@
   "cg-linked-hidden": "{count} shared transactions were hidden from your ledger (not deleted for the group).",
   "cg-categories-for-groups": "Categories for group expenses",
   "cg-categories-explainer": "Your share of a group expense is recorded under one of your own categories. Choose which, for each kind of group expense. Only on this phone.",
-  "cg-group-expenses-category": "Group expenses"
+  "cg-group-expenses-category": "Group expenses",
+  "cg-group-settings": "Group settings",
+  "cg-group-name": "Group name",
+  "cg-simplify-debts": "Simplify debts",
+  "cg-simplify-debts-description": "Settle up with fewer payments: someone may pay a person they didn't share an expense with. Balances don't change."
 }

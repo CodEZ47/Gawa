@@ -48,6 +48,22 @@ class SupabaseClientGateway implements SupabaseGateway {
           .update({'display_name': displayName}).eq('id', id));
 
   @override
+  Future<void> updateGroup(
+      {required String id, String? name, bool? simplifyDebts}) async {
+    final Map<String, dynamic> changes = {
+      if (name != null) 'name': name,
+      if (simplifyDebts != null) 'simplify_debts': simplifyDebts,
+    };
+    if (changes.isEmpty) return;
+    final List<dynamic> rows = await _guard(
+        () => _client.from('groups').update(changes).eq('id', id).select('id'));
+    if (rows.isEmpty) {
+      // RLS hides the row from non-admins and archived groups.
+      throw const GatewayException('not allowed', code: '42501');
+    }
+  }
+
+  @override
   GatewaySubscription subscribeToActivity(
       List<String> groupIds, void Function() onPing) {
     final RealtimeChannel channel = _client.channel('gawa-activity');

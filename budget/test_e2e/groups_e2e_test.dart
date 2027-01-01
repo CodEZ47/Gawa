@@ -85,6 +85,15 @@ class NetworkGateway implements SupabaseGateway {
       _call('group_members.update', {'id': id, 'display_name': displayName},
           () => real.renameMember(id: id, displayName: displayName));
 
+  @override
+  Future<void> updateGroup(
+          {required String id, String? name, bool? simplifyDebts}) =>
+      _call(
+          'groups.update',
+          {'id': id, 'name': name, 'simplify_debts': simplifyDebts},
+          () => real.updateGroup(
+              id: id, name: name, simplifyDebts: simplifyDebts));
+
   // Realtime is only a ping (§8.2); the tests sync explicitly instead.
   @override
   GatewaySubscription subscribeToActivity(
@@ -179,10 +188,21 @@ void main() {
   late String dinnerId;
   late String groceriesId;
 
+  /// Syncs every phone; fails with the server's reason if a change was
+  /// refused or conflicted (status failed / conflict).
   Future<void> syncAll() async {
     for (final p in [a, b, c]) {
       await p.syncNow();
     }
+    final List<String> problems = [];
+    for (final p in [a, b, c]) {
+      for (final row in await p.db.select(p.db.syncOutbox).get()) {
+        if (row.status == 'failed' || row.status == 'conflict') {
+          problems.add('${p.name}: ${row.op} ${row.status}: ${row.lastError}');
+        }
+      }
+    }
+    expect(problems, isEmpty, reason: 'refused changes');
   }
 
   setUpAll(() async {
@@ -248,6 +268,24 @@ void main() {
       expect((await a.group(groupId)).activeMembers, hasLength(3));
     });
 
+    test('group settings: an admin renames and turns off simplify', () async {
+      await a.repo
+          .updateGroupSettings(groupId, name: 'Flat 4B', simplifyDebts: false);
+      await syncAll();
+      for (final p in [a, b, c]) {
+        final g = (await p.group(groupId)).group;
+        expect(g.name, 'Flat 4B', reason: p.name);
+        expect(g.simplifyDebts, isFalse, reason: p.name);
+      }
+      // A member can't.
+      await expectLater(b.repo.updateGroupSettings(groupId, name: 'Mine'),
+          throwsA(isA<GroupActionException>()));
+      await a.repo.updateGroupSettings(groupId, simplifyDebts: true);
+      await syncAll();
+      expect((await b.group(groupId)).group.simplifyDebts, isTrue);
+      expect((await b.group(groupId)).group.name, 'Flat 4B');
+    });
+
     test('a whole-bill expense reaches everyone; ledgers add up', () async {
       final e = a.editor(await a.group(groupId), 9000, 'Dinner');
       dinnerId = e.id;
@@ -300,8 +338,8 @@ void main() {
       expect(sentByA, isNot(contains(canary)));
       expect(sentByA, isNot(contains('$canaryAmount')));
       // What the server gives Bob doesn't either.
-      final raw = await b.net.real
-          .rpc('sync_pull_group', {'p_group_id': groupId, 'p_since': null});
+      final raw = await b.net.real.rpc('sync_pull_group',
+          {'p_group_id': groupId, 'p_after': null, 'p_limit': 500});
       expect(jsonEncode(raw), isNot(contains(canary)));
       final onB = (await b.group(groupId))
           .expenses

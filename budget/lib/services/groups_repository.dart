@@ -664,6 +664,27 @@ class GroupsRepository {
     await _refresh(groupId);
   }
 
+  /// Group settings (admins, online): the name and "simplify debts".
+  Future<void> updateGroupSettings(String groupId,
+      {String? name, bool? simplifyDebts}) async {
+    final String? trimmed = name?.trim();
+    if (trimmed != null && (trimmed.isEmpty || trimmed.length > 60)) {
+      throw const GroupActionException('Use a name of 1 to 60 characters.');
+    }
+    try {
+      await _gateway.updateGroup(
+          id: groupId, name: trimmed, simplifyDebts: simplifyDebts);
+    } on GatewayException catch (e) {
+      if (e.network) {
+        throw const GroupActionException(
+            'No connection. This needs the internet.',
+            offline: true);
+      }
+      throw GroupActionException(friendlyError(e));
+    }
+    await _refresh(groupId);
+  }
+
   Future<void> setArchived(String groupId, bool archived) async {
     await _online(archived ? 'archive_group' : 'unarchive_group',
         {'p_group_id': groupId});

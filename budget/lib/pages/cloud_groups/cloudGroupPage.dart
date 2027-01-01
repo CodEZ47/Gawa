@@ -11,6 +11,7 @@ import 'package:budget/pages/cloud_groups/expenseDetailPage.dart';
 import 'package:budget/pages/cloud_groups/groupActivityPage.dart';
 import 'package:budget/pages/cloud_groups/groupBalancesPage.dart';
 import 'package:budget/pages/cloud_groups/groupMembersPage.dart';
+import 'package:budget/pages/cloud_groups/groupSettingsPage.dart';
 import 'package:budget/pages/cloud_groups/settleUpSheet.dart';
 import 'package:budget/services/groups_repository.dart';
 import 'package:budget/widgets/button.dart';
@@ -48,6 +49,14 @@ class CloudGroupPage extends StatelessWidget {
                     onPressed: () =>
                         pushRoute(context, GroupMembersPage(groupId: groupId)),
                   ),
+                  if (v.isAdmin && v.canWrite)
+                    IconButton(
+                      tooltip: "cg-group-settings".tr(),
+                      icon: Icon(icon(
+                          Icons.settings_rounded, Icons.settings_outlined)),
+                      onPressed: () => pushRoute(
+                          context, GroupSettingsPage(groupId: groupId)),
+                    ),
                   IconButton(
                     tooltip: "cg-activity".tr(),
                     icon: Icon(
