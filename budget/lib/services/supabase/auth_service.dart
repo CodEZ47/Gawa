@@ -183,6 +183,26 @@ class GawaAuthService {
     }
   }
 
+  /// The signed-in user's own `profiles.display_name`, which the server
+  /// creates with the account (§3.3). Reading it goes through the session,
+  /// the grants and RLS, so it also shows sign-in worked end to end.
+  /// Null when offline or not signed in.
+  Future<String?> fetchMyDisplayName() async {
+    final String? userId = state.value.userId;
+    if (!state.value.isSignedIn || userId == null) return null;
+    try {
+      final Map<String, dynamic>? row = await _client
+          .from('profiles')
+          .select('display_name')
+          .eq('id', userId)
+          .maybeSingle();
+      return row?['display_name'] as String?;
+    } catch (error) {
+      debugPrint('[GawaAuth] profile read failed: ${error.runtimeType}');
+      return null;
+    }
+  }
+
   /// Signs out of Gawa on this device. Personal data is untouched. Works
   /// offline: the session is removed locally first.
   Future<void> signOut() async {

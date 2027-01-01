@@ -26,6 +26,7 @@ import 'package:budget/struct/initializeNotifications.dart';
 import 'package:budget/firebase_options.dart';
 import 'package:budget/services/firestore_sync_service.dart';
 import 'package:budget/services/sms_service.dart';
+import 'package:budget/services/supabase/auth_service.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:budget/widgets/restartApp.dart';
@@ -126,6 +127,11 @@ Future<void> _initializeApp() async {
     final timezoneInfo = await FlutterTimezone.getLocalTimezone();
     tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
   });
+
+  // Optional and not awaited: Gawa accounts (Supabase) start in the background,
+  // so a slow or missing network never delays startup. Personal use needs no
+  // account. Catches its own errors.
+  unawaited(GawaAuthService.instance.initialize());
 
   iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
       .compareTo((b.mostLikelyCategoryName ?? b.icon)));
