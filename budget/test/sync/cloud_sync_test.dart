@@ -130,7 +130,36 @@ void main() {
     expect(gateway.calls.last.name, 'realtime.activity');
   });
 
-  test('an older or equal version never overwrites the cache', () async {
+  test('after my own push, the pull still brings what the server added',
+      () async {
+    gateway.handler = (_, __) => {
+          ...emptyPage(),
+          'groups': [groupJson()],
+          'expenses': [expense('e1', version: 3, title: 'Mine')],
+        };
+    await sync.sync();
+    // The outbox stamped version 4 on my copy after "Restore this version";
+    // the server's version 4 has the restored title and a new revision.
+    await (db.update(db.cloudExpenses)..where((t) => t.id.equals('e1')))
+        .write(const CloudExpensesCompanion(version: Value(4)));
+    gateway.handler = (_, __) => {
+          ...emptyPage(),
+          'expenses': [
+            {
+              ...expense('e1', version: 4, title: 'Restored'),
+              'revisions': [
+                {'id': 7, 'version': 3, 'replaced_by': 'user-1'}
+              ],
+            }
+          ],
+        };
+    await sync.sync();
+    final row = await db.select(db.cloudExpenses).getSingle();
+    expect(row.title, 'Restored');
+    expect(row.revisionsJson, contains('"version":3'));
+  });
+
+  test('an older version never overwrites the cache', () async {
     gateway.handler = (_, __) => {
           ...emptyPage(),
           'groups': [groupJson()],

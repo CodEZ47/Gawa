@@ -207,6 +207,34 @@ void main() {
     expect(problems, isEmpty, reason: 'refused changes');
   }
 
+  /// What a phone's cache says about the group, to compare across phones.
+  Future<String> snapshot(Phone p) async {
+    final v = await p.group(groupId);
+    final lines = <String>[
+      for (final e in [
+        ...v.expenses
+      ]..sort((x, y) => x.expense.id.compareTo(y.expense.id)))
+        '${e.expense.title} v${e.expense.version} ${e.expense.amountMinor}'
+            '${e.expense.deletedAt == null ? '' : ' deleted'}'
+            ' paid${e.payers} owed${e.shares}',
+      for (final s in [...v.settlements]..sort((x, y) => x.id.compareTo(y.id)))
+        '${s.kind} ${s.fromMemberId}->${s.toMemberId} ${s.amountMinor}'
+            '${s.deletedAt == null ? '' : ' deleted'}',
+      'nets ${Map.fromEntries(v.nets.entries.toList()..sort((x, y) => x.key.compareTo(y.key)))}',
+    ];
+    return lines.join('\n');
+  }
+
+  /// Every phone still in the group sees the same expenses, settlements
+  /// and balances.
+  Future<void> expectSame(List<Phone> phones) async {
+    final String first = await snapshot(phones.first);
+    for (final p in phones.skip(1)) {
+      expect(await snapshot(p), first,
+          reason: '${p.name} vs ${phones.first.name}');
+    }
+  }
+
   setUpAll(() async {
     if (skip != false) return;
     for (final p in [a, b, c]) {
@@ -306,6 +334,7 @@ void main() {
       expect(await a.spending(), 3000);
       expect(await b.cash(), 0, reason: 'Bob paid nothing yet');
       expect(await b.spending(), 3000);
+      await expectSame([a, b, c]);
     });
 
     test('itemized: a personal item never reaches the server or the others',
@@ -384,6 +413,7 @@ void main() {
       expect(onB.expense.amountMinor, built.payload.amountMinor);
       expect(onB.items.map((i) => i.kind), containsAll(['item', 'tax']));
       expect(a.net.sent.join('\n'), isNot(contains(canary)));
+      await expectSame([a, b, c]);
       expect(await a.cash(), -9000 - 3000 - canaryAmount - 900,
           reason: 'the whole bill, tax included');
     });
@@ -411,6 +441,7 @@ void main() {
               .deletedAt,
           isNull);
       expect(await b.spending(), bobSpent);
+      await expectSame([a, b, c]);
     });
 
     test('history: restore an earlier version', () async {
@@ -460,6 +491,7 @@ void main() {
     });
 
     test('Bob settles up with Alice', () async {
+      await expectSame([a, b, c]);
       final vb = await b.group(groupId);
       final aliceId = (await a.group(groupId)).myId!;
       final owes = -vb.nets[vb.myId]!;
@@ -478,6 +510,7 @@ void main() {
     });
 
     test('Alice forgives part of what Carol owes', () async {
+      await expectSame([a, b, c]);
       final va = await a.group(groupId);
       final before = va.nets[granId]!;
       expect(before, lessThan(0));

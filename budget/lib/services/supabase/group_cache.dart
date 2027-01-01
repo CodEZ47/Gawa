@@ -89,6 +89,11 @@ class GroupCache {
     return membershipGroups;
   }
 
+// A server copy at the SAME version as the cache is applied too: after my own
+// push the outbox stamps the new version on my local copy, and only the pull
+// brings what the server added (revisions, a reverted expense's content).
+// Rows with a pending local change are still skipped.
+
   Future<void> _upsertGroup(Map<String, dynamic> g, Set<String> pending) async {
     final String id = g['id'] as String;
     if (pending.contains(id)) return;
@@ -96,7 +101,7 @@ class GroupCache {
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
     final int version = _int(g['version']);
-    if (cached != null && cached.version >= version) return;
+    if (cached != null && cached.version > version) return;
     await db.into(db.cloudGroups).insertOnConflictUpdate(CloudGroupsCompanion(
           id: Value(id),
           name: Value(g['name'] as String),
@@ -121,7 +126,7 @@ class GroupCache {
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
     final int version = _int(m['version']);
-    if (cached != null && cached.version >= version) return;
+    if (cached != null && cached.version > version) return;
     await db
         .into(db.cloudGroupMembers)
         .insertOnConflictUpdate(CloudGroupMembersCompanion.insert(
@@ -147,7 +152,7 @@ class GroupCache {
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
     final int version = _int(e['version']);
-    if (!force && cached != null && cached.version >= version) return;
+    if (!force && cached != null && cached.version > version) return;
     await db.transaction(() async {
       await db.into(db.cloudExpenses).insertOnConflictUpdate(
             CloudExpensesCompanion.insert(
@@ -256,7 +261,7 @@ class GroupCache {
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
     final int version = _int(s['version']);
-    if (!force && cached != null && cached.version >= version) return;
+    if (!force && cached != null && cached.version > version) return;
     await db.into(db.cloudSettlements).insertOnConflictUpdate(
           CloudSettlementsCompanion.insert(
             id: id,
