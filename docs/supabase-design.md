@@ -4,7 +4,9 @@ Status: **approved decisions incorporated (rev. 3). Backend is final: Supabase, 
 Scope: replace the Firestore group sync with Supabase, change the shared-expense model to work like Splitwise, and define how Gawa is distributed and signed.
 Read first: [`SECURITY_NOTES.md`](../SECURITY_NOTES.md). Its rules are requirements for this design.
 
-**Product context.** Today Gawa is used by a small group of friends, with APKs shared directly. It is designed as a product that can launch publicly on the Play Store with real users. Nothing below is simplified for the friends phase. Anything that only has to be finished before a public launch is marked **🚫 LAUNCH BLOCKER** and collected in §13.
+**Product context.** Gawa is used by a small group of friends, with APKs shared directly.
+
+> **Scope (decided 2027-01-01): friends-only, no public launch.** Phases P2, P3 and P4 are built; **P5 (launch readiness) and every 🚫 LAUNCH BLOCKER (§13) are out of scope** and kept only for reference. Sign-in is **Google only** (no email codes). **gawa-dev is the only Supabase project** (no separate prod project); release APKs are built with `--dart-define-from-file=.env` pointing at it. Where the text below says otherwise, this note wins.
 
 ---
 
@@ -186,7 +188,7 @@ Supabase Auth replaces device-hash identity. `auth.users.id` (a UUID) is the per
 
 ### 3.1 Sign-in methods (decided)
 
-**Google sign-in (main) + email one-time code (fallback).** Phone/SMS codes may come later if there's budget: they need a paid SMS provider and SMS-pumping protection.
+**Google sign-in only** (the email one-time-code fallback was dropped with the friends-only scope; the row below is kept for reference). Phone/SMS codes may come later if there's budget: they need a paid SMS provider and SMS-pumping protection.
 
 | Method | What's needed |
 |---|---|
@@ -1960,7 +1962,7 @@ When I pay Alice 14,000: −14,000 in Settlement, so the wallet is −14,000 and
 | **P2: Foundation** | **Prerequisites first:** **(a)** add `isExcludedFromTotals(categoryPk)` = `{"0", SettlementCategory.categoryPk}`. Audit the 33 `"0"` checks (`tables.dart` ×6, `addCategoryPage.dart` ×10, `addTransactionPage.dart` ×6, `homePageLineGraph.dart` ×2, `upcomingTransactionsFunctions.dart` ×3, `selectedTransactionsAppBar.dart` ×3, `editCategoriesPage.dart`, `transactionEntries.dart`, `transactionEntryAmount.dart`). Switch **only the ones that compute spending or income totals** (budgets, home graphs, wallet summaries, category totals). Settlement stays a normal, visible, editable category; it doesn't get "0"'s balance-correction UI. Add tests for the totals. **(b)** Generate proper Drift schema snapshots for **v47–v50** (`dart run drift_dev schema dump` per version, then `schema steps`) and fix `schema_versions.dart`, which reuses `Schema46` for steps 47–50. Add migration tests. **Then:** `supabase_flutter`; config via `--dart-define-from-file`; auth (sign-in screen with the Terms / Privacy Policy line) + account pages; Drift **v51**; sync/outbox/pure services with unit tests, **including the "personal data never sent" Dart test (§2.4)**; hidden debug screen showing the cache. **`sync_pull` / `sync_pull_group` paging** for every entity, built with the sync client (§8.2, L11). **End-to-end account-deletion test** with a real sign-in against gawa-dev (§11.3): delete through the Edge Function; check the auth user and profile are gone, groups are handed over or archived, memberships read "Deleted user", the user's invites are revoked; that a retry after success still answers `deleted`; that a request with no token, the anon key, or another user's id in the body or query can't delete anyone else. Old group screens are untouched. |
 | **P3: New groups** | Rebuild the group screens on the cache; invites; settle-up, forgive, undo, history; `SharedLedgerService`; SMS → split flow; category mapping. Behind the setting `useCloudGroups`, which becomes the default when P3 is done. Friends start using it. |
 | **P4: Remove Firebase & legacy** | Everything in §10.1; legacy export + schema **52**; account deletion finished. |
-| **P5: Launch readiness** | Clear every item in §13; Play Console setup (§12.6). |
+| **P5: Launch readiness** — **skipped** (friends-only scope) | Clear every item in §13; Play Console setup (§12.6). |
 
 ### 10.5 Development keepalive (development only; delete it on the paid plan)
 
@@ -2096,7 +2098,7 @@ Everything else on the list is already compliant, and needs re-checking after th
 - [ ] The app contains **only** `SUPABASE_URL` and the **anon** key. RLS is the protection.
 - [ ] **`service_role` is never** in the app, `.env`, the repo, CI logs, or screenshots. If server code ever needs it, it goes in Edge Function secrets.
 - [ ] Config: `flutter run --dart-define-from-file=.env` and `flutter build apk --release --dart-define-from-file=.env.prod`, run from `budget/`. Both files are gitignored; `.env.example` documents them. Values are compiled into the APK, which is fine for the URL and anon key and never acceptable for anything secret. Check that the installed Flutter accepts a `.env` file for this flag; otherwise use a gitignored JSON file.
-- [ ] Separate **dev** and **prod** projects with separate keys. Release APKs for friends use **dev** until the prod project exists.
+- [x] ~~Separate **dev** and **prod** projects~~: friends-only scope, **gawa-dev is the only project**; release APKs use it.
 
 ### 11.2 Database
 - [ ] RLS enabled on every table in the migration that creates it; Supabase Security Advisor shows no warnings except the expected "authenticated can execute SECURITY DEFINER" ones for our reviewed RPCs and helpers (§5.2); the drift check (`supabase/checks/api_privileges.sql`) returns only `ok` rows against the project.
@@ -2518,6 +2520,8 @@ The goal is that testers who sideloaded release APKs can **update through the Pl
 ---
 
 ## 13. Launch blockers (🚫 must be done before a public Play Store launch)
+
+> Out of scope (friends-only, see the note at the top). Kept for reference in case Gawa is ever launched publicly.
 
 | # | Blocker | Notes |
 |---|---|---|
