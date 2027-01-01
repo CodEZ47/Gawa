@@ -114,6 +114,7 @@ flutter_icons:
 
 dev_dependencies:
   drift_dev: ^2.14.0
+  sqlite3: ^2.9.4   # test/database/migration_test.dart opens a host SQLite
   build_runner: ^2.4.7
   flutter_launcher_icons: ^0.10.0   # icon generator (dart run flutter_launcher_icons); not shipped in the app
 

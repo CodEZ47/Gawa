@@ -333,6 +333,7 @@ class Transactions extends Table {
       text().references(Objectives, #objectivePk).nullable()();
   TextColumn get budgetFksExclude =>
       text().map(const StringListInColumnConverter()).nullable()();
+
   /// JSON array of line items: name, amount, categoryId?, isGroupItem. Null/empty = none.
   TextColumn get itemsJson => text().nullable()();
 
@@ -565,8 +566,10 @@ class Groups extends Table {
       dateTime().clientDefault(() => new DateTime.now())();
   DateTimeColumn get dateTimeModified =>
       dateTime().withDefault(Constant(DateTime.now())).nullable()();
+
   /// HMAC device hash of the creator; used to allow soft-disable (settled-only).
   TextColumn get ownerDeviceIdHash => text().nullable()();
+
   /// When non-null, the group is frozen (soft-deleted) for all members.
   DateTimeColumn get disabledAt => dateTime().nullable()();
 
@@ -1253,66 +1256,61 @@ class FinanceDatabase extends _$FinanceDatabase {
             },
             from46To47: (m, schema) async {
               try {
-                await m.createTable($SmsRulesTable(database));
+                await m.createTable(schema.smsRules);
               } catch (e) {
-                print(
-                    "Migration Error: Error creating table sms_rules " +
-                        e.toString());
+                print("Migration Error: Error creating table sms_rules " +
+                    e.toString());
               }
             },
             from47To48: (m, schema) async {
               try {
-                await m.createTable($GroupsTable(database));
+                await m.createTable(schema.groups);
               } catch (e) {
-                print(
-                    "Migration Error: Error creating table groups " +
-                        e.toString());
+                print("Migration Error: Error creating table groups " +
+                    e.toString());
               }
               try {
-                await m.createTable($GroupMembersTable(database));
+                await m.createTable(schema.groupMembers);
               } catch (e) {
-                print(
-                    "Migration Error: Error creating table group_members " +
-                        e.toString());
+                print("Migration Error: Error creating table group_members " +
+                    e.toString());
               }
               try {
-                await m.createTable($SharedExpensesTable(database));
+                await m.createTable(schema.sharedExpenses);
               } catch (e) {
-                print(
-                    "Migration Error: Error creating table shared_expenses " +
-                        e.toString());
+                print("Migration Error: Error creating table shared_expenses " +
+                    e.toString());
               }
               try {
-                await m.createTable($SyncLogsTable(database));
+                await m.createTable(schema.syncLogs);
               } catch (e) {
-                print(
-                    "Migration Error: Error creating table sync_logs " +
-                        e.toString());
+                print("Migration Error: Error creating table sync_logs " +
+                    e.toString());
               }
             },
             from48To49: (m, schema) async {
               try {
-                await m.addColumn(transactions, transactions.itemsJson);
+                await m.addColumn(
+                    schema.transactions, schema.transactions.itemsJson);
               } catch (e) {
-                print(
-                    "Migration Error: Error adding transactions.items_json " +
-                        e.toString());
+                print("Migration Error: Error adding transactions.items_json " +
+                    e.toString());
               }
             },
             from49To50: (m, schema) async {
               try {
-                await m.addColumn(groups, groups.ownerDeviceIdHash);
+                await m.addColumn(
+                    schema.groups, schema.groups.ownerDeviceIdHash);
               } catch (e) {
                 print(
                     "Migration Error: Error adding groups.owner_device_id_hash " +
                         e.toString());
               }
               try {
-                await m.addColumn(groups, groups.disabledAt);
+                await m.addColumn(schema.groups, schema.groups.disabledAt);
               } catch (e) {
-                print(
-                    "Migration Error: Error adding groups.disabled_at " +
-                        e.toString());
+                print("Migration Error: Error adding groups.disabled_at " +
+                    e.toString());
               }
               try {
                 await customStatement('''
@@ -1330,9 +1328,8 @@ AND EXISTS (
 )
 ''');
               } catch (e) {
-                print(
-                    "Migration Error: backfill groups.owner_device_id_hash " +
-                        e.toString());
+                print("Migration Error: backfill groups.owner_device_id_hash " +
+                    e.toString());
               }
             },
           ),
