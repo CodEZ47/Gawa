@@ -21,7 +21,7 @@ void main() {
     expect(isExcludedFromTotals(null), isFalse);
   });
 
-  group('wallet totals', () {
+  group('totals', () {
     late FinanceDatabase db;
     const walletPk = 'w1';
 
@@ -81,6 +81,38 @@ void main() {
         ..addColumns([count])
         ..where(db.onlyShowIfOnlyExpenseAndIncome(db.transactions, true));
       expect(await query.map((r) => r.read(count)).getSingle(), 2);
+    });
+
+    Future<Set<String>> keptBy(List<BudgetTransactionFilters>? filters) async {
+      final query = db.select(db.transactions)
+        ..where((t) => db.onlyShowIfFollowsFilters(t,
+            budget: null,
+            budgetTransactionFilters: filters,
+            memberTransactionFilters: null));
+      return (await query.get()).map((t) => t.transactionPk).toSet();
+    }
+
+    test('budgets never count Settlement, even with balance correction on',
+        () async {
+      expect(
+          await keptBy([
+            BudgetTransactionFilters.includeIncome,
+            BudgetTransactionFilters.includeBalanceCorrection,
+          ]),
+          {'lunch', 'pay', 'correction'});
+    });
+
+    test('default budget filters leave out both', () async {
+      expect(
+          await keptBy(
+              [BudgetTransactionFilters.defaultBudgetTransactionFilters]),
+          {'lunch'});
+    });
+
+    test('plain transaction lists (no budget, no filters) keep settlements',
+        () async {
+      expect(await keptBy(null),
+          {'lunch', 'pay', 'correction', 'paid-back', 'got-back'});
     });
   });
 }

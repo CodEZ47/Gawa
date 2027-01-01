@@ -1,5 +1,6 @@
 import 'package:budget/functions.dart';
 import 'package:budget/struct/excludedFromTotals.dart';
+import 'package:budget/struct/settlement_category.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/homePage/homePageLineGraph.dart';
 import 'package:budget/pages/objectivesListPage.dart';
@@ -6410,9 +6411,17 @@ AND EXISTS (
               isFilterSelectedWithDefaults(budgetTransactionFilters,
                   BudgetTransactionFilters.includeBalanceCorrection),
             ) |
-            // Settlement follows balance correction: not budget spending.
-            (tbl.categoryFk.isNotIn(excludedFromTotalsCategoryPks))
+            (tbl.categoryFk.equals(balanceCorrectionCategoryPk).not())
         : Constant(true);
+
+    // Settlement repays an expense that was already counted when it was
+    // shared, so it's never budget spending, whatever the filters say.
+    // Only in budget queries: plain transaction lists (no budget, no filters)
+    // still show settlements.
+    Expression<bool> excludeSettlement =
+        budget != null || budgetTransactionFilters != null
+            ? tbl.categoryFk.equals(SettlementCategory.categoryPk).not()
+            : Constant(true);
 
     return memberIncluded &
         includeShared &
@@ -6420,7 +6429,8 @@ AND EXISTS (
         includeIncome &
         includeDebtAndCredit &
         includeAddedToObjective &
-        includeBalanceCorrection;
+        includeBalanceCorrection &
+        excludeSettlement;
   }
 
   Stream<double?> watchTotalSpentByCurrentUserOnly(
