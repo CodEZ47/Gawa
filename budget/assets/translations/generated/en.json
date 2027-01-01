@@ -1630,5 +1630,8 @@
   "cg-delete-payment-for-everyone": "Delete the payment",
   "cg-hide-from-my-ledger": "Hide from my ledger",
   "cg-expense-deleted-short": "Deleted for everyone",
-  "cg-linked-hidden": "{count} shared transactions were hidden from your ledger (not deleted for the group)."
+  "cg-linked-hidden": "{count} shared transactions were hidden from your ledger (not deleted for the group).",
+  "cg-categories-for-groups": "Categories for group expenses",
+  "cg-categories-explainer": "Your share of a group expense is recorded under one of your own categories. Choose which, for each kind of group expense. Only on this phone.",
+  "cg-group-expenses-category": "Group expenses"
 }

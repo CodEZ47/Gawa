@@ -9,6 +9,7 @@ import 'package:budget/pages/cloud_groups/cg_common.dart';
 import 'package:budget/pages/cloud_groups/cloudGroupPage.dart';
 import 'package:budget/pages/cloud_groups/createGroupSheet.dart';
 import 'package:budget/pages/cloud_groups/joinGroupSheet.dart';
+import 'package:budget/pages/cloud_groups/sharedCategoryMappingPage.dart';
 import 'package:budget/pages/cloud_groups/syncProblemsPage.dart';
 import 'package:budget/pages/groups/groupsListPage.dart';
 import 'package:budget/services/groups_repository.dart';
@@ -57,6 +58,14 @@ class CloudGroupsPageState extends State<CloudGroupsPage> {
                 icon: Icon(
                     icon(Icons.group_add_rounded, Icons.group_add_outlined)),
                 onPressed: () => openJoinGroupSheet(context),
+              ),
+            if (ready)
+              IconButton(
+                tooltip: "cg-categories-for-groups".tr(),
+                icon:
+                    Icon(icon(Icons.category_rounded, Icons.category_outlined)),
+                onPressed: () =>
+                    pushRoute(context, const SharedCategoryMappingPage()),
               ),
           ],
           floatingActionButton: ready
