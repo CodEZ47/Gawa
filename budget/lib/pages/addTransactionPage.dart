@@ -60,6 +60,10 @@ import 'package:budget/colors.dart';
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:budget/pages/cloud_groups/expense/addSharedExpensePage.dart';
+import 'package:budget/pages/cloud_groups/linkedTransactions.dart';
+import 'package:budget/services/supabase/auth_service.dart';
+import 'package:budget/services/supabase/gawa_groups.dart';
 import 'package:budget/widgets/util/showTimePicker.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -160,6 +164,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   bool notesInputFocused = false;
   bool showMoreOptions = false;
   SplitExpenseDraft? pendingSplitExpense;
+
+  /// Set when this transaction is linked to a group (§9.3): its amount then
+  /// follows the shared expense.
+  LinkedInfo? _cloudLink;
   List<TransactionItem> _transactionLineItems = [];
   List<String> selectedExcludedBudgetPks = [];
   late bool isAddedToLoanObjective =
@@ -384,19 +392,21 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     });
   }
 
+  /// Is this transaction linked to a group? (The old device-only groups are
+  /// read-only and no longer split from here, §3.5.)
   Future<void> _loadPendingSplitFromDb() async {
-    if (widget.transaction == null) return;
-    final se = await database.getSharedExpenseForTransactionPk(
-        widget.transaction!.transactionPk);
+    if (widget.transaction == null || GawaGroups.instance == null) return;
+    final links =
+        await LinkedTransactionIndex.load(GawaGroups.instance!.repository.db);
     if (!mounted) return;
-    if (se == null) return;
-    final draft = await SplitExpenseDraft.fromSharedExpense(se);
-    if (!mounted || draft == null) return;
-    setState(() => pendingSplitExpense = draft);
+    setState(() => _cloudLink = links[widget.transaction!.transactionPk]);
   }
 
   bool _showSplitWithGroupOption() {
-    return selectedIncome == false &&
+    if (_cloudLink != null) return true;
+    return GawaGroups.instance != null &&
+        GawaAuthService.instance.state.value.isSignedIn &&
+        selectedIncome == false &&
         selectedType == null &&
         selectedCategory != null &&
         selectedCategory!.categoryPk != "0";
@@ -421,6 +431,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   }
 
   String _splitButtonLabel() {
+    if (_cloudLink != null) {
+      return "cg-shared-chip".tr(namedArgs: {"group": _cloudLink!.groupName});
+    }
     if (pendingSplitExpense?.removeSplit == true) {
       return "split-expense-remove-on-save".tr();
     }
@@ -431,7 +444,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     return "split-with-group".tr();
   }
 
+  /// "Split with group" (§9.6): opens Add expense prefilled from this
+  /// transaction. A saved transaction becomes my share; afterwards the
+  /// group's screens own it, so this page closes.
   Future<void> _openSplitExpenseSheet() async {
+    if (_cloudLink != null) {
+      await openLinkedSource(context, _cloudLink!);
+      return;
+    }
     final total = (selectedAmount ?? 0).abs();
     if (total <= 0) {
       openSnackbar(SnackbarMessage(
@@ -442,26 +462,22 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       ));
       return;
     }
-    final initial = pendingSplitExpense != null &&
-            pendingSplitExpense!.removeSplit != true &&
-            pendingSplitExpense!.groupId.isNotEmpty
-        ? pendingSplitExpense
-        : null;
-    final draft = await openSplitExpenseSheet(
+    final TransactionWallet? wallet =
+        Provider.of<AllWallets>(context, listen: false)
+            .indexedByPk[selectedWalletPk];
+    final bool saved = await openAddSharedExpense(
       context,
-      totalAmountAbs: total,
-      walletPk: selectedWalletPk,
-      initialDraft: initial,
-      transactionLineItems: _transactionLineItems.isEmpty
-          ? null
-          : List<TransactionItem>.from(_transactionLineItems),
-      onTransactionLineItemsChanged: (list) {
-        if (!mounted) return;
-        setState(() => _transactionLineItems = List<TransactionItem>.from(list));
-      },
+      prefill: SplitPrefill(
+        amountAbs: total,
+        title: selectedTitle ?? "",
+        date: selectedDate,
+        categoryPk: selectedCategory?.categoryPk,
+        currency: wallet?.currency,
+        note: widget.transaction?.note,
+        linkTransactionPk: widget.transaction?.transactionPk,
+      ),
     );
-    if (!mounted || draft == null) return;
-    setState(() => pendingSplitExpense = draft);
+    if (saved && mounted) popRoute(context);
   }
 
   Future<Transaction> addDefaultMissingValues(Transaction transaction) async {
@@ -1111,6 +1127,11 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   }
 
   selectAmountPopup({VoidCallback? next, String? nextLabel}) async {
+    if (_cloudLink?.amountFollowsGroup == true) {
+      // The amount comes from the shared expense (§9.3).
+      await openLinkedSource(context, _cloudLink!);
+      return;
+    }
     await openBottomSheet(
       context,
       fullSnap: true,
@@ -3647,6 +3668,15 @@ void deleteTransactionPopup(
   required TransactionCategory? category,
   required RoutesToPopAfterDelete routesToPopAfterDelete,
 }) async {
+  // A transaction linked to a group: Delete for everyone or Hide (§9.7).
+  final bool? linked =
+      await deleteLinkedTransaction(context, transaction.transactionPk);
+  if (linked != null) {
+    if (linked && routesToPopAfterDelete != RoutesToPopAfterDelete.None) {
+      popRoute(context);
+    }
+    return;
+  }
   String? transactionName =
       await getTransactionLabel(transaction, category: category);
   DeletePopupAction? action = await openDeletePopup(
@@ -3751,7 +3781,9 @@ Future deleteTransactionsPopup(
       popRoute(context);
     }
     openLoadingPopupTryCatch(() async {
-      await database.deleteTransactions(transactionPks);
+      // Linked transactions are hidden from my ledger, not deleted for the
+      // group (§9.7).
+      await database.deleteTransactions(await hideLinkedAmong(transactionPks));
       openSnackbar(
         SnackbarMessage(
           title: "deleted-transactions".tr(),

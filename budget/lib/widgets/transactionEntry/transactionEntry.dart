@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:budget/pages/cloud_groups/linkedTransactions.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/currencyFunctions.dart';
@@ -403,33 +405,37 @@ class TransactionEntry extends StatelessWidget {
         objectiveLoan: objectiveLoan,
         showExcludedBudgetTag: showExcludedBudgetTag,
       );
+      // "Shared · Flat" on a transaction linked to a group (§9.3).
       Widget sharedExpenseSummary =
-          StreamBuilder<SharedExpense?>(
-        stream: database.watchSharedExpenseForTransactionPk(
-            transaction.transactionPk),
-        builder: (context, snap) {
-          final se = snap.data;
-          if (se == null) return const SizedBox.shrink();
-          return FutureBuilder<String>(
-            key: ValueKey('${se.id}:${se.splitsJson}'),
-            future: describeSharedExpenseSummary(context, se),
-            builder: (context, fSnap) {
-              if (fSnap.connectionState != ConnectionState.done ||
-                  !fSnap.hasData ||
-                  fSnap.data!.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return Padding(
-                padding: const EdgeInsetsDirectional.only(top: 4, bottom: 2),
-                child: TextFont(
-                  text: fSnap.data!,
-                  fontSize: fontSize - 4,
-                  maxLines: 2,
-                  textColor:
-                      getColor(context, "textLight").withOpacity(0.85),
+          ValueListenableBuilder<Map<String, LinkedInfo>>(
+        valueListenable: LinkedTransactionIndex.instance.links,
+        builder: (context, links, _) {
+          final LinkedInfo? link = links[transaction.transactionPk];
+          if (link == null) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsetsDirectional.only(top: 4, bottom: 2),
+            child: Row(
+              children: [
+                Icon(
+                  appStateSettings["outlinedIcons"]
+                      ? Icons.groups_outlined
+                      : Icons.groups_rounded,
+                  size: fontSize - 2,
+                  color: getColor(context, "textLight"),
                 ),
-              );
-            },
+                const SizedBox(width: 4),
+                Flexible(
+                  child: TextFont(
+                    text: "cg-shared-chip"
+                        .tr(namedArgs: {"group": link.groupName}),
+                    fontSize: fontSize - 4,
+                    maxLines: 1,
+                    textColor:
+                        getColor(context, "textLight").withOpacity(0.85),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       );

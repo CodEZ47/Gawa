@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/services/groups_repository.dart';
+import 'package:budget/services/linked_transaction_index.dart';
 import 'package:budget/services/shared_ledger_service.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/services/supabase/auth_service.dart';
@@ -36,6 +37,7 @@ class GawaGroups with WidgetsBindingObserver {
             walletFor: (_) =>
                 appStateSettings["selectedWalletPk"]?.toString()));
     sync.afterSync.add(repository.ledger.reconcile);
+    LinkedTransactionIndex.instance.start(db);
     final GawaGroups groups = GawaGroups._(sync, repository);
     _instance = groups;
     WidgetsBinding.instance.addObserver(groups);

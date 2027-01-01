@@ -27,7 +27,7 @@ import 'package:budget/pages/transactionsListPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
-import 'package:budget/pages/groups/groupsListPage.dart';
+import 'package:budget/pages/cloud_groups/cloudGroupsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
@@ -279,7 +279,7 @@ class PageNavigationFramework extends StatefulWidget {
 GlobalKey<HomePageState> homePageStateKey = GlobalKey();
 GlobalKey<TransactionsListPageState> transactionsListPageStateKey = GlobalKey();
 GlobalKey<BudgetsListPageState> budgetsListPageStateKey = GlobalKey();
-GlobalKey<GroupsListPageState> groupsListPageStateKey = GlobalKey();
+GlobalKey<CloudGroupsPageState> groupsListPageStateKey = GlobalKey();
 GlobalKey<MoreActionsPageState> settingsPageStateKey = GlobalKey();
 GlobalKey<SettingsPageFrameworkState> settingsPageFrameworkStateKey =
     GlobalKey();
@@ -378,7 +378,7 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
         key: upcomingOverdueTransactionsStateKey,
         overdueTransactions: null), //16
     CreditDebtTransactions(key: creditDebtTransactionsKey, isCredit: null), //17
-    GroupsListPage(key: groupsListPageStateKey, enableBackButton: false), //18
+    CloudGroupsPage(key: groupsListPageStateKey, enableBackButton: false), //18
   ];
 
   late int currentPage = widget.widthSideNavigationBar <= 0
