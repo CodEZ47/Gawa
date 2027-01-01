@@ -7,11 +7,13 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// [SupabaseGateway] backed by the real Supabase client. Only usable once
-/// GawaAuthService has started Supabase.
+/// GawaAuthService has started Supabase, unless a [client] is given (the
+/// end-to-end tests run several signed-in users against a local stack).
 class SupabaseClientGateway implements SupabaseGateway {
-  SupabaseClientGateway();
+  SupabaseClientGateway({SupabaseClient? client}) : _given = client;
 
-  SupabaseClient get _client => Supabase.instance.client;
+  final SupabaseClient? _given;
+  SupabaseClient get _client => _given ?? Supabase.instance.client;
 
   static const Duration _timeout = Duration(seconds: 30);
 

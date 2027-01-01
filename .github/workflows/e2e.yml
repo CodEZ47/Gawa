@@ -1,0 +1,82 @@
+# End-to-end: the app's Dart sync client (budget/test_e2e) against a local
+# Supabase stack started on the runner: three simulated users create and join
+# a group, add whole-bill and itemized expenses, delete/undo, restore a
+# version, settle up, forgive, work offline and leave
+# (docs/supabase-design.md §2.4, §8, §9).
+#
+# Local only: every migration in supabase/migrations is applied to a fresh
+# stack; no project is linked, nothing is pushed, no secrets are used. The
+# keys printed by `supabase status` are the CLI's fixed local demo keys.
+name: End-to-end (local Supabase)
+
+on:
+  push:
+    paths:
+      - "supabase/**"
+      - "budget/lib/**"
+      - "budget/test_e2e/**"
+      - "budget/pubspec.lock"
+      - ".github/workflows/e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Same as android-build.yml.
+  FLUTTER_VERSION: "3.50.1"
+
+jobs:
+  e2e:
+    name: Sync client against local Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      # Only what the client talks to: Postgres, Auth, PostgREST and the API
+      # gateway. Realtime is a ping only (§8.2); the tests sync explicitly.
+      - name: Start local Supabase
+        run: supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,realtime,postgres-meta,supavisor
+
+      - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: flutter pub get
+        working-directory: budget
+        run: flutter pub get
+
+      - name: Run the end-to-end tests
+        working-directory: budget
+        run: |
+          supabase status -o env | grep -E '^[A-Z_]+=' > "$RUNNER_TEMP/sb.env"
+          set -a; . "$RUNNER_TEMP/sb.env"; set +a
+          export SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY"
+          test -n "$SUPABASE_URL" && test -n "$SUPABASE_ANON_KEY"
+          flutter test test_e2e --reporter expanded
+
+      # The personal item is named CANARY_PERSONAL_ITEM; it must not be
+      # anywhere in the database after the run (§2.4).
+      - name: No personal data on the server
+        run: |
+          supabase db dump --local --data-only -f "$RUNNER_TEMP/data.sql"
+          test -s "$RUNNER_TEMP/data.sql"
+          grep -c 'Groceries' "$RUNNER_TEMP/data.sql"
+          if grep -q 'CANARY_PERSONAL_ITEM' "$RUNNER_TEMP/data.sql"; then
+            echo "personal item found on the server"; exit 1
+          fi
+          echo "no personal data in the database"
