@@ -213,6 +213,7 @@ class GroupsRepository {
             ..limit(200))
           .watch();
 
+  /// My personal-only items and the personal parts of adjustments (§9.8).
   Future<List<LocalExpenseItem>> personalItemsOf(String expenseId) =>
       (db.select(db.localExpenseItems)
             ..where((t) => t.expenseId.equals(expenseId))
@@ -296,6 +297,21 @@ class GroupsRepository {
               amountMinor: item.amountMinor,
               categoryFk: Value(item.categoryFk),
               position: item.position,
+              baseAmountMinor: Value(item.baseAmountMinor),
+            ));
+      }
+      for (final MapEntry<String, (LineKind, int)> adj
+          in built.personalAdjustments.entries) {
+        await db
+            .into(db.localExpenseItems)
+            .insert(LocalExpenseItemsCompanion.insert(
+              id: adj.key,
+              expenseId: p.id,
+              name: adj.value.$1.name,
+              amountMinor: adj.value.$2,
+              position: 1000 +
+                  built.personalAdjustments.keys.toList().indexOf(adj.key),
+              kind: Value(adj.value.$1.name),
             ));
       }
       await _outbox.enqueue(

@@ -7780,6 +7780,720 @@ class Shape56 extends i0.VersionedTable {
 i1.GeneratedColumn<String> _column_182(String aliasedName) =>
     i1.GeneratedColumn<String>('category_fk', aliasedName, true,
         type: i1.DriftSqlType.string);
+
+final class Schema52 extends i0.VersionedSchema {
+  Schema52({required super.database}) : super(version: 52);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    wallets,
+    categories,
+    objectives,
+    transactions,
+    budgets,
+    categoryBudgetLimits,
+    associatedTitles,
+    appSettings,
+    scannerTemplates,
+    deleteLogs,
+    smsRules,
+    groups,
+    groupMembers,
+    sharedExpenses,
+    syncLogs,
+    cloudGroups,
+    cloudGroupMembers,
+    cloudExpenses,
+    cloudExpensePayers,
+    cloudExpenseShares,
+    cloudExpenseItems,
+    cloudSettlements,
+    cloudActivity,
+    syncOutbox,
+    syncState,
+    sharedCategoryMap,
+    sharedLedgerLinks,
+    localExpenseItems,
+    cloudGroupMembersGroup,
+    cloudExpensesGroupSpent,
+    cloudExpenseSharesMember,
+    cloudExpenseItemsExpense,
+    cloudSettlementsGroup,
+    cloudActivityGroup,
+    syncOutboxStatusNext,
+    sharedLedgerLinksSource,
+    localExpenseItemsExpense,
+  ];
+  late final Shape33 wallets = Shape33(
+      source: i0.VersionedTable(
+        entityName: 'wallets',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(wallet_pk)',
+        ],
+        columns: [
+          _column_67,
+          _column_1,
+          _column_2,
+          _column_3,
+          _column_4,
+          _column_5,
+          _column_6,
+          _column_7,
+          _column_94,
+          _column_8,
+          _column_87,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape25 categories = Shape25(
+      source: i0.VersionedTable(
+        entityName: 'categories',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_pk)',
+        ],
+        columns: [
+          _column_68,
+          _column_1,
+          _column_2,
+          _column_3,
+          _column_82,
+          _column_4,
+          _column_5,
+          _column_6,
+          _column_10,
+          _column_11,
+          _column_88,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape34 objectives = Shape34(
+      source: i0.VersionedTable(
+        entityName: 'objectives',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(objective_pk)',
+        ],
+        columns: [
+          _column_83,
+          _column_95,
+          _column_1,
+          _column_13,
+          _column_6,
+          _column_2,
+          _column_4,
+          _column_91,
+          _column_5,
+          _column_3,
+          _column_82,
+          _column_10,
+          _column_84,
+          _column_96,
+          _column_92,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape42 transactions = Shape42(
+      source: i0.VersionedTable(
+        entityName: 'transactions',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(transaction_pk)',
+        ],
+        columns: [
+          _column_69,
+          _column_97,
+          _column_1,
+          _column_13,
+          _column_14,
+          _column_70,
+          _column_89,
+          _column_92,
+          _column_4,
+          _column_5,
+          _column_81,
+          _column_10,
+          _column_18,
+          _column_19,
+          _column_91,
+          _column_20,
+          _column_21,
+          _column_22,
+          _column_23,
+          _column_24,
+          _column_11,
+          _column_25,
+          _column_26,
+          _column_27,
+          _column_28,
+          _column_29,
+          _column_30,
+          _column_72,
+          _column_85,
+          _column_98,
+          _column_90,
+          _column_116,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape36 budgets = Shape36(
+      source: i0.VersionedTable(
+        entityName: 'budgets',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(budget_pk)',
+        ],
+        columns: [
+          _column_73,
+          _column_1,
+          _column_13,
+          _column_2,
+          _column_33,
+          _column_34,
+          _column_93,
+          _column_35,
+          _column_86,
+          _column_10,
+          _column_96,
+          _column_37,
+          _column_38,
+          _column_19,
+          _column_4,
+          _column_5,
+          _column_39,
+          _column_6,
+          _column_92,
+          _column_40,
+          _column_41,
+          _column_27,
+          _column_42,
+          _column_30,
+          _column_43,
+          _column_44,
+          _column_66,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape32 categoryBudgetLimits = Shape32(
+      source: i0.VersionedTable(
+        entityName: 'category_budget_limits',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_limit_pk)',
+        ],
+        columns: [
+          _column_74,
+          _column_70,
+          _column_75,
+          _column_13,
+          _column_5,
+          _column_92,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape16 associatedTitles = Shape16(
+      source: i0.VersionedTable(
+        entityName: 'associated_titles',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(associated_title_pk)',
+        ],
+        columns: [
+          _column_76,
+          _column_70,
+          _column_48,
+          _column_4,
+          _column_5,
+          _column_6,
+          _column_49,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape6 appSettings = Shape6(
+      source: i0.VersionedTable(
+        entityName: 'app_settings',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_50,
+          _column_51,
+          _column_52,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape17 scannerTemplates = Shape17(
+      source: i0.VersionedTable(
+        entityName: 'scanner_templates',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(scanner_template_pk)',
+        ],
+        columns: [
+          _column_77,
+          _column_4,
+          _column_5,
+          _column_54,
+          _column_55,
+          _column_56,
+          _column_57,
+          _column_58,
+          _column_59,
+          _column_78,
+          _column_92,
+          _column_61,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape18 deleteLogs = Shape18(
+      source: i0.VersionedTable(
+        entityName: 'delete_logs',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(delete_log_pk)',
+        ],
+        columns: [
+          _column_79,
+          _column_80,
+          _column_63,
+          _column_65,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape37 smsRules = Shape37(
+      source: i0.VersionedTable(
+        entityName: 'sms_rules',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_100,
+          _column_101,
+          _column_102,
+          _column_103,
+          _column_104,
+          _column_4,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape43 groups = Shape43(
+      source: i0.VersionedTable(
+        entityName: 'groups',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_1,
+          _column_105,
+          _column_106,
+          _column_4,
+          _column_5,
+          _column_117,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape39 groupMembers = Shape39(
+      source: i0.VersionedTable(
+        entityName: 'group_members',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_107,
+          _column_1,
+          _column_108,
+          _column_109,
+          _column_110,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape40 sharedExpenses = Shape40(
+      source: i0.VersionedTable(
+        entityName: 'shared_expenses',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_107,
+          _column_111,
+          _column_112,
+          _column_113,
+          _column_114,
+          _column_4,
+          _column_5,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape41 syncLogs = Shape41(
+      source: i0.VersionedTable(
+        entityName: 'sync_logs',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_107,
+          _column_108,
+          _column_115,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape44 cloudGroups = Shape44(
+      source: i0.VersionedTable(
+        entityName: 'cloud_groups',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_119,
+          _column_120,
+          _column_121,
+          _column_122,
+          _column_123,
+          _column_124,
+          _column_125,
+          _column_126,
+          _column_127,
+          _column_128,
+          _column_129,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape45 cloudGroupMembers = Shape45(
+      source: i0.VersionedTable(
+        entityName: 'cloud_group_members',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_130,
+          _column_131,
+          _column_132,
+          _column_133,
+          _column_134,
+          _column_126,
+          _column_125,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape46 cloudExpenses = Shape46(
+      source: i0.VersionedTable(
+        entityName: 'cloud_expenses',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_130,
+          _column_135,
+          _column_136,
+          _column_121,
+          _column_137,
+          _column_138,
+          _column_139,
+          _column_140,
+          _column_141,
+          _column_125,
+          _column_126,
+          _column_142,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape47 cloudExpensePayers = Shape47(
+      source: i0.VersionedTable(
+        entityName: 'cloud_expense_payers',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(expense_id, member_id)',
+        ],
+        columns: [
+          _column_143,
+          _column_144,
+          _column_145,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape48 cloudExpenseShares = Shape48(
+      source: i0.VersionedTable(
+        entityName: 'cloud_expense_shares',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(expense_id, member_id)',
+        ],
+        columns: [
+          _column_143,
+          _column_144,
+          _column_146,
+          _column_147,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape49 cloudExpenseItems = Shape49(
+      source: i0.VersionedTable(
+        entityName: 'cloud_expense_items',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_143,
+          _column_148,
+          _column_149,
+          _column_150,
+          _column_119,
+          _column_136,
+          _column_151,
+          _column_152,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape50 cloudSettlements = Shape50(
+      source: i0.VersionedTable(
+        entityName: 'cloud_settlements',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_130,
+          _column_153,
+          _column_154,
+          _column_155,
+          _column_136,
+          _column_121,
+          _column_156,
+          _column_157,
+          _column_140,
+          _column_141,
+          _column_125,
+          _column_126,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape51 cloudActivity = Shape51(
+      source: i0.VersionedTable(
+        entityName: 'cloud_activity',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_158,
+          _column_130,
+          _column_159,
+          _column_153,
+          _column_160,
+          _column_161,
+          _column_162,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape52 syncOutbox = Shape52(
+      source: i0.VersionedTable(
+        entityName: 'sync_outbox',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_163,
+          _column_164,
+          _column_165,
+          _column_166,
+          _column_167,
+          _column_168,
+          _column_169,
+          _column_170,
+          _column_171,
+          _column_162,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape53 syncState = Shape53(
+      source: i0.VersionedTable(
+        entityName: 'sync_state',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_172,
+          _column_173,
+          _column_174,
+          _column_175,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape54 sharedCategoryMap = Shape54(
+      source: i0.VersionedTable(
+        entityName: 'shared_category_map',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_key)',
+        ],
+        columns: [
+          _column_137,
+          _column_176,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape55 sharedLedgerLinks = Shape55(
+      source: i0.VersionedTable(
+        entityName: 'shared_ledger_links',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(transaction_pk)',
+        ],
+        columns: [
+          _column_177,
+          _column_178,
+          _column_179,
+          _column_133,
+          _column_180,
+          _column_181,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape57 localExpenseItems = Shape57(
+      source: i0.VersionedTable(
+        entityName: 'local_expense_items',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_143,
+          _column_119,
+          _column_136,
+          _column_182,
+          _column_148,
+          _column_149,
+          _column_183,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  final i1.Index cloudGroupMembersGroup = i1.Index('cloud_group_members_group',
+      'CREATE INDEX cloud_group_members_group ON cloud_group_members (group_id)');
+  final i1.Index cloudExpensesGroupSpent = i1.Index(
+      'cloud_expenses_group_spent',
+      'CREATE INDEX cloud_expenses_group_spent ON cloud_expenses (group_id, spent_at)');
+  final i1.Index cloudExpenseSharesMember = i1.Index(
+      'cloud_expense_shares_member',
+      'CREATE INDEX cloud_expense_shares_member ON cloud_expense_shares (member_id)');
+  final i1.Index cloudExpenseItemsExpense = i1.Index(
+      'cloud_expense_items_expense',
+      'CREATE INDEX cloud_expense_items_expense ON cloud_expense_items (expense_id)');
+  final i1.Index cloudSettlementsGroup = i1.Index('cloud_settlements_group',
+      'CREATE INDEX cloud_settlements_group ON cloud_settlements (group_id)');
+  final i1.Index cloudActivityGroup = i1.Index('cloud_activity_group',
+      'CREATE INDEX cloud_activity_group ON cloud_activity (group_id, id)');
+  final i1.Index syncOutboxStatusNext = i1.Index('sync_outbox_status_next',
+      'CREATE INDEX sync_outbox_status_next ON sync_outbox (status, next_attempt_at)');
+  final i1.Index sharedLedgerLinksSource = i1.Index(
+      'shared_ledger_links_source',
+      'CREATE INDEX shared_ledger_links_source ON shared_ledger_links (source_type, source_id)');
+  final i1.Index localExpenseItemsExpense = i1.Index(
+      'local_expense_items_expense',
+      'CREATE INDEX local_expense_items_expense ON local_expense_items (expense_id)');
+}
+
+class Shape57 extends i0.VersionedTable {
+  Shape57({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get expenseId =>
+      columnsByName['expense_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get amountMinor =>
+      columnsByName['amount_minor']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get categoryFk =>
+      columnsByName['category_fk']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get position =>
+      columnsByName['position']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get kind =>
+      columnsByName['kind']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get baseAmountMinor =>
+      columnsByName['base_amount_minor']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_183(String aliasedName) =>
+    i1.GeneratedColumn<int>('base_amount_minor', aliasedName, true,
+        type: i1.DriftSqlType.int);
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema34 schema) from33To34,
   required Future<void> Function(i1.Migrator m, Schema35 schema) from34To35,
@@ -7799,6 +8513,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema49 schema) from48To49,
   required Future<void> Function(i1.Migrator m, Schema50 schema) from49To50,
   required Future<void> Function(i1.Migrator m, Schema51 schema) from50To51,
+  required Future<void> Function(i1.Migrator m, Schema52 schema) from51To52,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -7892,6 +8607,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from50To51(migrator, schema);
         return 51;
+      case 51:
+        final schema = Schema52(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from51To52(migrator, schema);
+        return 52;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -7917,6 +8637,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema49 schema) from48To49,
   required Future<void> Function(i1.Migrator m, Schema50 schema) from49To50,
   required Future<void> Function(i1.Migrator m, Schema51 schema) from50To51,
+  required Future<void> Function(i1.Migrator m, Schema52 schema) from51To52,
 }) =>
     i0.VersionedSchema.stepByStepHelper(
         step: migrationSteps(
@@ -7938,4 +8659,5 @@ i1.OnUpgrade stepByStep({
       from48To49: from48To49,
       from49To50: from49To50,
       from50To51: from50To51,
+      from51To52: from51To52,
     ));

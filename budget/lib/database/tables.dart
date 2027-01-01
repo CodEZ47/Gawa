@@ -28,7 +28,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 51;
+int schemaVersionGlobal = 52;
 
 // To update and migrate the database, check the README
 
@@ -1384,6 +1384,14 @@ AND EXISTS (
                 await m.createIndex(index);
               }
               await seedSharedCategoryMap(this);
+            },
+            // Personal-only items keep what was entered, so editing a bill
+            // rebuilds it exactly (§9.8).
+            from51To52: (m, schema) async {
+              await m.addColumn(
+                  schema.localExpenseItems, schema.localExpenseItems.kind);
+              await m.addColumn(schema.localExpenseItems,
+                  schema.localExpenseItems.baseAmountMinor);
             },
           ),
         );

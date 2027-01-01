@@ -14060,9 +14060,30 @@ class $LocalExpenseItemsTable extends LocalExpenseItems
   late final GeneratedColumn<int> position = GeneratedColumn<int>(
       'position', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, expenseId, name, amountMinor, categoryFk, position];
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('item'));
+  static const VerificationMeta _baseAmountMinorMeta =
+      const VerificationMeta('baseAmountMinor');
+  @override
+  late final GeneratedColumn<int> baseAmountMinor = GeneratedColumn<int>(
+      'base_amount_minor', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        expenseId,
+        name,
+        amountMinor,
+        categoryFk,
+        position,
+        kind,
+        baseAmountMinor
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -14110,6 +14131,16 @@ class $LocalExpenseItemsTable extends LocalExpenseItems
     } else if (isInserting) {
       context.missing(_positionMeta);
     }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    }
+    if (data.containsKey('base_amount_minor')) {
+      context.handle(
+          _baseAmountMinorMeta,
+          baseAmountMinor.isAcceptableOrUnknown(
+              data['base_amount_minor']!, _baseAmountMinorMeta));
+    }
     return context;
   }
 
@@ -14131,6 +14162,10 @@ class $LocalExpenseItemsTable extends LocalExpenseItems
           .read(DriftSqlType.string, data['${effectivePrefix}category_fk']),
       position: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}position'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      baseAmountMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}base_amount_minor']),
     );
   }
 
@@ -14146,17 +14181,29 @@ class LocalExpenseItem extends DataClass
   final String expenseId;
   final String name;
 
-  /// Includes its share of tax, tip and discount.
+  /// An item: its amount including its share of tax, tip and discount.
+  /// An adjustment row: the personal part of that adjustment (signed: a
+  /// discount is negative).
   final int amountMinor;
   final String? categoryFk;
   final int position;
+
+  /// v52. 'item', or the adjustment kind (tax, tip, service, discount) for
+  /// the personal part of an adjustment line; [id] is then that line's id.
+  /// Kept so editing the bill rebuilds exactly what was saved.
+  final String kind;
+
+  /// v52. An item's amount as entered, before tax, tip and discount.
+  final int? baseAmountMinor;
   const LocalExpenseItem(
       {required this.id,
       required this.expenseId,
       required this.name,
       required this.amountMinor,
       this.categoryFk,
-      required this.position});
+      required this.position,
+      required this.kind,
+      this.baseAmountMinor});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -14168,6 +14215,10 @@ class LocalExpenseItem extends DataClass
       map['category_fk'] = Variable<String>(categoryFk);
     }
     map['position'] = Variable<int>(position);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || baseAmountMinor != null) {
+      map['base_amount_minor'] = Variable<int>(baseAmountMinor);
+    }
     return map;
   }
 
@@ -14181,6 +14232,10 @@ class LocalExpenseItem extends DataClass
           ? const Value.absent()
           : Value(categoryFk),
       position: Value(position),
+      kind: Value(kind),
+      baseAmountMinor: baseAmountMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseAmountMinor),
     );
   }
 
@@ -14194,6 +14249,8 @@ class LocalExpenseItem extends DataClass
       amountMinor: serializer.fromJson<int>(json['amountMinor']),
       categoryFk: serializer.fromJson<String?>(json['categoryFk']),
       position: serializer.fromJson<int>(json['position']),
+      kind: serializer.fromJson<String>(json['kind']),
+      baseAmountMinor: serializer.fromJson<int?>(json['baseAmountMinor']),
     );
   }
   @override
@@ -14206,6 +14263,8 @@ class LocalExpenseItem extends DataClass
       'amountMinor': serializer.toJson<int>(amountMinor),
       'categoryFk': serializer.toJson<String?>(categoryFk),
       'position': serializer.toJson<int>(position),
+      'kind': serializer.toJson<String>(kind),
+      'baseAmountMinor': serializer.toJson<int?>(baseAmountMinor),
     };
   }
 
@@ -14215,7 +14274,9 @@ class LocalExpenseItem extends DataClass
           String? name,
           int? amountMinor,
           Value<String?> categoryFk = const Value.absent(),
-          int? position}) =>
+          int? position,
+          String? kind,
+          Value<int?> baseAmountMinor = const Value.absent()}) =>
       LocalExpenseItem(
         id: id ?? this.id,
         expenseId: expenseId ?? this.expenseId,
@@ -14223,6 +14284,10 @@ class LocalExpenseItem extends DataClass
         amountMinor: amountMinor ?? this.amountMinor,
         categoryFk: categoryFk.present ? categoryFk.value : this.categoryFk,
         position: position ?? this.position,
+        kind: kind ?? this.kind,
+        baseAmountMinor: baseAmountMinor.present
+            ? baseAmountMinor.value
+            : this.baseAmountMinor,
       );
   LocalExpenseItem copyWithCompanion(LocalExpenseItemsCompanion data) {
     return LocalExpenseItem(
@@ -14234,6 +14299,10 @@ class LocalExpenseItem extends DataClass
       categoryFk:
           data.categoryFk.present ? data.categoryFk.value : this.categoryFk,
       position: data.position.present ? data.position.value : this.position,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      baseAmountMinor: data.baseAmountMinor.present
+          ? data.baseAmountMinor.value
+          : this.baseAmountMinor,
     );
   }
 
@@ -14245,14 +14314,16 @@ class LocalExpenseItem extends DataClass
           ..write('name: $name, ')
           ..write('amountMinor: $amountMinor, ')
           ..write('categoryFk: $categoryFk, ')
-          ..write('position: $position')
+          ..write('position: $position, ')
+          ..write('kind: $kind, ')
+          ..write('baseAmountMinor: $baseAmountMinor')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, expenseId, name, amountMinor, categoryFk, position);
+  int get hashCode => Object.hash(id, expenseId, name, amountMinor, categoryFk,
+      position, kind, baseAmountMinor);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -14262,7 +14333,9 @@ class LocalExpenseItem extends DataClass
           other.name == this.name &&
           other.amountMinor == this.amountMinor &&
           other.categoryFk == this.categoryFk &&
-          other.position == this.position);
+          other.position == this.position &&
+          other.kind == this.kind &&
+          other.baseAmountMinor == this.baseAmountMinor);
 }
 
 class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
@@ -14272,6 +14345,8 @@ class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
   final Value<int> amountMinor;
   final Value<String?> categoryFk;
   final Value<int> position;
+  final Value<String> kind;
+  final Value<int?> baseAmountMinor;
   final Value<int> rowid;
   const LocalExpenseItemsCompanion({
     this.id = const Value.absent(),
@@ -14280,6 +14355,8 @@ class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
     this.amountMinor = const Value.absent(),
     this.categoryFk = const Value.absent(),
     this.position = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.baseAmountMinor = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalExpenseItemsCompanion.insert({
@@ -14289,6 +14366,8 @@ class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
     required int amountMinor,
     this.categoryFk = const Value.absent(),
     required int position,
+    this.kind = const Value.absent(),
+    this.baseAmountMinor = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         expenseId = Value(expenseId),
@@ -14302,6 +14381,8 @@ class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
     Expression<int>? amountMinor,
     Expression<String>? categoryFk,
     Expression<int>? position,
+    Expression<String>? kind,
+    Expression<int>? baseAmountMinor,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -14311,6 +14392,8 @@ class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
       if (amountMinor != null) 'amount_minor': amountMinor,
       if (categoryFk != null) 'category_fk': categoryFk,
       if (position != null) 'position': position,
+      if (kind != null) 'kind': kind,
+      if (baseAmountMinor != null) 'base_amount_minor': baseAmountMinor,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -14322,6 +14405,8 @@ class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
       Value<int>? amountMinor,
       Value<String?>? categoryFk,
       Value<int>? position,
+      Value<String>? kind,
+      Value<int?>? baseAmountMinor,
       Value<int>? rowid}) {
     return LocalExpenseItemsCompanion(
       id: id ?? this.id,
@@ -14330,6 +14415,8 @@ class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
       amountMinor: amountMinor ?? this.amountMinor,
       categoryFk: categoryFk ?? this.categoryFk,
       position: position ?? this.position,
+      kind: kind ?? this.kind,
+      baseAmountMinor: baseAmountMinor ?? this.baseAmountMinor,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -14355,6 +14442,12 @@ class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
     if (position.present) {
       map['position'] = Variable<int>(position.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (baseAmountMinor.present) {
+      map['base_amount_minor'] = Variable<int>(baseAmountMinor.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -14370,6 +14463,8 @@ class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
           ..write('amountMinor: $amountMinor, ')
           ..write('categoryFk: $categoryFk, ')
           ..write('position: $position, ')
+          ..write('kind: $kind, ')
+          ..write('baseAmountMinor: $baseAmountMinor, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -24309,6 +24404,8 @@ typedef $$LocalExpenseItemsTableCreateCompanionBuilder
   required int amountMinor,
   Value<String?> categoryFk,
   required int position,
+  Value<String> kind,
+  Value<int?> baseAmountMinor,
   Value<int> rowid,
 });
 typedef $$LocalExpenseItemsTableUpdateCompanionBuilder
@@ -24319,6 +24416,8 @@ typedef $$LocalExpenseItemsTableUpdateCompanionBuilder
   Value<int> amountMinor,
   Value<String?> categoryFk,
   Value<int> position,
+  Value<String> kind,
+  Value<int?> baseAmountMinor,
   Value<int> rowid,
 });
 
@@ -24348,6 +24447,13 @@ class $$LocalExpenseItemsTableFilterComposer
 
   ColumnFilters<int> get position => $composableBuilder(
       column: $table.position, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get baseAmountMinor => $composableBuilder(
+      column: $table.baseAmountMinor,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$LocalExpenseItemsTableOrderingComposer
@@ -24376,6 +24482,13 @@ class $$LocalExpenseItemsTableOrderingComposer
 
   ColumnOrderings<int> get position => $composableBuilder(
       column: $table.position, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get baseAmountMinor => $composableBuilder(
+      column: $table.baseAmountMinor,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$LocalExpenseItemsTableAnnotationComposer
@@ -24404,6 +24517,12 @@ class $$LocalExpenseItemsTableAnnotationComposer
 
   GeneratedColumn<int> get position =>
       $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get baseAmountMinor => $composableBuilder(
+      column: $table.baseAmountMinor, builder: (column) => column);
 }
 
 class $$LocalExpenseItemsTableTableManager extends RootTableManager<
@@ -24441,6 +24560,8 @@ class $$LocalExpenseItemsTableTableManager extends RootTableManager<
             Value<int> amountMinor = const Value.absent(),
             Value<String?> categoryFk = const Value.absent(),
             Value<int> position = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<int?> baseAmountMinor = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               LocalExpenseItemsCompanion(
@@ -24450,6 +24571,8 @@ class $$LocalExpenseItemsTableTableManager extends RootTableManager<
             amountMinor: amountMinor,
             categoryFk: categoryFk,
             position: position,
+            kind: kind,
+            baseAmountMinor: baseAmountMinor,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -24459,6 +24582,8 @@ class $$LocalExpenseItemsTableTableManager extends RootTableManager<
             required int amountMinor,
             Value<String?> categoryFk = const Value.absent(),
             required int position,
+            Value<String> kind = const Value.absent(),
+            Value<int?> baseAmountMinor = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               LocalExpenseItemsCompanion.insert(
@@ -24468,6 +24593,8 @@ class $$LocalExpenseItemsTableTableManager extends RootTableManager<
             amountMinor: amountMinor,
             categoryFk: categoryFk,
             position: position,
+            kind: kind,
+            baseAmountMinor: baseAmountMinor,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

@@ -29,7 +29,14 @@ void main() {
   });
 
   group('each step matches its snapshot', () {
-    for (final (from, to) in [(46, 47), (47, 48), (48, 49), (49, 50), (50, 51)]) {
+    for (final (from, to) in [
+      (46, 47),
+      (47, 48),
+      (48, 49),
+      (49, 50),
+      (50, 51),
+      (51, 52)
+    ]) {
       test('v$from -> v$to', () async {
         final connection = await verifier.startAt(from);
         final db = FinanceDatabase(connection);
@@ -137,5 +144,20 @@ void main() {
     expect(await db.select(db.syncOutbox).get(), isEmpty);
     final legacy = await db.customSelect('SELECT id FROM groups').get();
     expect(legacy.map((r) => r.read<String>('id')), ['g1']);
+  });
+
+  test('v51 -> v52 keeps personal items and marks them as items', () async {
+    final schema = await verifier.schemaAt(51);
+    schema.rawDatabase.execute(
+      "INSERT INTO local_expense_items (id, expense_id, name, amount_minor, "
+      "position) VALUES ('i1', 'e1', 'Salad', 6600, 0)",
+    );
+    final db = FinanceDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 52);
+    final items = await db.select(db.localExpenseItems).get();
+    expect(items.single.kind, 'item');
+    expect(items.single.amountMinor, 6600);
+    expect(items.single.baseAmountMinor, isNull);
   });
 }

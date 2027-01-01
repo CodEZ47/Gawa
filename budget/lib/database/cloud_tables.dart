@@ -250,10 +250,20 @@ class LocalExpenseItems extends Table {
   TextColumn get expenseId => text()();
   TextColumn get name => text()();
 
-  /// Includes its share of tax, tip and discount.
+  /// An item: its amount including its share of tax, tip and discount.
+  /// An adjustment row: the personal part of that adjustment (signed: a
+  /// discount is negative).
   IntColumn get amountMinor => integer()();
   TextColumn get categoryFk => text().nullable()();
   IntColumn get position => integer()();
+
+  /// v52. 'item', or the adjustment kind (tax, tip, service, discount) for
+  /// the personal part of an adjustment line; [id] is then that line's id.
+  /// Kept so editing the bill rebuilds exactly what was saved.
+  TextColumn get kind => text().withDefault(const Constant('item'))();
+
+  /// v52. An item's amount as entered, before tax, tip and discount.
+  IntColumn get baseAmountMinor => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

@@ -95,18 +95,31 @@ class ExpenseDraft {
 
 /// A personal-only item with its share of tax, tip and discount.
 class PersonalItem {
-  const PersonalItem(this.id, this.name, this.amountMinor, this.categoryFk, this.position);
+  const PersonalItem(
+      this.id, this.name, this.amountMinor, this.categoryFk, this.position,
+      {int? baseAmountMinor})
+      : baseAmountMinor = baseAmountMinor ?? amountMinor;
   final String id;
   final String name;
+
+  /// Including its share of tax, tip and discount.
   final int amountMinor;
+
+  /// As entered.
+  final int baseAmountMinor;
   final String? categoryFk;
   final int position;
 }
 
 class BuiltExpense {
-  const BuiltExpense(this.payload, this.personalItems, this.lineOwed);
+  const BuiltExpense(this.payload, this.personalItems, this.lineOwed,
+      {this.personalAdjustments = const {}});
   final SharedExpensePayload payload;
   final List<PersonalItem> personalItems;
+
+  /// Adjustment line id → (kind, the personal part, negative for a discount).
+  /// Kept on the phone so editing rebuilds the bill exactly (§9.8).
+  final Map<String, (LineKind, int)> personalAdjustments;
 
   /// line id → member id → owed (shared lines only), for the cache.
   final Map<String, Map<String, int>> lineOwed;
@@ -147,7 +160,9 @@ BuiltExpense buildExpense(ExpenseDraft draft, {required String myMemberId}) {
         categoryKey: draft.categoryKey,
         spentAt: draft.spentAt,
         splitMethod: draft.method,
-        payers: [for (final e in draft.payers.entries) PayloadPayer(e.key, e.value)],
+        payers: [
+          for (final e in draft.payers.entries) PayloadPayer(e.key, e.value)
+        ],
         shares: [
           for (final p in draft.participants)
             PayloadShare(p.memberId, owed[p.memberId]!,
@@ -182,7 +197,9 @@ BuiltExpense buildExpense(ExpenseDraft draft, {required String myMemberId}) {
   // Adjustments: a proportional one is split between the personal and the
   // shared part (§9.8); only the shared part is sent.
   final List<SplitLine> sent = [];
-  final Map<String, int> personalAdjustment = {}; // sign-adjusted, per adjustment
+  final Map<String, int> personalAdjustment =
+      {}; // sign-adjusted, per adjustment
+  final Map<String, LineKind> adjustmentKind = {};
   int position = 0;
   for (final DraftLine l in draft.lines) {
     if (isPersonal(l)) continue;
@@ -190,7 +207,9 @@ BuiltExpense buildExpense(ExpenseDraft draft, {required String myMemberId}) {
     if (l.kind != LineKind.item && l.split == LineSplit.proportional) {
       final (int personal, int shared) = splitAdjustmentPersonalShared(
           l.amountMinor, personalItemsTotal, sharedItemsTotal);
-      personalAdjustment[l.id] = l.kind == LineKind.discount ? -personal : personal;
+      personalAdjustment[l.id] =
+          l.kind == LineKind.discount ? -personal : personal;
+      adjustmentKind[l.id] = l.kind;
       amount = shared;
     }
     if (amount <= 0) continue;
@@ -202,7 +221,8 @@ BuiltExpense buildExpense(ExpenseDraft draft, {required String myMemberId}) {
       amountMinor: amount,
       shares: l.shares,
       position: position++,
-      categoryKey: l.kind == LineKind.item ? (l.categoryKey ?? draft.categoryKey) : null,
+      categoryKey:
+          l.kind == LineKind.item ? (l.categoryKey ?? draft.categoryKey) : null,
     ));
   }
 
@@ -243,8 +263,9 @@ BuiltExpense buildExpense(ExpenseDraft draft, {required String myMemberId}) {
       splitMethod: SplitMethod.itemized,
       payers: [for (final e in payers.entries) PayloadPayer(e.key, e.value)],
       shares: [
-        for (final e in (result.totals.entries.toList()
-          ..sort((a, b) => a.key.compareTo(b.key))))
+        for (final e
+            in (result.totals.entries.toList()
+              ..sort((a, b) => a.key.compareTo(b.key))))
           PayloadShare(e.key, e.value),
       ],
       items: sent,
@@ -253,8 +274,15 @@ BuiltExpense buildExpense(ExpenseDraft draft, {required String myMemberId}) {
     [
       for (final (int i, DraftLine l) in personalLines.indexed)
         PersonalItem(l.id, l.name.trim(), l.amountMinor + extra[l.id]!,
-            l.localCategoryFk, i),
+            l.localCategoryFk, i,
+            baseAmountMinor: l.amountMinor),
     ],
     result.lineOwed,
+    personalAdjustments: personalLines.isEmpty
+        ? const {}
+        : {
+            for (final e in personalAdjustment.entries)
+              if (e.value != 0) e.key: (adjustmentKind[e.key]!, e.value)
+          },
   );
 }
