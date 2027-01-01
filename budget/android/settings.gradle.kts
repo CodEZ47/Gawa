@@ -12,8 +12,22 @@ pluginManagement {
 
     repositories {
         google()
+        // Google's mirror of Maven Central, tried first: CI runners share IPs and
+        // repo.maven.apache.org answers them with HTTP 429. The originals stay as
+        // fallbacks. (Project dependencies: allprojects in build.gradle.)
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
         gradlePluginPortal()
+    }
+}
+
+// Many Flutter plugins resolve their own Gradle classpath in a
+// `buildscript { repositories { google(); mavenCentral() } }` block, which
+// pluginManagement and allprojects don't reach. beforeProject runs before each
+// project's build script, so the mirror goes ahead of those repositories too.
+gradle.beforeProject {
+    buildscript.repositories.maven {
+        url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
     }
 }
 

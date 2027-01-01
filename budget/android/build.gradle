@@ -1,6 +1,13 @@
+// Project dependencies are resolved from these (not from a settings
+// dependencyResolutionManagement block, which Gradle ignores for projects that
+// declare repositories, as every project here does).
 allprojects {
     repositories {
         google()
+        // Google's mirror of Maven Central, tried first: CI runners share IPs and
+        // repo.maven.apache.org answers them with HTTP 429. mavenCentral() stays
+        // as the fallback.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         mavenCentral()
     }
 }

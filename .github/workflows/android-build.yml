@@ -48,7 +48,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+
+      # Caches Gradle dependencies and wrapper distributions and validates the
+      # wrapper, so each run downloads less from Maven Central (which rate-limits
+      # shared CI IPs with HTTP 429). "basic" is the open-source (MIT) provider.
+      # Must come before any flutter build or gradlew call.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
         uses: subosito/flutter-action@v2
@@ -103,7 +111,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+
+      # Caches Gradle dependencies and wrapper distributions and validates the
+      # wrapper, so each run downloads less from Maven Central (which rate-limits
+      # shared CI IPs with HTTP 429). "basic" is the open-source (MIT) provider.
+      # Must come before any flutter build or gradlew call.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
         uses: subosito/flutter-action@v2
