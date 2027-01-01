@@ -1432,14 +1432,16 @@ end $$;
 - **Writes go to Drift and the outbox first.** Client-generated UUIDs plus `mutation_id` make every push safe to retry.
 
 ### 8.2 Pull
-- **Paging (P2, 🚫 LAUNCH BLOCKER L11):** today `sync_pull` pages only `activity`; groups, members, expenses and settlements come back as one document, which grows with the group's history. With the sync client in P2, add keyset paging for every entity (`updated_at, id` cursor and a page size, returning `has_more` per entity), and make `sync_pull_group` page the same way.
+- **Paging (done in P2, migration `20270101000100_sync_paging.sql`):** `sync_pull(p_since, p_last_activity_id, p_group_id, p_after jsonb, p_limit)` pages every entity with a keyset cursor on `(updated_at, id)` (activity on `id`), `p_limit` 200 by default (clamped 1–1000). Each response has `next` (one cursor per entity) and `has_more`. The client repeats the call with the **same** `p_since` and `p_after = next` until `has_more` is false; an entity missing from `p_after` on a later page is already complete and is skipped. `sync_pull_group(p_group_id, p_after, p_limit)` pages the same way.
 - **`sync_pull(p_since timestamptz)`** (`security invoker`, so RLS applies) returns `server_time`, `memberships` (all of my `group_members` rows), plus every visible `groups`, `group_members`, `expenses` (with payers, shares, items, and revisions metadata), and `settlements` row whose `updated_at > p_since − 30 s`, and `activity` with `id > last_activity_id`.
-- **Cursor:** `sync_state.pull_cursor = server_time` after the response is applied. The 30-second overlap catches late commits. Upserts are idempotent (skipped when `version ≤ cached`).
+- **Cursor:** `sync_state.pull_cursor = server_time` **of the first page**, once every page is applied. The 30-second overlap catches late commits. Upserts are idempotent (skipped when `version ≤ cached`).
 - **Newly visible groups** (in `memberships` but not in the cache): `sync_pull_group(group_id)` fetches the whole group.
 - **Left or removed:** the group stays cached as read-only with a banner. Nothing is deleted locally.
 - **When to pull:** on start and when returning to the foreground, after every successful push, on pull-to-refresh, and on a Realtime ping.
 - **Realtime is only a ping:** subscribe to `postgres_changes` `INSERT` on `activity` filtered to my groups. The payload is **never applied**; it only triggers `sync_pull`. A missed ping is harmless.
 - **No push notifications in v1 (decided).** After a pull, the app may show a **local** notification ("Alice added 'Groceries' in Flat"), using the existing `flutter_local_notifications`.
+
+- **Another account on this phone:** if `sync_state.owner_user_id` isn't the signed-in user, the group cache and outbox are wiped before the first pull. Sign-out wipes them too, after warning if changes are unsent.
 
 ### 8.3 Push and retries
 - The outbox is processed **in order, one entry at a time**, whenever the device is online. A later edit to the same entity **replaces** an earlier one that hasn't been sent yet.
@@ -1461,7 +1463,7 @@ end $$;
 |---|---|
 | Browse groups, expenses, balances, activity, history | Sign-in |
 | Add, edit, delete, undo, or restore expenses; record payments or forgiveness ("Pending") | Create, preview, accept, or revoke invites |
-| Create a group; add placeholder members | Leave, remove, change roles, archive |
+| Add or rename placeholder members | Create a group (the server creates my membership); leave, remove, change roles, archive |
 | Personal-ledger updates (§9) | First sync of a newly joined group; account deletion |
 
 ### 8.6 Drift schema 50 → 51
@@ -2122,7 +2124,7 @@ Everything else on the list is already compliant, and needs re-checking after th
   - step 2 fails: its transaction rolls back, nothing has changed;
   - step 3 fails after step 2 committed: the account still exists with its groups already cleaned up, and the user can still sign in. A retry re-runs step 2 (idempotent: it finds nothing, or cleans up a group rejoined in between), then step 3;
   - step 3 succeeds but the response is lost: on retry, Auth answers `user_not_found` for the (gateway-verified) token, so the function answers 200 `deleted` again.
-  The auth user is never deleted before the group cleanup has committed. Deploy with `supabase functions deploy delete-account` (it needs no extra secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are built in). An end-to-end test with a real sign-in is on the P2 checklist (§10).
+  The auth user is never deleted before the group cleanup has committed. Deploy with `supabase functions deploy delete-account` (it needs no extra secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are built in). End-to-end check (P2): `bash supabase/checks/delete_account_negative.sh` sends only requests that must be refused (no token, the anon key, a forged JWT, another user's id in the body or query) and prints status codes; then delete a test account in the app and run the read-only `supabase/checks/deleted_account.sql` with its user id.
 
   **🚫 LAUNCH BLOCKER** (the in-app part ships in P4)
 
