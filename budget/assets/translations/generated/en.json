@@ -124,6 +124,7 @@
   "gawa-account-explainer": "Group members see only your display name. Your personal transactions stay on this phone.",
   "gawa-sign-out": "Sign out",
   "gawa-sign-out-question": "Sign out?",
+  "gawa-sign-out-unsent": "{count} group changes haven't reached the server yet and will be lost if you sign out now. Connect to the internet and try again, or sign out anyway.",
   "gawa-sign-out-description": "Your personal transactions stay on this phone. Sign in again to use groups.",
   "gawa-signed-out": "Signed out",
   "gawa-delete-account": "Delete account",

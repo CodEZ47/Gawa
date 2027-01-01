@@ -1,7 +1,9 @@
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/account/signInPage.dart';
+import 'package:budget/pages/account/syncDebugPage.dart';
 import 'package:budget/services/supabase/auth_service.dart';
+import 'package:budget/services/supabase/gawa_groups.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -96,10 +98,24 @@ class _SignedInViewState extends State<_SignedInView> {
       GawaAuthService.instance.fetchMyDisplayName();
 
   Future<void> signOut() async {
+    // Group changes not yet sent are lost on sign-out (the cache is cleared):
+    // try once more, then say how many are left.
+    final GawaGroups? groups = GawaGroups.instance;
+    int unsent = 0;
+    if (groups != null) {
+      unsent = await groups.sync.outbox.pendingCount();
+      if (unsent > 0) {
+        await groups.sync.sync();
+        unsent = await groups.sync.outbox.pendingCount();
+      }
+    }
+    if (!mounted) return;
     final result = await openPopup(
       context,
       title: "gawa-sign-out-question".tr(),
-      description: "gawa-sign-out-description".tr(),
+      description: unsent > 0
+          ? "gawa-sign-out-unsent".tr(namedArgs: {"count": unsent.toString()})
+          : "gawa-sign-out-description".tr(),
       icon: appStateSettings["outlinedIcons"]
           ? Icons.logout_outlined
           : Icons.logout_rounded,
@@ -161,15 +177,19 @@ class _SignedInViewState extends State<_SignedInView> {
           textColor: getColor(context, "textLight"),
         ),
         const SizedBox(height: 4),
-        FutureBuilder<String?>(
-          future: displayName,
-          builder: (context, snapshot) => TextFont(
-            // Display name from the server profile; falls back to the email
-            // (only shown on this device) while offline.
-            text: snapshot.data ?? widget.state.email ?? "",
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            maxLines: 2,
+        GestureDetector(
+          // Hidden: the sync test screen.
+          onLongPress: () => pushRoute(context, const SyncDebugPage()),
+          child: FutureBuilder<String?>(
+            future: displayName,
+            builder: (context, snapshot) => TextFont(
+              // Display name from the server profile; falls back to the email
+              // (only shown on this device) while offline.
+              text: snapshot.data ?? widget.state.email ?? "",
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              maxLines: 2,
+            ),
           ),
         ),
         if (widget.state.email != null)
