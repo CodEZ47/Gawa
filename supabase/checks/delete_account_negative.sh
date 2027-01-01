@@ -27,10 +27,16 @@ check() { # name, expected codes (regex), curl args...
   if [[ $code =~ ^($want)$ ]]; then echo "ok    $code  $name"; else echo "FAIL  $code  $name (want $want)"; fail=1; fi
 }
 
+# A well-formed token that was never signed by the project: header and claims are
+# real JSON, the signature is the word "signature". Built here so no token-shaped
+# literal sits in the repo.
+b64url() { printf '%s' "$1" | base64 | tr -d '=\n' | tr '/+' '_-'; }
+forged="$(b64url '{"alg":"HS256","typ":"JWT"}').$(b64url '{"sub":"00000000-0000-4000-8000-000000000001","role":"authenticated"}').$(b64url signature)"
+
 check "no Authorization header"            '401'     -X POST "$fn" -H "apikey: $anon"
 check "the anon key as the bearer token"   '401'     -X POST "$fn" -H "apikey: $anon" -H "Authorization: Bearer $anon"
 check "a forged JWT"                       '401'     -X POST "$fn" -H "apikey: $anon" \
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJyb2xlIjoiYXV0aGVudGljYXRlZCJ9.c2lnbmF0dXJl"
+  -H "Authorization: Bearer $forged"
 check "another user's id in the body"      '401'     -X POST "$fn" -H "apikey: $anon" -H "Authorization: Bearer $anon" \
   -H 'Content-Type: application/json' --data-raw "{\"user_id\":\"$other_id\",\"id\":\"$other_id\"}"
 check "another user's id in the query"     '401'     -X POST "$fn?user_id=$other_id" -H "apikey: $anon"

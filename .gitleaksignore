@@ -35,3 +35,10 @@
 # nothing for us to rotate, and no longer in the tree. The .gitleaks.toml allowlist
 # covers the later commits it appears in; this is the commit it was first added in.
 71b636000cd81dc44ea9070f55fbbb9e53bb96ff:budget/android/app/google-services.json:gcp-api-key:31
+
+# --- supabase/checks/delete_account_negative.sh, commit 2f4dffcf (2027-01-01) ------
+# False positive: our own forged test token (claims: an all-zero user id, role
+# "authenticated"; signature: the literal word "signature"), used to check that the
+# delete-account function refuses an unsigned token. Never a real credential. The
+# script now builds it at run time; reviewed 2027-01-02.
+2f4dffcf3fd1bef1995855aeb4d5a6b9cda017f2:supabase/checks/delete_account_negative.sh:jwt:33
