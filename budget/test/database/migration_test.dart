@@ -29,7 +29,7 @@ void main() {
   });
 
   group('each step matches its snapshot', () {
-    for (final (from, to) in [(46, 47), (47, 48), (48, 49), (49, 50)]) {
+    for (final (from, to) in [(46, 47), (47, 48), (48, 49), (49, 50), (50, 51)]) {
       test('v$from -> v$to', () async {
         final connection = await verifier.startAt(from);
         final db = FinanceDatabase(connection);
@@ -107,5 +107,35 @@ void main() {
         ['hash-first', null]);
     expect(rows.map((r) => r.read<DateTime?>('disabled_at')).toList(),
         [null, null]);
+  });
+
+  test('v50 -> v51 adds the group cache and seeds the category map', () async {
+    final schema = await verifier.schemaAt(50);
+    final raw = schema.rawDatabase;
+    // Cashew's default Groceries ("2") and Transit ("4") exist; the others don't.
+    raw.execute(
+      "INSERT INTO categories (category_pk, name, date_created, "
+      "date_time_modified, \"order\", income) "
+      "VALUES ('2', 'Groceries', 0, 0, 0, 0), ('4', 'Transit', 0, 0, 1, 0)",
+    );
+    // A legacy group stays as it is (read-only in the UI, §3.5).
+    raw.execute(
+      "INSERT INTO groups (id, name, group_key, color_hex, date_created, "
+      "date_time_modified) VALUES ('g1', 'Trip', 'k1', '#000000', 0, 0)",
+    );
+
+    final db = FinanceDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 51);
+
+    final mappings = await (db.select(db.sharedCategoryMap)
+          ..orderBy([(t) => OrderingTerm(expression: t.categoryKey)]))
+        .get();
+    expect({for (final m in mappings) m.categoryKey: m.localCategoryPk},
+        {'food': '2', 'transport': '4'});
+    expect(await db.select(db.cloudGroups).get(), isEmpty);
+    expect(await db.select(db.syncOutbox).get(), isEmpty);
+    final legacy = await db.customSelect('SELECT id FROM groups').get();
+    expect(legacy.map((r) => r.read<String>('id')), ['g1']);
   });
 }

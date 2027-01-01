@@ -1,6 +1,7 @@
 import 'package:budget/functions.dart';
 import 'package:budget/struct/excludedFromTotals.dart';
 import 'package:budget/struct/settlement_category.dart';
+import 'package:budget/database/cloud_tables.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/homePage/homePageLineGraph.dart';
 import 'package:budget/pages/objectivesListPage.dart';
@@ -27,7 +28,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 50;
+int schemaVersionGlobal = 51;
 
 // To update and migrate the database, check the README
 
@@ -780,6 +781,20 @@ class CategoryWithTotal {
   GroupMembers,
   SharedExpenses,
   SyncLogs,
+  // Schema 51: Supabase group cache, outbox and personal links (cloud_tables.dart).
+  CloudGroups,
+  CloudGroupMembers,
+  CloudExpenses,
+  CloudExpensePayers,
+  CloudExpenseShares,
+  CloudExpenseItems,
+  CloudSettlements,
+  CloudActivity,
+  SyncOutbox,
+  SyncState,
+  SharedCategoryMap,
+  SharedLedgerLinks,
+  LocalExpenseItems,
 ])
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -1333,6 +1348,42 @@ AND EXISTS (
                 print("Migration Error: backfill groups.owner_device_id_hash " +
                     e.toString());
               }
+            },
+            // Supabase group cache, outbox and personal links
+            // (docs/supabase-design.md §8.6). The legacy group tables are left
+            // as they are (read-only in the UI, §3.5).
+            from50To51: (m, schema) async {
+              for (final TableInfo table in [
+                schema.cloudGroups,
+                schema.cloudGroupMembers,
+                schema.cloudExpenses,
+                schema.cloudExpensePayers,
+                schema.cloudExpenseShares,
+                schema.cloudExpenseItems,
+                schema.cloudSettlements,
+                schema.cloudActivity,
+                schema.syncOutbox,
+                schema.syncState,
+                schema.sharedCategoryMap,
+                schema.sharedLedgerLinks,
+                schema.localExpenseItems,
+              ]) {
+                await m.createTable(table);
+              }
+              for (final Index index in [
+                schema.cloudGroupMembersGroup,
+                schema.cloudExpensesGroupSpent,
+                schema.cloudExpenseSharesMember,
+                schema.cloudExpenseItemsExpense,
+                schema.cloudSettlementsGroup,
+                schema.cloudActivityGroup,
+                schema.syncOutboxStatusNext,
+                schema.sharedLedgerLinksSource,
+                schema.localExpenseItemsExpense,
+              ]) {
+                await m.createIndex(index);
+              }
+              await seedSharedCategoryMap(this);
             },
           ),
         );

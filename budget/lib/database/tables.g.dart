@@ -8903,6 +8903,5479 @@ class SyncLogsCompanion extends UpdateCompanion<SyncLog> {
   }
 }
 
+class $CloudGroupsTable extends CloudGroups
+    with TableInfo<$CloudGroupsTable, CloudGroup> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudGroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _colorHexMeta =
+      const VerificationMeta('colorHex');
+  @override
+  late final GeneratedColumn<String> colorHex = GeneratedColumn<String>(
+      'color_hex', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _currencyMeta =
+      const VerificationMeta('currency');
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+      'currency', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _simplifyDebtsMeta =
+      const VerificationMeta('simplifyDebts');
+  @override
+  late final GeneratedColumn<bool> simplifyDebts = GeneratedColumn<bool>(
+      'simplify_debts', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("simplify_debts" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _membersCanInviteMeta =
+      const VerificationMeta('membersCanInvite');
+  @override
+  late final GeneratedColumn<bool> membersCanInvite = GeneratedColumn<bool>(
+      'members_can_invite', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("members_can_invite" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _archivedAtMeta =
+      const VerificationMeta('archivedAt');
+  @override
+  late final GeneratedColumn<DateTime> archivedAt = GeneratedColumn<DateTime>(
+      'archived_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _versionMeta =
+      const VerificationMeta('version');
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+      'version', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _myMemberIdMeta =
+      const VerificationMeta('myMemberId');
+  @override
+  late final GeneratedColumn<String> myMemberId = GeneratedColumn<String>(
+      'my_member_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _myStatusMeta =
+      const VerificationMeta('myStatus');
+  @override
+  late final GeneratedColumn<String> myStatus = GeneratedColumn<String>(
+      'my_status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _myRoleMeta = const VerificationMeta('myRole');
+  @override
+  late final GeneratedColumn<String> myRole = GeneratedColumn<String>(
+      'my_role', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        name,
+        colorHex,
+        currency,
+        simplifyDebts,
+        membersCanInvite,
+        archivedAt,
+        updatedAt,
+        version,
+        myMemberId,
+        myStatus,
+        myRole
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_groups';
+  @override
+  VerificationContext validateIntegrity(Insertable<CloudGroup> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('color_hex')) {
+      context.handle(_colorHexMeta,
+          colorHex.isAcceptableOrUnknown(data['color_hex']!, _colorHexMeta));
+    }
+    if (data.containsKey('currency')) {
+      context.handle(_currencyMeta,
+          currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta));
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('simplify_debts')) {
+      context.handle(
+          _simplifyDebtsMeta,
+          simplifyDebts.isAcceptableOrUnknown(
+              data['simplify_debts']!, _simplifyDebtsMeta));
+    }
+    if (data.containsKey('members_can_invite')) {
+      context.handle(
+          _membersCanInviteMeta,
+          membersCanInvite.isAcceptableOrUnknown(
+              data['members_can_invite']!, _membersCanInviteMeta));
+    }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+          _archivedAtMeta,
+          archivedAt.isAcceptableOrUnknown(
+              data['archived_at']!, _archivedAtMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(_versionMeta,
+          version.isAcceptableOrUnknown(data['version']!, _versionMeta));
+    } else if (isInserting) {
+      context.missing(_versionMeta);
+    }
+    if (data.containsKey('my_member_id')) {
+      context.handle(
+          _myMemberIdMeta,
+          myMemberId.isAcceptableOrUnknown(
+              data['my_member_id']!, _myMemberIdMeta));
+    }
+    if (data.containsKey('my_status')) {
+      context.handle(_myStatusMeta,
+          myStatus.isAcceptableOrUnknown(data['my_status']!, _myStatusMeta));
+    } else if (isInserting) {
+      context.missing(_myStatusMeta);
+    }
+    if (data.containsKey('my_role')) {
+      context.handle(_myRoleMeta,
+          myRole.isAcceptableOrUnknown(data['my_role']!, _myRoleMeta));
+    } else if (isInserting) {
+      context.missing(_myRoleMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CloudGroup map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudGroup(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      colorHex: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}color_hex']),
+      currency: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}currency'])!,
+      simplifyDebts: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}simplify_debts'])!,
+      membersCanInvite: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}members_can_invite'])!,
+      archivedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}archived_at']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      version: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}version'])!,
+      myMemberId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}my_member_id']),
+      myStatus: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}my_status'])!,
+      myRole: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}my_role'])!,
+    );
+  }
+
+  @override
+  $CloudGroupsTable createAlias(String alias) {
+    return $CloudGroupsTable(attachedDatabase, alias);
+  }
+}
+
+class CloudGroup extends DataClass implements Insertable<CloudGroup> {
+  final String id;
+  final String name;
+  final String? colorHex;
+  final String currency;
+  final bool simplifyDebts;
+  final bool membersCanInvite;
+  final DateTime? archivedAt;
+  final DateTime updatedAt;
+
+  /// Server version; 0 = created on this device and not yet synced.
+  final int version;
+  final String? myMemberId;
+
+  /// active | left | removed
+  final String myStatus;
+
+  /// owner | admin | member
+  final String myRole;
+  const CloudGroup(
+      {required this.id,
+      required this.name,
+      this.colorHex,
+      required this.currency,
+      required this.simplifyDebts,
+      required this.membersCanInvite,
+      this.archivedAt,
+      required this.updatedAt,
+      required this.version,
+      this.myMemberId,
+      required this.myStatus,
+      required this.myRole});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || colorHex != null) {
+      map['color_hex'] = Variable<String>(colorHex);
+    }
+    map['currency'] = Variable<String>(currency);
+    map['simplify_debts'] = Variable<bool>(simplifyDebts);
+    map['members_can_invite'] = Variable<bool>(membersCanInvite);
+    if (!nullToAbsent || archivedAt != null) {
+      map['archived_at'] = Variable<DateTime>(archivedAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || myMemberId != null) {
+      map['my_member_id'] = Variable<String>(myMemberId);
+    }
+    map['my_status'] = Variable<String>(myStatus);
+    map['my_role'] = Variable<String>(myRole);
+    return map;
+  }
+
+  CloudGroupsCompanion toCompanion(bool nullToAbsent) {
+    return CloudGroupsCompanion(
+      id: Value(id),
+      name: Value(name),
+      colorHex: colorHex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(colorHex),
+      currency: Value(currency),
+      simplifyDebts: Value(simplifyDebts),
+      membersCanInvite: Value(membersCanInvite),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
+      updatedAt: Value(updatedAt),
+      version: Value(version),
+      myMemberId: myMemberId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(myMemberId),
+      myStatus: Value(myStatus),
+      myRole: Value(myRole),
+    );
+  }
+
+  factory CloudGroup.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudGroup(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      colorHex: serializer.fromJson<String?>(json['colorHex']),
+      currency: serializer.fromJson<String>(json['currency']),
+      simplifyDebts: serializer.fromJson<bool>(json['simplifyDebts']),
+      membersCanInvite: serializer.fromJson<bool>(json['membersCanInvite']),
+      archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      version: serializer.fromJson<int>(json['version']),
+      myMemberId: serializer.fromJson<String?>(json['myMemberId']),
+      myStatus: serializer.fromJson<String>(json['myStatus']),
+      myRole: serializer.fromJson<String>(json['myRole']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'colorHex': serializer.toJson<String?>(colorHex),
+      'currency': serializer.toJson<String>(currency),
+      'simplifyDebts': serializer.toJson<bool>(simplifyDebts),
+      'membersCanInvite': serializer.toJson<bool>(membersCanInvite),
+      'archivedAt': serializer.toJson<DateTime?>(archivedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'version': serializer.toJson<int>(version),
+      'myMemberId': serializer.toJson<String?>(myMemberId),
+      'myStatus': serializer.toJson<String>(myStatus),
+      'myRole': serializer.toJson<String>(myRole),
+    };
+  }
+
+  CloudGroup copyWith(
+          {String? id,
+          String? name,
+          Value<String?> colorHex = const Value.absent(),
+          String? currency,
+          bool? simplifyDebts,
+          bool? membersCanInvite,
+          Value<DateTime?> archivedAt = const Value.absent(),
+          DateTime? updatedAt,
+          int? version,
+          Value<String?> myMemberId = const Value.absent(),
+          String? myStatus,
+          String? myRole}) =>
+      CloudGroup(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        colorHex: colorHex.present ? colorHex.value : this.colorHex,
+        currency: currency ?? this.currency,
+        simplifyDebts: simplifyDebts ?? this.simplifyDebts,
+        membersCanInvite: membersCanInvite ?? this.membersCanInvite,
+        archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        version: version ?? this.version,
+        myMemberId: myMemberId.present ? myMemberId.value : this.myMemberId,
+        myStatus: myStatus ?? this.myStatus,
+        myRole: myRole ?? this.myRole,
+      );
+  CloudGroup copyWithCompanion(CloudGroupsCompanion data) {
+    return CloudGroup(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      colorHex: data.colorHex.present ? data.colorHex.value : this.colorHex,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      simplifyDebts: data.simplifyDebts.present
+          ? data.simplifyDebts.value
+          : this.simplifyDebts,
+      membersCanInvite: data.membersCanInvite.present
+          ? data.membersCanInvite.value
+          : this.membersCanInvite,
+      archivedAt:
+          data.archivedAt.present ? data.archivedAt.value : this.archivedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      version: data.version.present ? data.version.value : this.version,
+      myMemberId:
+          data.myMemberId.present ? data.myMemberId.value : this.myMemberId,
+      myStatus: data.myStatus.present ? data.myStatus.value : this.myStatus,
+      myRole: data.myRole.present ? data.myRole.value : this.myRole,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudGroup(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('colorHex: $colorHex, ')
+          ..write('currency: $currency, ')
+          ..write('simplifyDebts: $simplifyDebts, ')
+          ..write('membersCanInvite: $membersCanInvite, ')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version, ')
+          ..write('myMemberId: $myMemberId, ')
+          ..write('myStatus: $myStatus, ')
+          ..write('myRole: $myRole')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      name,
+      colorHex,
+      currency,
+      simplifyDebts,
+      membersCanInvite,
+      archivedAt,
+      updatedAt,
+      version,
+      myMemberId,
+      myStatus,
+      myRole);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudGroup &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.colorHex == this.colorHex &&
+          other.currency == this.currency &&
+          other.simplifyDebts == this.simplifyDebts &&
+          other.membersCanInvite == this.membersCanInvite &&
+          other.archivedAt == this.archivedAt &&
+          other.updatedAt == this.updatedAt &&
+          other.version == this.version &&
+          other.myMemberId == this.myMemberId &&
+          other.myStatus == this.myStatus &&
+          other.myRole == this.myRole);
+}
+
+class CloudGroupsCompanion extends UpdateCompanion<CloudGroup> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String?> colorHex;
+  final Value<String> currency;
+  final Value<bool> simplifyDebts;
+  final Value<bool> membersCanInvite;
+  final Value<DateTime?> archivedAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> version;
+  final Value<String?> myMemberId;
+  final Value<String> myStatus;
+  final Value<String> myRole;
+  final Value<int> rowid;
+  const CloudGroupsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.colorHex = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.simplifyDebts = const Value.absent(),
+    this.membersCanInvite = const Value.absent(),
+    this.archivedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.myMemberId = const Value.absent(),
+    this.myStatus = const Value.absent(),
+    this.myRole = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudGroupsCompanion.insert({
+    required String id,
+    required String name,
+    this.colorHex = const Value.absent(),
+    required String currency,
+    this.simplifyDebts = const Value.absent(),
+    this.membersCanInvite = const Value.absent(),
+    this.archivedAt = const Value.absent(),
+    required DateTime updatedAt,
+    required int version,
+    this.myMemberId = const Value.absent(),
+    required String myStatus,
+    required String myRole,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        name = Value(name),
+        currency = Value(currency),
+        updatedAt = Value(updatedAt),
+        version = Value(version),
+        myStatus = Value(myStatus),
+        myRole = Value(myRole);
+  static Insertable<CloudGroup> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? colorHex,
+    Expression<String>? currency,
+    Expression<bool>? simplifyDebts,
+    Expression<bool>? membersCanInvite,
+    Expression<DateTime>? archivedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? version,
+    Expression<String>? myMemberId,
+    Expression<String>? myStatus,
+    Expression<String>? myRole,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (colorHex != null) 'color_hex': colorHex,
+      if (currency != null) 'currency': currency,
+      if (simplifyDebts != null) 'simplify_debts': simplifyDebts,
+      if (membersCanInvite != null) 'members_can_invite': membersCanInvite,
+      if (archivedAt != null) 'archived_at': archivedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (version != null) 'version': version,
+      if (myMemberId != null) 'my_member_id': myMemberId,
+      if (myStatus != null) 'my_status': myStatus,
+      if (myRole != null) 'my_role': myRole,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudGroupsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? name,
+      Value<String?>? colorHex,
+      Value<String>? currency,
+      Value<bool>? simplifyDebts,
+      Value<bool>? membersCanInvite,
+      Value<DateTime?>? archivedAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? version,
+      Value<String?>? myMemberId,
+      Value<String>? myStatus,
+      Value<String>? myRole,
+      Value<int>? rowid}) {
+    return CloudGroupsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      colorHex: colorHex ?? this.colorHex,
+      currency: currency ?? this.currency,
+      simplifyDebts: simplifyDebts ?? this.simplifyDebts,
+      membersCanInvite: membersCanInvite ?? this.membersCanInvite,
+      archivedAt: archivedAt ?? this.archivedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      version: version ?? this.version,
+      myMemberId: myMemberId ?? this.myMemberId,
+      myStatus: myStatus ?? this.myStatus,
+      myRole: myRole ?? this.myRole,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (colorHex.present) {
+      map['color_hex'] = Variable<String>(colorHex.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (simplifyDebts.present) {
+      map['simplify_debts'] = Variable<bool>(simplifyDebts.value);
+    }
+    if (membersCanInvite.present) {
+      map['members_can_invite'] = Variable<bool>(membersCanInvite.value);
+    }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<DateTime>(archivedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (myMemberId.present) {
+      map['my_member_id'] = Variable<String>(myMemberId.value);
+    }
+    if (myStatus.present) {
+      map['my_status'] = Variable<String>(myStatus.value);
+    }
+    if (myRole.present) {
+      map['my_role'] = Variable<String>(myRole.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudGroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('colorHex: $colorHex, ')
+          ..write('currency: $currency, ')
+          ..write('simplifyDebts: $simplifyDebts, ')
+          ..write('membersCanInvite: $membersCanInvite, ')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version, ')
+          ..write('myMemberId: $myMemberId, ')
+          ..write('myStatus: $myStatus, ')
+          ..write('myRole: $myRole, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CloudGroupMembersTable extends CloudGroupMembers
+    with TableInfo<$CloudGroupMembersTable, CloudGroupMember> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudGroupMembersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+      'user_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _displayNameMeta =
+      const VerificationMeta('displayName');
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+      'display_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+      'role', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _versionMeta =
+      const VerificationMeta('version');
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+      'version', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, groupId, userId, displayName, role, status, version, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_group_members';
+  @override
+  VerificationContext validateIntegrity(Insertable<CloudGroupMember> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+          _displayNameMeta,
+          displayName.isAcceptableOrUnknown(
+              data['display_name']!, _displayNameMeta));
+    } else if (isInserting) {
+      context.missing(_displayNameMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+          _roleMeta, role.isAcceptableOrUnknown(data['role']!, _roleMeta));
+    } else if (isInserting) {
+      context.missing(_roleMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(_versionMeta,
+          version.isAcceptableOrUnknown(data['version']!, _versionMeta));
+    } else if (isInserting) {
+      context.missing(_versionMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CloudGroupMember map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudGroupMember(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id'])!,
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}user_id']),
+      displayName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}display_name'])!,
+      role: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}role'])!,
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      version: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}version'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $CloudGroupMembersTable createAlias(String alias) {
+    return $CloudGroupMembersTable(attachedDatabase, alias);
+  }
+}
+
+class CloudGroupMember extends DataClass
+    implements Insertable<CloudGroupMember> {
+  final String id;
+  final String groupId;
+
+  /// null = placeholder (not on Gawa yet) or a deleted account.
+  final String? userId;
+  final String displayName;
+  final String role;
+  final String status;
+  final int version;
+  final DateTime updatedAt;
+  const CloudGroupMember(
+      {required this.id,
+      required this.groupId,
+      this.userId,
+      required this.displayName,
+      required this.role,
+      required this.status,
+      required this.version,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
+    }
+    map['display_name'] = Variable<String>(displayName);
+    map['role'] = Variable<String>(role);
+    map['status'] = Variable<String>(status);
+    map['version'] = Variable<int>(version);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  CloudGroupMembersCompanion toCompanion(bool nullToAbsent) {
+    return CloudGroupMembersCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      userId:
+          userId == null && nullToAbsent ? const Value.absent() : Value(userId),
+      displayName: Value(displayName),
+      role: Value(role),
+      status: Value(status),
+      version: Value(version),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory CloudGroupMember.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudGroupMember(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      userId: serializer.fromJson<String?>(json['userId']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      role: serializer.fromJson<String>(json['role']),
+      status: serializer.fromJson<String>(json['status']),
+      version: serializer.fromJson<int>(json['version']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'userId': serializer.toJson<String?>(userId),
+      'displayName': serializer.toJson<String>(displayName),
+      'role': serializer.toJson<String>(role),
+      'status': serializer.toJson<String>(status),
+      'version': serializer.toJson<int>(version),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  CloudGroupMember copyWith(
+          {String? id,
+          String? groupId,
+          Value<String?> userId = const Value.absent(),
+          String? displayName,
+          String? role,
+          String? status,
+          int? version,
+          DateTime? updatedAt}) =>
+      CloudGroupMember(
+        id: id ?? this.id,
+        groupId: groupId ?? this.groupId,
+        userId: userId.present ? userId.value : this.userId,
+        displayName: displayName ?? this.displayName,
+        role: role ?? this.role,
+        status: status ?? this.status,
+        version: version ?? this.version,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  CloudGroupMember copyWithCompanion(CloudGroupMembersCompanion data) {
+    return CloudGroupMember(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      displayName:
+          data.displayName.present ? data.displayName.value : this.displayName,
+      role: data.role.present ? data.role.value : this.role,
+      status: data.status.present ? data.status.value : this.status,
+      version: data.version.present ? data.version.value : this.version,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudGroupMember(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('displayName: $displayName, ')
+          ..write('role: $role, ')
+          ..write('status: $status, ')
+          ..write('version: $version, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, groupId, userId, displayName, role, status, version, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudGroupMember &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.userId == this.userId &&
+          other.displayName == this.displayName &&
+          other.role == this.role &&
+          other.status == this.status &&
+          other.version == this.version &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CloudGroupMembersCompanion extends UpdateCompanion<CloudGroupMember> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String?> userId;
+  final Value<String> displayName;
+  final Value<String> role;
+  final Value<String> status;
+  final Value<int> version;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const CloudGroupMembersCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.role = const Value.absent(),
+    this.status = const Value.absent(),
+    this.version = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudGroupMembersCompanion.insert({
+    required String id,
+    required String groupId,
+    this.userId = const Value.absent(),
+    required String displayName,
+    required String role,
+    required String status,
+    required int version,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        groupId = Value(groupId),
+        displayName = Value(displayName),
+        role = Value(role),
+        status = Value(status),
+        version = Value(version),
+        updatedAt = Value(updatedAt);
+  static Insertable<CloudGroupMember> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? userId,
+    Expression<String>? displayName,
+    Expression<String>? role,
+    Expression<String>? status,
+    Expression<int>? version,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (userId != null) 'user_id': userId,
+      if (displayName != null) 'display_name': displayName,
+      if (role != null) 'role': role,
+      if (status != null) 'status': status,
+      if (version != null) 'version': version,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudGroupMembersCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? groupId,
+      Value<String?>? userId,
+      Value<String>? displayName,
+      Value<String>? role,
+      Value<String>? status,
+      Value<int>? version,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return CloudGroupMembersCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      userId: userId ?? this.userId,
+      displayName: displayName ?? this.displayName,
+      role: role ?? this.role,
+      status: status ?? this.status,
+      version: version ?? this.version,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudGroupMembersCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('userId: $userId, ')
+          ..write('displayName: $displayName, ')
+          ..write('role: $role, ')
+          ..write('status: $status, ')
+          ..write('version: $version, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CloudExpensesTable extends CloudExpenses
+    with TableInfo<$CloudExpensesTable, CloudExpense> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudExpensesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMinorMeta =
+      const VerificationMeta('amountMinor');
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+      'amount_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _currencyMeta =
+      const VerificationMeta('currency');
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+      'currency', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _categoryKeyMeta =
+      const VerificationMeta('categoryKey');
+  @override
+  late final GeneratedColumn<String> categoryKey = GeneratedColumn<String>(
+      'category_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _spentAtMeta =
+      const VerificationMeta('spentAt');
+  @override
+  late final GeneratedColumn<DateTime> spentAt = GeneratedColumn<DateTime>(
+      'spent_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _splitMethodMeta =
+      const VerificationMeta('splitMethod');
+  @override
+  late final GeneratedColumn<String> splitMethod = GeneratedColumn<String>(
+      'split_method', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _createdByMeta =
+      const VerificationMeta('createdBy');
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+      'created_by', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _versionMeta =
+      const VerificationMeta('version');
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+      'version', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _revisionsJsonMeta =
+      const VerificationMeta('revisionsJson');
+  @override
+  late final GeneratedColumn<String> revisionsJson = GeneratedColumn<String>(
+      'revisions_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('[]'));
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        groupId,
+        title,
+        amountMinor,
+        currency,
+        categoryKey,
+        spentAt,
+        splitMethod,
+        createdBy,
+        deletedAt,
+        updatedAt,
+        version,
+        revisionsJson
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_expenses';
+  @override
+  VerificationContext validateIntegrity(Insertable<CloudExpense> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+          _amountMinorMeta,
+          amountMinor.isAcceptableOrUnknown(
+              data['amount_minor']!, _amountMinorMeta));
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(_currencyMeta,
+          currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta));
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('category_key')) {
+      context.handle(
+          _categoryKeyMeta,
+          categoryKey.isAcceptableOrUnknown(
+              data['category_key']!, _categoryKeyMeta));
+    } else if (isInserting) {
+      context.missing(_categoryKeyMeta);
+    }
+    if (data.containsKey('spent_at')) {
+      context.handle(_spentAtMeta,
+          spentAt.isAcceptableOrUnknown(data['spent_at']!, _spentAtMeta));
+    } else if (isInserting) {
+      context.missing(_spentAtMeta);
+    }
+    if (data.containsKey('split_method')) {
+      context.handle(
+          _splitMethodMeta,
+          splitMethod.isAcceptableOrUnknown(
+              data['split_method']!, _splitMethodMeta));
+    } else if (isInserting) {
+      context.missing(_splitMethodMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(_createdByMeta,
+          createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta));
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(_versionMeta,
+          version.isAcceptableOrUnknown(data['version']!, _versionMeta));
+    } else if (isInserting) {
+      context.missing(_versionMeta);
+    }
+    if (data.containsKey('revisions_json')) {
+      context.handle(
+          _revisionsJsonMeta,
+          revisionsJson.isAcceptableOrUnknown(
+              data['revisions_json']!, _revisionsJsonMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CloudExpense map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudExpense(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      amountMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount_minor'])!,
+      currency: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}currency'])!,
+      categoryKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_key'])!,
+      spentAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}spent_at'])!,
+      splitMethod: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}split_method'])!,
+      createdBy: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_by']),
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      version: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}version'])!,
+      revisionsJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}revisions_json'])!,
+    );
+  }
+
+  @override
+  $CloudExpensesTable createAlias(String alias) {
+    return $CloudExpensesTable(attachedDatabase, alias);
+  }
+}
+
+class CloudExpense extends DataClass implements Insertable<CloudExpense> {
+  final String id;
+  final String groupId;
+  final String title;
+  final int amountMinor;
+  final String currency;
+
+  /// food | transport | rent | utilities | entertainment | other (§4.2)
+  final String categoryKey;
+  final DateTime spentAt;
+
+  /// equal | exact | percent | shares | itemized
+  final String splitMethod;
+  final String? createdBy;
+  final DateTime? deletedAt;
+  final DateTime updatedAt;
+
+  /// Server version; 0 = created on this device and not yet synced.
+  final int version;
+
+  /// Revision metadata from the server, for History: [{id, version, replacedBy,
+  /// replacedAt}].
+  final String revisionsJson;
+  const CloudExpense(
+      {required this.id,
+      required this.groupId,
+      required this.title,
+      required this.amountMinor,
+      required this.currency,
+      required this.categoryKey,
+      required this.spentAt,
+      required this.splitMethod,
+      this.createdBy,
+      this.deletedAt,
+      required this.updatedAt,
+      required this.version,
+      required this.revisionsJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    map['title'] = Variable<String>(title);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['currency'] = Variable<String>(currency);
+    map['category_key'] = Variable<String>(categoryKey);
+    map['spent_at'] = Variable<DateTime>(spentAt);
+    map['split_method'] = Variable<String>(splitMethod);
+    if (!nullToAbsent || createdBy != null) {
+      map['created_by'] = Variable<String>(createdBy);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['version'] = Variable<int>(version);
+    map['revisions_json'] = Variable<String>(revisionsJson);
+    return map;
+  }
+
+  CloudExpensesCompanion toCompanion(bool nullToAbsent) {
+    return CloudExpensesCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      title: Value(title),
+      amountMinor: Value(amountMinor),
+      currency: Value(currency),
+      categoryKey: Value(categoryKey),
+      spentAt: Value(spentAt),
+      splitMethod: Value(splitMethod),
+      createdBy: createdBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      updatedAt: Value(updatedAt),
+      version: Value(version),
+      revisionsJson: Value(revisionsJson),
+    );
+  }
+
+  factory CloudExpense.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudExpense(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      title: serializer.fromJson<String>(json['title']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      currency: serializer.fromJson<String>(json['currency']),
+      categoryKey: serializer.fromJson<String>(json['categoryKey']),
+      spentAt: serializer.fromJson<DateTime>(json['spentAt']),
+      splitMethod: serializer.fromJson<String>(json['splitMethod']),
+      createdBy: serializer.fromJson<String?>(json['createdBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      version: serializer.fromJson<int>(json['version']),
+      revisionsJson: serializer.fromJson<String>(json['revisionsJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'title': serializer.toJson<String>(title),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'currency': serializer.toJson<String>(currency),
+      'categoryKey': serializer.toJson<String>(categoryKey),
+      'spentAt': serializer.toJson<DateTime>(spentAt),
+      'splitMethod': serializer.toJson<String>(splitMethod),
+      'createdBy': serializer.toJson<String?>(createdBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'version': serializer.toJson<int>(version),
+      'revisionsJson': serializer.toJson<String>(revisionsJson),
+    };
+  }
+
+  CloudExpense copyWith(
+          {String? id,
+          String? groupId,
+          String? title,
+          int? amountMinor,
+          String? currency,
+          String? categoryKey,
+          DateTime? spentAt,
+          String? splitMethod,
+          Value<String?> createdBy = const Value.absent(),
+          Value<DateTime?> deletedAt = const Value.absent(),
+          DateTime? updatedAt,
+          int? version,
+          String? revisionsJson}) =>
+      CloudExpense(
+        id: id ?? this.id,
+        groupId: groupId ?? this.groupId,
+        title: title ?? this.title,
+        amountMinor: amountMinor ?? this.amountMinor,
+        currency: currency ?? this.currency,
+        categoryKey: categoryKey ?? this.categoryKey,
+        spentAt: spentAt ?? this.spentAt,
+        splitMethod: splitMethod ?? this.splitMethod,
+        createdBy: createdBy.present ? createdBy.value : this.createdBy,
+        deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        version: version ?? this.version,
+        revisionsJson: revisionsJson ?? this.revisionsJson,
+      );
+  CloudExpense copyWithCompanion(CloudExpensesCompanion data) {
+    return CloudExpense(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      title: data.title.present ? data.title.value : this.title,
+      amountMinor:
+          data.amountMinor.present ? data.amountMinor.value : this.amountMinor,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      categoryKey:
+          data.categoryKey.present ? data.categoryKey.value : this.categoryKey,
+      spentAt: data.spentAt.present ? data.spentAt.value : this.spentAt,
+      splitMethod:
+          data.splitMethod.present ? data.splitMethod.value : this.splitMethod,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      version: data.version.present ? data.version.value : this.version,
+      revisionsJson: data.revisionsJson.present
+          ? data.revisionsJson.value
+          : this.revisionsJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudExpense(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('title: $title, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('categoryKey: $categoryKey, ')
+          ..write('spentAt: $spentAt, ')
+          ..write('splitMethod: $splitMethod, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version, ')
+          ..write('revisionsJson: $revisionsJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      groupId,
+      title,
+      amountMinor,
+      currency,
+      categoryKey,
+      spentAt,
+      splitMethod,
+      createdBy,
+      deletedAt,
+      updatedAt,
+      version,
+      revisionsJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudExpense &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.title == this.title &&
+          other.amountMinor == this.amountMinor &&
+          other.currency == this.currency &&
+          other.categoryKey == this.categoryKey &&
+          other.spentAt == this.spentAt &&
+          other.splitMethod == this.splitMethod &&
+          other.createdBy == this.createdBy &&
+          other.deletedAt == this.deletedAt &&
+          other.updatedAt == this.updatedAt &&
+          other.version == this.version &&
+          other.revisionsJson == this.revisionsJson);
+}
+
+class CloudExpensesCompanion extends UpdateCompanion<CloudExpense> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String> title;
+  final Value<int> amountMinor;
+  final Value<String> currency;
+  final Value<String> categoryKey;
+  final Value<DateTime> spentAt;
+  final Value<String> splitMethod;
+  final Value<String?> createdBy;
+  final Value<DateTime?> deletedAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> version;
+  final Value<String> revisionsJson;
+  final Value<int> rowid;
+  const CloudExpensesCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.categoryKey = const Value.absent(),
+    this.spentAt = const Value.absent(),
+    this.splitMethod = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.revisionsJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudExpensesCompanion.insert({
+    required String id,
+    required String groupId,
+    required String title,
+    required int amountMinor,
+    required String currency,
+    required String categoryKey,
+    required DateTime spentAt,
+    required String splitMethod,
+    this.createdBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required DateTime updatedAt,
+    required int version,
+    this.revisionsJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        groupId = Value(groupId),
+        title = Value(title),
+        amountMinor = Value(amountMinor),
+        currency = Value(currency),
+        categoryKey = Value(categoryKey),
+        spentAt = Value(spentAt),
+        splitMethod = Value(splitMethod),
+        updatedAt = Value(updatedAt),
+        version = Value(version);
+  static Insertable<CloudExpense> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? title,
+    Expression<int>? amountMinor,
+    Expression<String>? currency,
+    Expression<String>? categoryKey,
+    Expression<DateTime>? spentAt,
+    Expression<String>? splitMethod,
+    Expression<String>? createdBy,
+    Expression<DateTime>? deletedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? version,
+    Expression<String>? revisionsJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (title != null) 'title': title,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (currency != null) 'currency': currency,
+      if (categoryKey != null) 'category_key': categoryKey,
+      if (spentAt != null) 'spent_at': spentAt,
+      if (splitMethod != null) 'split_method': splitMethod,
+      if (createdBy != null) 'created_by': createdBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (version != null) 'version': version,
+      if (revisionsJson != null) 'revisions_json': revisionsJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudExpensesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? groupId,
+      Value<String>? title,
+      Value<int>? amountMinor,
+      Value<String>? currency,
+      Value<String>? categoryKey,
+      Value<DateTime>? spentAt,
+      Value<String>? splitMethod,
+      Value<String?>? createdBy,
+      Value<DateTime?>? deletedAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? version,
+      Value<String>? revisionsJson,
+      Value<int>? rowid}) {
+    return CloudExpensesCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      title: title ?? this.title,
+      amountMinor: amountMinor ?? this.amountMinor,
+      currency: currency ?? this.currency,
+      categoryKey: categoryKey ?? this.categoryKey,
+      spentAt: spentAt ?? this.spentAt,
+      splitMethod: splitMethod ?? this.splitMethod,
+      createdBy: createdBy ?? this.createdBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      version: version ?? this.version,
+      revisionsJson: revisionsJson ?? this.revisionsJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (categoryKey.present) {
+      map['category_key'] = Variable<String>(categoryKey.value);
+    }
+    if (spentAt.present) {
+      map['spent_at'] = Variable<DateTime>(spentAt.value);
+    }
+    if (splitMethod.present) {
+      map['split_method'] = Variable<String>(splitMethod.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (revisionsJson.present) {
+      map['revisions_json'] = Variable<String>(revisionsJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudExpensesCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('title: $title, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('categoryKey: $categoryKey, ')
+          ..write('spentAt: $spentAt, ')
+          ..write('splitMethod: $splitMethod, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version, ')
+          ..write('revisionsJson: $revisionsJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CloudExpensePayersTable extends CloudExpensePayers
+    with TableInfo<$CloudExpensePayersTable, CloudExpensePayer> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudExpensePayersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _expenseIdMeta =
+      const VerificationMeta('expenseId');
+  @override
+  late final GeneratedColumn<String> expenseId = GeneratedColumn<String>(
+      'expense_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _memberIdMeta =
+      const VerificationMeta('memberId');
+  @override
+  late final GeneratedColumn<String> memberId = GeneratedColumn<String>(
+      'member_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _paidMinorMeta =
+      const VerificationMeta('paidMinor');
+  @override
+  late final GeneratedColumn<int> paidMinor = GeneratedColumn<int>(
+      'paid_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [expenseId, memberId, paidMinor];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_expense_payers';
+  @override
+  VerificationContext validateIntegrity(Insertable<CloudExpensePayer> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('expense_id')) {
+      context.handle(_expenseIdMeta,
+          expenseId.isAcceptableOrUnknown(data['expense_id']!, _expenseIdMeta));
+    } else if (isInserting) {
+      context.missing(_expenseIdMeta);
+    }
+    if (data.containsKey('member_id')) {
+      context.handle(_memberIdMeta,
+          memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta));
+    } else if (isInserting) {
+      context.missing(_memberIdMeta);
+    }
+    if (data.containsKey('paid_minor')) {
+      context.handle(_paidMinorMeta,
+          paidMinor.isAcceptableOrUnknown(data['paid_minor']!, _paidMinorMeta));
+    } else if (isInserting) {
+      context.missing(_paidMinorMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {expenseId, memberId};
+  @override
+  CloudExpensePayer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudExpensePayer(
+      expenseId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}expense_id'])!,
+      memberId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}member_id'])!,
+      paidMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}paid_minor'])!,
+    );
+  }
+
+  @override
+  $CloudExpensePayersTable createAlias(String alias) {
+    return $CloudExpensePayersTable(attachedDatabase, alias);
+  }
+}
+
+class CloudExpensePayer extends DataClass
+    implements Insertable<CloudExpensePayer> {
+  final String expenseId;
+  final String memberId;
+  final int paidMinor;
+  const CloudExpensePayer(
+      {required this.expenseId,
+      required this.memberId,
+      required this.paidMinor});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['expense_id'] = Variable<String>(expenseId);
+    map['member_id'] = Variable<String>(memberId);
+    map['paid_minor'] = Variable<int>(paidMinor);
+    return map;
+  }
+
+  CloudExpensePayersCompanion toCompanion(bool nullToAbsent) {
+    return CloudExpensePayersCompanion(
+      expenseId: Value(expenseId),
+      memberId: Value(memberId),
+      paidMinor: Value(paidMinor),
+    );
+  }
+
+  factory CloudExpensePayer.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudExpensePayer(
+      expenseId: serializer.fromJson<String>(json['expenseId']),
+      memberId: serializer.fromJson<String>(json['memberId']),
+      paidMinor: serializer.fromJson<int>(json['paidMinor']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'expenseId': serializer.toJson<String>(expenseId),
+      'memberId': serializer.toJson<String>(memberId),
+      'paidMinor': serializer.toJson<int>(paidMinor),
+    };
+  }
+
+  CloudExpensePayer copyWith(
+          {String? expenseId, String? memberId, int? paidMinor}) =>
+      CloudExpensePayer(
+        expenseId: expenseId ?? this.expenseId,
+        memberId: memberId ?? this.memberId,
+        paidMinor: paidMinor ?? this.paidMinor,
+      );
+  CloudExpensePayer copyWithCompanion(CloudExpensePayersCompanion data) {
+    return CloudExpensePayer(
+      expenseId: data.expenseId.present ? data.expenseId.value : this.expenseId,
+      memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      paidMinor: data.paidMinor.present ? data.paidMinor.value : this.paidMinor,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudExpensePayer(')
+          ..write('expenseId: $expenseId, ')
+          ..write('memberId: $memberId, ')
+          ..write('paidMinor: $paidMinor')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(expenseId, memberId, paidMinor);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudExpensePayer &&
+          other.expenseId == this.expenseId &&
+          other.memberId == this.memberId &&
+          other.paidMinor == this.paidMinor);
+}
+
+class CloudExpensePayersCompanion extends UpdateCompanion<CloudExpensePayer> {
+  final Value<String> expenseId;
+  final Value<String> memberId;
+  final Value<int> paidMinor;
+  final Value<int> rowid;
+  const CloudExpensePayersCompanion({
+    this.expenseId = const Value.absent(),
+    this.memberId = const Value.absent(),
+    this.paidMinor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudExpensePayersCompanion.insert({
+    required String expenseId,
+    required String memberId,
+    required int paidMinor,
+    this.rowid = const Value.absent(),
+  })  : expenseId = Value(expenseId),
+        memberId = Value(memberId),
+        paidMinor = Value(paidMinor);
+  static Insertable<CloudExpensePayer> custom({
+    Expression<String>? expenseId,
+    Expression<String>? memberId,
+    Expression<int>? paidMinor,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (expenseId != null) 'expense_id': expenseId,
+      if (memberId != null) 'member_id': memberId,
+      if (paidMinor != null) 'paid_minor': paidMinor,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudExpensePayersCompanion copyWith(
+      {Value<String>? expenseId,
+      Value<String>? memberId,
+      Value<int>? paidMinor,
+      Value<int>? rowid}) {
+    return CloudExpensePayersCompanion(
+      expenseId: expenseId ?? this.expenseId,
+      memberId: memberId ?? this.memberId,
+      paidMinor: paidMinor ?? this.paidMinor,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (expenseId.present) {
+      map['expense_id'] = Variable<String>(expenseId.value);
+    }
+    if (memberId.present) {
+      map['member_id'] = Variable<String>(memberId.value);
+    }
+    if (paidMinor.present) {
+      map['paid_minor'] = Variable<int>(paidMinor.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudExpensePayersCompanion(')
+          ..write('expenseId: $expenseId, ')
+          ..write('memberId: $memberId, ')
+          ..write('paidMinor: $paidMinor, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CloudExpenseSharesTable extends CloudExpenseShares
+    with TableInfo<$CloudExpenseSharesTable, CloudExpenseShare> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudExpenseSharesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _expenseIdMeta =
+      const VerificationMeta('expenseId');
+  @override
+  late final GeneratedColumn<String> expenseId = GeneratedColumn<String>(
+      'expense_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _memberIdMeta =
+      const VerificationMeta('memberId');
+  @override
+  late final GeneratedColumn<String> memberId = GeneratedColumn<String>(
+      'member_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _owedMinorMeta =
+      const VerificationMeta('owedMinor');
+  @override
+  late final GeneratedColumn<int> owedMinor = GeneratedColumn<int>(
+      'owed_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _shareInputMeta =
+      const VerificationMeta('shareInput');
+  @override
+  late final GeneratedColumn<double> shareInput = GeneratedColumn<double>(
+      'share_input', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [expenseId, memberId, owedMinor, shareInput];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_expense_shares';
+  @override
+  VerificationContext validateIntegrity(Insertable<CloudExpenseShare> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('expense_id')) {
+      context.handle(_expenseIdMeta,
+          expenseId.isAcceptableOrUnknown(data['expense_id']!, _expenseIdMeta));
+    } else if (isInserting) {
+      context.missing(_expenseIdMeta);
+    }
+    if (data.containsKey('member_id')) {
+      context.handle(_memberIdMeta,
+          memberId.isAcceptableOrUnknown(data['member_id']!, _memberIdMeta));
+    } else if (isInserting) {
+      context.missing(_memberIdMeta);
+    }
+    if (data.containsKey('owed_minor')) {
+      context.handle(_owedMinorMeta,
+          owedMinor.isAcceptableOrUnknown(data['owed_minor']!, _owedMinorMeta));
+    } else if (isInserting) {
+      context.missing(_owedMinorMeta);
+    }
+    if (data.containsKey('share_input')) {
+      context.handle(
+          _shareInputMeta,
+          shareInput.isAcceptableOrUnknown(
+              data['share_input']!, _shareInputMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {expenseId, memberId};
+  @override
+  CloudExpenseShare map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudExpenseShare(
+      expenseId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}expense_id'])!,
+      memberId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}member_id'])!,
+      owedMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}owed_minor'])!,
+      shareInput: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}share_input']),
+    );
+  }
+
+  @override
+  $CloudExpenseSharesTable createAlias(String alias) {
+    return $CloudExpenseSharesTable(attachedDatabase, alias);
+  }
+}
+
+class CloudExpenseShare extends DataClass
+    implements Insertable<CloudExpenseShare> {
+  final String expenseId;
+  final String memberId;
+  final int owedMinor;
+
+  /// percent (0–100) or portions weight; null for equal/exact/itemized.
+  final double? shareInput;
+  const CloudExpenseShare(
+      {required this.expenseId,
+      required this.memberId,
+      required this.owedMinor,
+      this.shareInput});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['expense_id'] = Variable<String>(expenseId);
+    map['member_id'] = Variable<String>(memberId);
+    map['owed_minor'] = Variable<int>(owedMinor);
+    if (!nullToAbsent || shareInput != null) {
+      map['share_input'] = Variable<double>(shareInput);
+    }
+    return map;
+  }
+
+  CloudExpenseSharesCompanion toCompanion(bool nullToAbsent) {
+    return CloudExpenseSharesCompanion(
+      expenseId: Value(expenseId),
+      memberId: Value(memberId),
+      owedMinor: Value(owedMinor),
+      shareInput: shareInput == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shareInput),
+    );
+  }
+
+  factory CloudExpenseShare.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudExpenseShare(
+      expenseId: serializer.fromJson<String>(json['expenseId']),
+      memberId: serializer.fromJson<String>(json['memberId']),
+      owedMinor: serializer.fromJson<int>(json['owedMinor']),
+      shareInput: serializer.fromJson<double?>(json['shareInput']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'expenseId': serializer.toJson<String>(expenseId),
+      'memberId': serializer.toJson<String>(memberId),
+      'owedMinor': serializer.toJson<int>(owedMinor),
+      'shareInput': serializer.toJson<double?>(shareInput),
+    };
+  }
+
+  CloudExpenseShare copyWith(
+          {String? expenseId,
+          String? memberId,
+          int? owedMinor,
+          Value<double?> shareInput = const Value.absent()}) =>
+      CloudExpenseShare(
+        expenseId: expenseId ?? this.expenseId,
+        memberId: memberId ?? this.memberId,
+        owedMinor: owedMinor ?? this.owedMinor,
+        shareInput: shareInput.present ? shareInput.value : this.shareInput,
+      );
+  CloudExpenseShare copyWithCompanion(CloudExpenseSharesCompanion data) {
+    return CloudExpenseShare(
+      expenseId: data.expenseId.present ? data.expenseId.value : this.expenseId,
+      memberId: data.memberId.present ? data.memberId.value : this.memberId,
+      owedMinor: data.owedMinor.present ? data.owedMinor.value : this.owedMinor,
+      shareInput:
+          data.shareInput.present ? data.shareInput.value : this.shareInput,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudExpenseShare(')
+          ..write('expenseId: $expenseId, ')
+          ..write('memberId: $memberId, ')
+          ..write('owedMinor: $owedMinor, ')
+          ..write('shareInput: $shareInput')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(expenseId, memberId, owedMinor, shareInput);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudExpenseShare &&
+          other.expenseId == this.expenseId &&
+          other.memberId == this.memberId &&
+          other.owedMinor == this.owedMinor &&
+          other.shareInput == this.shareInput);
+}
+
+class CloudExpenseSharesCompanion extends UpdateCompanion<CloudExpenseShare> {
+  final Value<String> expenseId;
+  final Value<String> memberId;
+  final Value<int> owedMinor;
+  final Value<double?> shareInput;
+  final Value<int> rowid;
+  const CloudExpenseSharesCompanion({
+    this.expenseId = const Value.absent(),
+    this.memberId = const Value.absent(),
+    this.owedMinor = const Value.absent(),
+    this.shareInput = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudExpenseSharesCompanion.insert({
+    required String expenseId,
+    required String memberId,
+    required int owedMinor,
+    this.shareInput = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : expenseId = Value(expenseId),
+        memberId = Value(memberId),
+        owedMinor = Value(owedMinor);
+  static Insertable<CloudExpenseShare> custom({
+    Expression<String>? expenseId,
+    Expression<String>? memberId,
+    Expression<int>? owedMinor,
+    Expression<double>? shareInput,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (expenseId != null) 'expense_id': expenseId,
+      if (memberId != null) 'member_id': memberId,
+      if (owedMinor != null) 'owed_minor': owedMinor,
+      if (shareInput != null) 'share_input': shareInput,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudExpenseSharesCompanion copyWith(
+      {Value<String>? expenseId,
+      Value<String>? memberId,
+      Value<int>? owedMinor,
+      Value<double?>? shareInput,
+      Value<int>? rowid}) {
+    return CloudExpenseSharesCompanion(
+      expenseId: expenseId ?? this.expenseId,
+      memberId: memberId ?? this.memberId,
+      owedMinor: owedMinor ?? this.owedMinor,
+      shareInput: shareInput ?? this.shareInput,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (expenseId.present) {
+      map['expense_id'] = Variable<String>(expenseId.value);
+    }
+    if (memberId.present) {
+      map['member_id'] = Variable<String>(memberId.value);
+    }
+    if (owedMinor.present) {
+      map['owed_minor'] = Variable<int>(owedMinor.value);
+    }
+    if (shareInput.present) {
+      map['share_input'] = Variable<double>(shareInput.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudExpenseSharesCompanion(')
+          ..write('expenseId: $expenseId, ')
+          ..write('memberId: $memberId, ')
+          ..write('owedMinor: $owedMinor, ')
+          ..write('shareInput: $shareInput, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CloudExpenseItemsTable extends CloudExpenseItems
+    with TableInfo<$CloudExpenseItemsTable, CloudExpenseItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudExpenseItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _expenseIdMeta =
+      const VerificationMeta('expenseId');
+  @override
+  late final GeneratedColumn<String> expenseId = GeneratedColumn<String>(
+      'expense_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _positionMeta =
+      const VerificationMeta('position');
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+      'position', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('item'));
+  static const VerificationMeta _splitMeta = const VerificationMeta('split');
+  @override
+  late final GeneratedColumn<String> split = GeneratedColumn<String>(
+      'split', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('equal'));
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMinorMeta =
+      const VerificationMeta('amountMinor');
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+      'amount_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _categoryKeyMeta =
+      const VerificationMeta('categoryKey');
+  @override
+  late final GeneratedColumn<String> categoryKey = GeneratedColumn<String>(
+      'category_key', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _sharesJsonMeta =
+      const VerificationMeta('sharesJson');
+  @override
+  late final GeneratedColumn<String> sharesJson = GeneratedColumn<String>(
+      'shares_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        expenseId,
+        position,
+        kind,
+        split,
+        name,
+        amountMinor,
+        categoryKey,
+        sharesJson
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_expense_items';
+  @override
+  VerificationContext validateIntegrity(Insertable<CloudExpenseItem> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('expense_id')) {
+      context.handle(_expenseIdMeta,
+          expenseId.isAcceptableOrUnknown(data['expense_id']!, _expenseIdMeta));
+    } else if (isInserting) {
+      context.missing(_expenseIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(_positionMeta,
+          position.isAcceptableOrUnknown(data['position']!, _positionMeta));
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    }
+    if (data.containsKey('split')) {
+      context.handle(
+          _splitMeta, split.isAcceptableOrUnknown(data['split']!, _splitMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+          _amountMinorMeta,
+          amountMinor.isAcceptableOrUnknown(
+              data['amount_minor']!, _amountMinorMeta));
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('category_key')) {
+      context.handle(
+          _categoryKeyMeta,
+          categoryKey.isAcceptableOrUnknown(
+              data['category_key']!, _categoryKeyMeta));
+    }
+    if (data.containsKey('shares_json')) {
+      context.handle(
+          _sharesJsonMeta,
+          sharesJson.isAcceptableOrUnknown(
+              data['shares_json']!, _sharesJsonMeta));
+    } else if (isInserting) {
+      context.missing(_sharesJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CloudExpenseItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudExpenseItem(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      expenseId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}expense_id'])!,
+      position: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}position'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      split: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}split'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      amountMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount_minor'])!,
+      categoryKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_key']),
+      sharesJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}shares_json'])!,
+    );
+  }
+
+  @override
+  $CloudExpenseItemsTable createAlias(String alias) {
+    return $CloudExpenseItemsTable(attachedDatabase, alias);
+  }
+}
+
+class CloudExpenseItem extends DataClass
+    implements Insertable<CloudExpenseItem> {
+  final String id;
+  final String expenseId;
+  final int position;
+
+  /// item | tax | tip | service | discount
+  final String kind;
+
+  /// equal | shares | exact | proportional
+  final String split;
+  final String name;
+  final int amountMinor;
+  final String? categoryKey;
+
+  /// [{memberId, weight, exactMinor, owedMinor}] (owedMinor from the server).
+  final String sharesJson;
+  const CloudExpenseItem(
+      {required this.id,
+      required this.expenseId,
+      required this.position,
+      required this.kind,
+      required this.split,
+      required this.name,
+      required this.amountMinor,
+      this.categoryKey,
+      required this.sharesJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['expense_id'] = Variable<String>(expenseId);
+    map['position'] = Variable<int>(position);
+    map['kind'] = Variable<String>(kind);
+    map['split'] = Variable<String>(split);
+    map['name'] = Variable<String>(name);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    if (!nullToAbsent || categoryKey != null) {
+      map['category_key'] = Variable<String>(categoryKey);
+    }
+    map['shares_json'] = Variable<String>(sharesJson);
+    return map;
+  }
+
+  CloudExpenseItemsCompanion toCompanion(bool nullToAbsent) {
+    return CloudExpenseItemsCompanion(
+      id: Value(id),
+      expenseId: Value(expenseId),
+      position: Value(position),
+      kind: Value(kind),
+      split: Value(split),
+      name: Value(name),
+      amountMinor: Value(amountMinor),
+      categoryKey: categoryKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryKey),
+      sharesJson: Value(sharesJson),
+    );
+  }
+
+  factory CloudExpenseItem.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudExpenseItem(
+      id: serializer.fromJson<String>(json['id']),
+      expenseId: serializer.fromJson<String>(json['expenseId']),
+      position: serializer.fromJson<int>(json['position']),
+      kind: serializer.fromJson<String>(json['kind']),
+      split: serializer.fromJson<String>(json['split']),
+      name: serializer.fromJson<String>(json['name']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      categoryKey: serializer.fromJson<String?>(json['categoryKey']),
+      sharesJson: serializer.fromJson<String>(json['sharesJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'expenseId': serializer.toJson<String>(expenseId),
+      'position': serializer.toJson<int>(position),
+      'kind': serializer.toJson<String>(kind),
+      'split': serializer.toJson<String>(split),
+      'name': serializer.toJson<String>(name),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'categoryKey': serializer.toJson<String?>(categoryKey),
+      'sharesJson': serializer.toJson<String>(sharesJson),
+    };
+  }
+
+  CloudExpenseItem copyWith(
+          {String? id,
+          String? expenseId,
+          int? position,
+          String? kind,
+          String? split,
+          String? name,
+          int? amountMinor,
+          Value<String?> categoryKey = const Value.absent(),
+          String? sharesJson}) =>
+      CloudExpenseItem(
+        id: id ?? this.id,
+        expenseId: expenseId ?? this.expenseId,
+        position: position ?? this.position,
+        kind: kind ?? this.kind,
+        split: split ?? this.split,
+        name: name ?? this.name,
+        amountMinor: amountMinor ?? this.amountMinor,
+        categoryKey: categoryKey.present ? categoryKey.value : this.categoryKey,
+        sharesJson: sharesJson ?? this.sharesJson,
+      );
+  CloudExpenseItem copyWithCompanion(CloudExpenseItemsCompanion data) {
+    return CloudExpenseItem(
+      id: data.id.present ? data.id.value : this.id,
+      expenseId: data.expenseId.present ? data.expenseId.value : this.expenseId,
+      position: data.position.present ? data.position.value : this.position,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      split: data.split.present ? data.split.value : this.split,
+      name: data.name.present ? data.name.value : this.name,
+      amountMinor:
+          data.amountMinor.present ? data.amountMinor.value : this.amountMinor,
+      categoryKey:
+          data.categoryKey.present ? data.categoryKey.value : this.categoryKey,
+      sharesJson:
+          data.sharesJson.present ? data.sharesJson.value : this.sharesJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudExpenseItem(')
+          ..write('id: $id, ')
+          ..write('expenseId: $expenseId, ')
+          ..write('position: $position, ')
+          ..write('kind: $kind, ')
+          ..write('split: $split, ')
+          ..write('name: $name, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('categoryKey: $categoryKey, ')
+          ..write('sharesJson: $sharesJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, expenseId, position, kind, split, name,
+      amountMinor, categoryKey, sharesJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudExpenseItem &&
+          other.id == this.id &&
+          other.expenseId == this.expenseId &&
+          other.position == this.position &&
+          other.kind == this.kind &&
+          other.split == this.split &&
+          other.name == this.name &&
+          other.amountMinor == this.amountMinor &&
+          other.categoryKey == this.categoryKey &&
+          other.sharesJson == this.sharesJson);
+}
+
+class CloudExpenseItemsCompanion extends UpdateCompanion<CloudExpenseItem> {
+  final Value<String> id;
+  final Value<String> expenseId;
+  final Value<int> position;
+  final Value<String> kind;
+  final Value<String> split;
+  final Value<String> name;
+  final Value<int> amountMinor;
+  final Value<String?> categoryKey;
+  final Value<String> sharesJson;
+  final Value<int> rowid;
+  const CloudExpenseItemsCompanion({
+    this.id = const Value.absent(),
+    this.expenseId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.split = const Value.absent(),
+    this.name = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.categoryKey = const Value.absent(),
+    this.sharesJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudExpenseItemsCompanion.insert({
+    required String id,
+    required String expenseId,
+    required int position,
+    this.kind = const Value.absent(),
+    this.split = const Value.absent(),
+    required String name,
+    required int amountMinor,
+    this.categoryKey = const Value.absent(),
+    required String sharesJson,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        expenseId = Value(expenseId),
+        position = Value(position),
+        name = Value(name),
+        amountMinor = Value(amountMinor),
+        sharesJson = Value(sharesJson);
+  static Insertable<CloudExpenseItem> custom({
+    Expression<String>? id,
+    Expression<String>? expenseId,
+    Expression<int>? position,
+    Expression<String>? kind,
+    Expression<String>? split,
+    Expression<String>? name,
+    Expression<int>? amountMinor,
+    Expression<String>? categoryKey,
+    Expression<String>? sharesJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (expenseId != null) 'expense_id': expenseId,
+      if (position != null) 'position': position,
+      if (kind != null) 'kind': kind,
+      if (split != null) 'split': split,
+      if (name != null) 'name': name,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (categoryKey != null) 'category_key': categoryKey,
+      if (sharesJson != null) 'shares_json': sharesJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudExpenseItemsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? expenseId,
+      Value<int>? position,
+      Value<String>? kind,
+      Value<String>? split,
+      Value<String>? name,
+      Value<int>? amountMinor,
+      Value<String?>? categoryKey,
+      Value<String>? sharesJson,
+      Value<int>? rowid}) {
+    return CloudExpenseItemsCompanion(
+      id: id ?? this.id,
+      expenseId: expenseId ?? this.expenseId,
+      position: position ?? this.position,
+      kind: kind ?? this.kind,
+      split: split ?? this.split,
+      name: name ?? this.name,
+      amountMinor: amountMinor ?? this.amountMinor,
+      categoryKey: categoryKey ?? this.categoryKey,
+      sharesJson: sharesJson ?? this.sharesJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (expenseId.present) {
+      map['expense_id'] = Variable<String>(expenseId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (split.present) {
+      map['split'] = Variable<String>(split.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (categoryKey.present) {
+      map['category_key'] = Variable<String>(categoryKey.value);
+    }
+    if (sharesJson.present) {
+      map['shares_json'] = Variable<String>(sharesJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudExpenseItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('expenseId: $expenseId, ')
+          ..write('position: $position, ')
+          ..write('kind: $kind, ')
+          ..write('split: $split, ')
+          ..write('name: $name, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('categoryKey: $categoryKey, ')
+          ..write('sharesJson: $sharesJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CloudSettlementsTable extends CloudSettlements
+    with TableInfo<$CloudSettlementsTable, CloudSettlement> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudSettlementsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _fromMemberIdMeta =
+      const VerificationMeta('fromMemberId');
+  @override
+  late final GeneratedColumn<String> fromMemberId = GeneratedColumn<String>(
+      'from_member_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _toMemberIdMeta =
+      const VerificationMeta('toMemberId');
+  @override
+  late final GeneratedColumn<String> toMemberId = GeneratedColumn<String>(
+      'to_member_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMinorMeta =
+      const VerificationMeta('amountMinor');
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+      'amount_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _currencyMeta =
+      const VerificationMeta('currency');
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+      'currency', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _settledAtMeta =
+      const VerificationMeta('settledAt');
+  @override
+  late final GeneratedColumn<DateTime> settledAt = GeneratedColumn<DateTime>(
+      'settled_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _methodMeta = const VerificationMeta('method');
+  @override
+  late final GeneratedColumn<String> method = GeneratedColumn<String>(
+      'method', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdByMeta =
+      const VerificationMeta('createdBy');
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+      'created_by', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _versionMeta =
+      const VerificationMeta('version');
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+      'version', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        groupId,
+        kind,
+        fromMemberId,
+        toMemberId,
+        amountMinor,
+        currency,
+        settledAt,
+        method,
+        createdBy,
+        deletedAt,
+        updatedAt,
+        version
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_settlements';
+  @override
+  VerificationContext validateIntegrity(Insertable<CloudSettlement> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('from_member_id')) {
+      context.handle(
+          _fromMemberIdMeta,
+          fromMemberId.isAcceptableOrUnknown(
+              data['from_member_id']!, _fromMemberIdMeta));
+    } else if (isInserting) {
+      context.missing(_fromMemberIdMeta);
+    }
+    if (data.containsKey('to_member_id')) {
+      context.handle(
+          _toMemberIdMeta,
+          toMemberId.isAcceptableOrUnknown(
+              data['to_member_id']!, _toMemberIdMeta));
+    } else if (isInserting) {
+      context.missing(_toMemberIdMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+          _amountMinorMeta,
+          amountMinor.isAcceptableOrUnknown(
+              data['amount_minor']!, _amountMinorMeta));
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(_currencyMeta,
+          currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta));
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('settled_at')) {
+      context.handle(_settledAtMeta,
+          settledAt.isAcceptableOrUnknown(data['settled_at']!, _settledAtMeta));
+    } else if (isInserting) {
+      context.missing(_settledAtMeta);
+    }
+    if (data.containsKey('method')) {
+      context.handle(_methodMeta,
+          method.isAcceptableOrUnknown(data['method']!, _methodMeta));
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(_createdByMeta,
+          createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta));
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(_versionMeta,
+          version.isAcceptableOrUnknown(data['version']!, _versionMeta));
+    } else if (isInserting) {
+      context.missing(_versionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CloudSettlement map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudSettlement(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      fromMemberId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}from_member_id'])!,
+      toMemberId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}to_member_id'])!,
+      amountMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount_minor'])!,
+      currency: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}currency'])!,
+      settledAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}settled_at'])!,
+      method: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}method']),
+      createdBy: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}created_by']),
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      version: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}version'])!,
+    );
+  }
+
+  @override
+  $CloudSettlementsTable createAlias(String alias) {
+    return $CloudSettlementsTable(attachedDatabase, alias);
+  }
+}
+
+class CloudSettlement extends DataClass implements Insertable<CloudSettlement> {
+  final String id;
+  final String groupId;
+
+  /// payment | forgiveness
+  final String kind;
+  final String fromMemberId;
+  final String toMemberId;
+  final int amountMinor;
+  final String currency;
+  final DateTime settledAt;
+  final String? method;
+  final String? createdBy;
+  final DateTime? deletedAt;
+  final DateTime updatedAt;
+  final int version;
+  const CloudSettlement(
+      {required this.id,
+      required this.groupId,
+      required this.kind,
+      required this.fromMemberId,
+      required this.toMemberId,
+      required this.amountMinor,
+      required this.currency,
+      required this.settledAt,
+      this.method,
+      this.createdBy,
+      this.deletedAt,
+      required this.updatedAt,
+      required this.version});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['group_id'] = Variable<String>(groupId);
+    map['kind'] = Variable<String>(kind);
+    map['from_member_id'] = Variable<String>(fromMemberId);
+    map['to_member_id'] = Variable<String>(toMemberId);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['currency'] = Variable<String>(currency);
+    map['settled_at'] = Variable<DateTime>(settledAt);
+    if (!nullToAbsent || method != null) {
+      map['method'] = Variable<String>(method);
+    }
+    if (!nullToAbsent || createdBy != null) {
+      map['created_by'] = Variable<String>(createdBy);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['version'] = Variable<int>(version);
+    return map;
+  }
+
+  CloudSettlementsCompanion toCompanion(bool nullToAbsent) {
+    return CloudSettlementsCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      kind: Value(kind),
+      fromMemberId: Value(fromMemberId),
+      toMemberId: Value(toMemberId),
+      amountMinor: Value(amountMinor),
+      currency: Value(currency),
+      settledAt: Value(settledAt),
+      method:
+          method == null && nullToAbsent ? const Value.absent() : Value(method),
+      createdBy: createdBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdBy),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      updatedAt: Value(updatedAt),
+      version: Value(version),
+    );
+  }
+
+  factory CloudSettlement.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudSettlement(
+      id: serializer.fromJson<String>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      fromMemberId: serializer.fromJson<String>(json['fromMemberId']),
+      toMemberId: serializer.fromJson<String>(json['toMemberId']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      currency: serializer.fromJson<String>(json['currency']),
+      settledAt: serializer.fromJson<DateTime>(json['settledAt']),
+      method: serializer.fromJson<String?>(json['method']),
+      createdBy: serializer.fromJson<String?>(json['createdBy']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      version: serializer.fromJson<int>(json['version']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'kind': serializer.toJson<String>(kind),
+      'fromMemberId': serializer.toJson<String>(fromMemberId),
+      'toMemberId': serializer.toJson<String>(toMemberId),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'currency': serializer.toJson<String>(currency),
+      'settledAt': serializer.toJson<DateTime>(settledAt),
+      'method': serializer.toJson<String?>(method),
+      'createdBy': serializer.toJson<String?>(createdBy),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'version': serializer.toJson<int>(version),
+    };
+  }
+
+  CloudSettlement copyWith(
+          {String? id,
+          String? groupId,
+          String? kind,
+          String? fromMemberId,
+          String? toMemberId,
+          int? amountMinor,
+          String? currency,
+          DateTime? settledAt,
+          Value<String?> method = const Value.absent(),
+          Value<String?> createdBy = const Value.absent(),
+          Value<DateTime?> deletedAt = const Value.absent(),
+          DateTime? updatedAt,
+          int? version}) =>
+      CloudSettlement(
+        id: id ?? this.id,
+        groupId: groupId ?? this.groupId,
+        kind: kind ?? this.kind,
+        fromMemberId: fromMemberId ?? this.fromMemberId,
+        toMemberId: toMemberId ?? this.toMemberId,
+        amountMinor: amountMinor ?? this.amountMinor,
+        currency: currency ?? this.currency,
+        settledAt: settledAt ?? this.settledAt,
+        method: method.present ? method.value : this.method,
+        createdBy: createdBy.present ? createdBy.value : this.createdBy,
+        deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        version: version ?? this.version,
+      );
+  CloudSettlement copyWithCompanion(CloudSettlementsCompanion data) {
+    return CloudSettlement(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      fromMemberId: data.fromMemberId.present
+          ? data.fromMemberId.value
+          : this.fromMemberId,
+      toMemberId:
+          data.toMemberId.present ? data.toMemberId.value : this.toMemberId,
+      amountMinor:
+          data.amountMinor.present ? data.amountMinor.value : this.amountMinor,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      settledAt: data.settledAt.present ? data.settledAt.value : this.settledAt,
+      method: data.method.present ? data.method.value : this.method,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      version: data.version.present ? data.version.value : this.version,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudSettlement(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('kind: $kind, ')
+          ..write('fromMemberId: $fromMemberId, ')
+          ..write('toMemberId: $toMemberId, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('settledAt: $settledAt, ')
+          ..write('method: $method, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      groupId,
+      kind,
+      fromMemberId,
+      toMemberId,
+      amountMinor,
+      currency,
+      settledAt,
+      method,
+      createdBy,
+      deletedAt,
+      updatedAt,
+      version);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudSettlement &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.kind == this.kind &&
+          other.fromMemberId == this.fromMemberId &&
+          other.toMemberId == this.toMemberId &&
+          other.amountMinor == this.amountMinor &&
+          other.currency == this.currency &&
+          other.settledAt == this.settledAt &&
+          other.method == this.method &&
+          other.createdBy == this.createdBy &&
+          other.deletedAt == this.deletedAt &&
+          other.updatedAt == this.updatedAt &&
+          other.version == this.version);
+}
+
+class CloudSettlementsCompanion extends UpdateCompanion<CloudSettlement> {
+  final Value<String> id;
+  final Value<String> groupId;
+  final Value<String> kind;
+  final Value<String> fromMemberId;
+  final Value<String> toMemberId;
+  final Value<int> amountMinor;
+  final Value<String> currency;
+  final Value<DateTime> settledAt;
+  final Value<String?> method;
+  final Value<String?> createdBy;
+  final Value<DateTime?> deletedAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> version;
+  final Value<int> rowid;
+  const CloudSettlementsCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.fromMemberId = const Value.absent(),
+    this.toMemberId = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.settledAt = const Value.absent(),
+    this.method = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudSettlementsCompanion.insert({
+    required String id,
+    required String groupId,
+    required String kind,
+    required String fromMemberId,
+    required String toMemberId,
+    required int amountMinor,
+    required String currency,
+    required DateTime settledAt,
+    this.method = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required DateTime updatedAt,
+    required int version,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        groupId = Value(groupId),
+        kind = Value(kind),
+        fromMemberId = Value(fromMemberId),
+        toMemberId = Value(toMemberId),
+        amountMinor = Value(amountMinor),
+        currency = Value(currency),
+        settledAt = Value(settledAt),
+        updatedAt = Value(updatedAt),
+        version = Value(version);
+  static Insertable<CloudSettlement> custom({
+    Expression<String>? id,
+    Expression<String>? groupId,
+    Expression<String>? kind,
+    Expression<String>? fromMemberId,
+    Expression<String>? toMemberId,
+    Expression<int>? amountMinor,
+    Expression<String>? currency,
+    Expression<DateTime>? settledAt,
+    Expression<String>? method,
+    Expression<String>? createdBy,
+    Expression<DateTime>? deletedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? version,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (kind != null) 'kind': kind,
+      if (fromMemberId != null) 'from_member_id': fromMemberId,
+      if (toMemberId != null) 'to_member_id': toMemberId,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (currency != null) 'currency': currency,
+      if (settledAt != null) 'settled_at': settledAt,
+      if (method != null) 'method': method,
+      if (createdBy != null) 'created_by': createdBy,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (version != null) 'version': version,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudSettlementsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? groupId,
+      Value<String>? kind,
+      Value<String>? fromMemberId,
+      Value<String>? toMemberId,
+      Value<int>? amountMinor,
+      Value<String>? currency,
+      Value<DateTime>? settledAt,
+      Value<String?>? method,
+      Value<String?>? createdBy,
+      Value<DateTime?>? deletedAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? version,
+      Value<int>? rowid}) {
+    return CloudSettlementsCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      kind: kind ?? this.kind,
+      fromMemberId: fromMemberId ?? this.fromMemberId,
+      toMemberId: toMemberId ?? this.toMemberId,
+      amountMinor: amountMinor ?? this.amountMinor,
+      currency: currency ?? this.currency,
+      settledAt: settledAt ?? this.settledAt,
+      method: method ?? this.method,
+      createdBy: createdBy ?? this.createdBy,
+      deletedAt: deletedAt ?? this.deletedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      version: version ?? this.version,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (fromMemberId.present) {
+      map['from_member_id'] = Variable<String>(fromMemberId.value);
+    }
+    if (toMemberId.present) {
+      map['to_member_id'] = Variable<String>(toMemberId.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (settledAt.present) {
+      map['settled_at'] = Variable<DateTime>(settledAt.value);
+    }
+    if (method.present) {
+      map['method'] = Variable<String>(method.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudSettlementsCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('kind: $kind, ')
+          ..write('fromMemberId: $fromMemberId, ')
+          ..write('toMemberId: $toMemberId, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('currency: $currency, ')
+          ..write('settledAt: $settledAt, ')
+          ..write('method: $method, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CloudActivityTable extends CloudActivity
+    with TableInfo<$CloudActivityTable, CloudActivityEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudActivityTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _actorIdMeta =
+      const VerificationMeta('actorId');
+  @override
+  late final GeneratedColumn<String> actorId = GeneratedColumn<String>(
+      'actor_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _entityIdMeta =
+      const VerificationMeta('entityId');
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+      'entity_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _summaryJsonMeta =
+      const VerificationMeta('summaryJson');
+  @override
+  late final GeneratedColumn<String> summaryJson = GeneratedColumn<String>(
+      'summary_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, groupId, actorId, kind, entityId, summaryJson, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_activity';
+  @override
+  VerificationContext validateIntegrity(Insertable<CloudActivityEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    } else if (isInserting) {
+      context.missing(_groupIdMeta);
+    }
+    if (data.containsKey('actor_id')) {
+      context.handle(_actorIdMeta,
+          actorId.isAcceptableOrUnknown(data['actor_id']!, _actorIdMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(_entityIdMeta,
+          entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta));
+    }
+    if (data.containsKey('summary_json')) {
+      context.handle(
+          _summaryJsonMeta,
+          summaryJson.isAcceptableOrUnknown(
+              data['summary_json']!, _summaryJsonMeta));
+    } else if (isInserting) {
+      context.missing(_summaryJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CloudActivityEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudActivityEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id'])!,
+      actorId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}actor_id']),
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      entityId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}entity_id']),
+      summaryJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}summary_json'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $CloudActivityTable createAlias(String alias) {
+    return $CloudActivityTable(attachedDatabase, alias);
+  }
+}
+
+class CloudActivityEntry extends DataClass
+    implements Insertable<CloudActivityEntry> {
+  final int id;
+  final String groupId;
+  final String? actorId;
+  final String kind;
+  final String? entityId;
+  final String summaryJson;
+  final DateTime createdAt;
+  const CloudActivityEntry(
+      {required this.id,
+      required this.groupId,
+      this.actorId,
+      required this.kind,
+      this.entityId,
+      required this.summaryJson,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['group_id'] = Variable<String>(groupId);
+    if (!nullToAbsent || actorId != null) {
+      map['actor_id'] = Variable<String>(actorId);
+    }
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || entityId != null) {
+      map['entity_id'] = Variable<String>(entityId);
+    }
+    map['summary_json'] = Variable<String>(summaryJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CloudActivityCompanion toCompanion(bool nullToAbsent) {
+    return CloudActivityCompanion(
+      id: Value(id),
+      groupId: Value(groupId),
+      actorId: actorId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(actorId),
+      kind: Value(kind),
+      entityId: entityId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(entityId),
+      summaryJson: Value(summaryJson),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CloudActivityEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudActivityEntry(
+      id: serializer.fromJson<int>(json['id']),
+      groupId: serializer.fromJson<String>(json['groupId']),
+      actorId: serializer.fromJson<String?>(json['actorId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      entityId: serializer.fromJson<String?>(json['entityId']),
+      summaryJson: serializer.fromJson<String>(json['summaryJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'groupId': serializer.toJson<String>(groupId),
+      'actorId': serializer.toJson<String?>(actorId),
+      'kind': serializer.toJson<String>(kind),
+      'entityId': serializer.toJson<String?>(entityId),
+      'summaryJson': serializer.toJson<String>(summaryJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CloudActivityEntry copyWith(
+          {int? id,
+          String? groupId,
+          Value<String?> actorId = const Value.absent(),
+          String? kind,
+          Value<String?> entityId = const Value.absent(),
+          String? summaryJson,
+          DateTime? createdAt}) =>
+      CloudActivityEntry(
+        id: id ?? this.id,
+        groupId: groupId ?? this.groupId,
+        actorId: actorId.present ? actorId.value : this.actorId,
+        kind: kind ?? this.kind,
+        entityId: entityId.present ? entityId.value : this.entityId,
+        summaryJson: summaryJson ?? this.summaryJson,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  CloudActivityEntry copyWithCompanion(CloudActivityCompanion data) {
+    return CloudActivityEntry(
+      id: data.id.present ? data.id.value : this.id,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      actorId: data.actorId.present ? data.actorId.value : this.actorId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      summaryJson:
+          data.summaryJson.present ? data.summaryJson.value : this.summaryJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudActivityEntry(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('actorId: $actorId, ')
+          ..write('kind: $kind, ')
+          ..write('entityId: $entityId, ')
+          ..write('summaryJson: $summaryJson, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, groupId, actorId, kind, entityId, summaryJson, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudActivityEntry &&
+          other.id == this.id &&
+          other.groupId == this.groupId &&
+          other.actorId == this.actorId &&
+          other.kind == this.kind &&
+          other.entityId == this.entityId &&
+          other.summaryJson == this.summaryJson &&
+          other.createdAt == this.createdAt);
+}
+
+class CloudActivityCompanion extends UpdateCompanion<CloudActivityEntry> {
+  final Value<int> id;
+  final Value<String> groupId;
+  final Value<String?> actorId;
+  final Value<String> kind;
+  final Value<String?> entityId;
+  final Value<String> summaryJson;
+  final Value<DateTime> createdAt;
+  const CloudActivityCompanion({
+    this.id = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.actorId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.summaryJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  CloudActivityCompanion.insert({
+    this.id = const Value.absent(),
+    required String groupId,
+    this.actorId = const Value.absent(),
+    required String kind,
+    this.entityId = const Value.absent(),
+    required String summaryJson,
+    required DateTime createdAt,
+  })  : groupId = Value(groupId),
+        kind = Value(kind),
+        summaryJson = Value(summaryJson),
+        createdAt = Value(createdAt);
+  static Insertable<CloudActivityEntry> custom({
+    Expression<int>? id,
+    Expression<String>? groupId,
+    Expression<String>? actorId,
+    Expression<String>? kind,
+    Expression<String>? entityId,
+    Expression<String>? summaryJson,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (groupId != null) 'group_id': groupId,
+      if (actorId != null) 'actor_id': actorId,
+      if (kind != null) 'kind': kind,
+      if (entityId != null) 'entity_id': entityId,
+      if (summaryJson != null) 'summary_json': summaryJson,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  CloudActivityCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? groupId,
+      Value<String?>? actorId,
+      Value<String>? kind,
+      Value<String?>? entityId,
+      Value<String>? summaryJson,
+      Value<DateTime>? createdAt}) {
+    return CloudActivityCompanion(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      actorId: actorId ?? this.actorId,
+      kind: kind ?? this.kind,
+      entityId: entityId ?? this.entityId,
+      summaryJson: summaryJson ?? this.summaryJson,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (actorId.present) {
+      map['actor_id'] = Variable<String>(actorId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (summaryJson.present) {
+      map['summary_json'] = Variable<String>(summaryJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudActivityCompanion(')
+          ..write('id: $id, ')
+          ..write('groupId: $groupId, ')
+          ..write('actorId: $actorId, ')
+          ..write('kind: $kind, ')
+          ..write('entityId: $entityId, ')
+          ..write('summaryJson: $summaryJson, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncOutboxTable extends SyncOutbox
+    with TableInfo<$SyncOutboxTable, OutboxEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncOutboxTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _opMeta = const VerificationMeta('op');
+  @override
+  late final GeneratedColumn<String> op = GeneratedColumn<String>(
+      'op', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _entityIdMeta =
+      const VerificationMeta('entityId');
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+      'entity_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _groupIdMeta =
+      const VerificationMeta('groupId');
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+      'group_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _payloadJsonMeta =
+      const VerificationMeta('payloadJson');
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+      'payload_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _baseVersionMeta =
+      const VerificationMeta('baseVersion');
+  @override
+  late final GeneratedColumn<int> baseVersion = GeneratedColumn<int>(
+      'base_version', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+      'status', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('pending'));
+  static const VerificationMeta _attemptsMeta =
+      const VerificationMeta('attempts');
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+      'attempts', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _nextAttemptAtMeta =
+      const VerificationMeta('nextAttemptAt');
+  @override
+  late final GeneratedColumn<DateTime> nextAttemptAt =
+      GeneratedColumn<DateTime>('next_attempt_at', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _lastErrorMeta =
+      const VerificationMeta('lastError');
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+      'last_error', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        op,
+        entityId,
+        groupId,
+        payloadJson,
+        baseVersion,
+        status,
+        attempts,
+        nextAttemptAt,
+        lastError,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_outbox';
+  @override
+  VerificationContext validateIntegrity(Insertable<OutboxEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('op')) {
+      context.handle(_opMeta, op.isAcceptableOrUnknown(data['op']!, _opMeta));
+    } else if (isInserting) {
+      context.missing(_opMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(_entityIdMeta,
+          entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta));
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(_groupIdMeta,
+          groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta));
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+          _payloadJsonMeta,
+          payloadJson.isAcceptableOrUnknown(
+              data['payload_json']!, _payloadJsonMeta));
+    } else if (isInserting) {
+      context.missing(_payloadJsonMeta);
+    }
+    if (data.containsKey('base_version')) {
+      context.handle(
+          _baseVersionMeta,
+          baseVersion.isAcceptableOrUnknown(
+              data['base_version']!, _baseVersionMeta));
+    }
+    if (data.containsKey('status')) {
+      context.handle(_statusMeta,
+          status.isAcceptableOrUnknown(data['status']!, _statusMeta));
+    }
+    if (data.containsKey('attempts')) {
+      context.handle(_attemptsMeta,
+          attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta));
+    }
+    if (data.containsKey('next_attempt_at')) {
+      context.handle(
+          _nextAttemptAtMeta,
+          nextAttemptAt.isAcceptableOrUnknown(
+              data['next_attempt_at']!, _nextAttemptAtMeta));
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(_lastErrorMeta,
+          lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OutboxEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OutboxEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      op: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}op'])!,
+      entityId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}entity_id'])!,
+      groupId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}group_id']),
+      payloadJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}payload_json'])!,
+      baseVersion: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}base_version']),
+      status: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
+      attempts: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}attempts'])!,
+      nextAttemptAt: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}next_attempt_at']),
+      lastError: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}last_error']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $SyncOutboxTable createAlias(String alias) {
+    return $SyncOutboxTable(attachedDatabase, alias);
+  }
+}
+
+class OutboxEntry extends DataClass implements Insertable<OutboxEntry> {
+  /// = the RPC's mutation_id, so a retry is idempotent.
+  final String id;
+  final String op;
+  final String entityId;
+  final String? groupId;
+  final String payloadJson;
+  final int? baseVersion;
+
+  /// pending | inflight | failed | conflict
+  final String status;
+  final int attempts;
+  final DateTime? nextAttemptAt;
+  final String? lastError;
+  final DateTime createdAt;
+  const OutboxEntry(
+      {required this.id,
+      required this.op,
+      required this.entityId,
+      this.groupId,
+      required this.payloadJson,
+      this.baseVersion,
+      required this.status,
+      required this.attempts,
+      this.nextAttemptAt,
+      this.lastError,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['op'] = Variable<String>(op);
+    map['entity_id'] = Variable<String>(entityId);
+    if (!nullToAbsent || groupId != null) {
+      map['group_id'] = Variable<String>(groupId);
+    }
+    map['payload_json'] = Variable<String>(payloadJson);
+    if (!nullToAbsent || baseVersion != null) {
+      map['base_version'] = Variable<int>(baseVersion);
+    }
+    map['status'] = Variable<String>(status);
+    map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || nextAttemptAt != null) {
+      map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SyncOutboxCompanion toCompanion(bool nullToAbsent) {
+    return SyncOutboxCompanion(
+      id: Value(id),
+      op: Value(op),
+      entityId: Value(entityId),
+      groupId: groupId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupId),
+      payloadJson: Value(payloadJson),
+      baseVersion: baseVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseVersion),
+      status: Value(status),
+      attempts: Value(attempts),
+      nextAttemptAt: nextAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextAttemptAt),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory OutboxEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OutboxEntry(
+      id: serializer.fromJson<String>(json['id']),
+      op: serializer.fromJson<String>(json['op']),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      groupId: serializer.fromJson<String?>(json['groupId']),
+      payloadJson: serializer.fromJson<String>(json['payloadJson']),
+      baseVersion: serializer.fromJson<int?>(json['baseVersion']),
+      status: serializer.fromJson<String>(json['status']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      nextAttemptAt: serializer.fromJson<DateTime?>(json['nextAttemptAt']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'op': serializer.toJson<String>(op),
+      'entityId': serializer.toJson<String>(entityId),
+      'groupId': serializer.toJson<String?>(groupId),
+      'payloadJson': serializer.toJson<String>(payloadJson),
+      'baseVersion': serializer.toJson<int?>(baseVersion),
+      'status': serializer.toJson<String>(status),
+      'attempts': serializer.toJson<int>(attempts),
+      'nextAttemptAt': serializer.toJson<DateTime?>(nextAttemptAt),
+      'lastError': serializer.toJson<String?>(lastError),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  OutboxEntry copyWith(
+          {String? id,
+          String? op,
+          String? entityId,
+          Value<String?> groupId = const Value.absent(),
+          String? payloadJson,
+          Value<int?> baseVersion = const Value.absent(),
+          String? status,
+          int? attempts,
+          Value<DateTime?> nextAttemptAt = const Value.absent(),
+          Value<String?> lastError = const Value.absent(),
+          DateTime? createdAt}) =>
+      OutboxEntry(
+        id: id ?? this.id,
+        op: op ?? this.op,
+        entityId: entityId ?? this.entityId,
+        groupId: groupId.present ? groupId.value : this.groupId,
+        payloadJson: payloadJson ?? this.payloadJson,
+        baseVersion: baseVersion.present ? baseVersion.value : this.baseVersion,
+        status: status ?? this.status,
+        attempts: attempts ?? this.attempts,
+        nextAttemptAt:
+            nextAttemptAt.present ? nextAttemptAt.value : this.nextAttemptAt,
+        lastError: lastError.present ? lastError.value : this.lastError,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  OutboxEntry copyWithCompanion(SyncOutboxCompanion data) {
+    return OutboxEntry(
+      id: data.id.present ? data.id.value : this.id,
+      op: data.op.present ? data.op.value : this.op,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      payloadJson:
+          data.payloadJson.present ? data.payloadJson.value : this.payloadJson,
+      baseVersion:
+          data.baseVersion.present ? data.baseVersion.value : this.baseVersion,
+      status: data.status.present ? data.status.value : this.status,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      nextAttemptAt: data.nextAttemptAt.present
+          ? data.nextAttemptAt.value
+          : this.nextAttemptAt,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OutboxEntry(')
+          ..write('id: $id, ')
+          ..write('op: $op, ')
+          ..write('entityId: $entityId, ')
+          ..write('groupId: $groupId, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('baseVersion: $baseVersion, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, op, entityId, groupId, payloadJson,
+      baseVersion, status, attempts, nextAttemptAt, lastError, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OutboxEntry &&
+          other.id == this.id &&
+          other.op == this.op &&
+          other.entityId == this.entityId &&
+          other.groupId == this.groupId &&
+          other.payloadJson == this.payloadJson &&
+          other.baseVersion == this.baseVersion &&
+          other.status == this.status &&
+          other.attempts == this.attempts &&
+          other.nextAttemptAt == this.nextAttemptAt &&
+          other.lastError == this.lastError &&
+          other.createdAt == this.createdAt);
+}
+
+class SyncOutboxCompanion extends UpdateCompanion<OutboxEntry> {
+  final Value<String> id;
+  final Value<String> op;
+  final Value<String> entityId;
+  final Value<String?> groupId;
+  final Value<String> payloadJson;
+  final Value<int?> baseVersion;
+  final Value<String> status;
+  final Value<int> attempts;
+  final Value<DateTime?> nextAttemptAt;
+  final Value<String?> lastError;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const SyncOutboxCompanion({
+    this.id = const Value.absent(),
+    this.op = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.baseVersion = const Value.absent(),
+    this.status = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncOutboxCompanion.insert({
+    required String id,
+    required String op,
+    required String entityId,
+    this.groupId = const Value.absent(),
+    required String payloadJson,
+    this.baseVersion = const Value.absent(),
+    this.status = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.nextAttemptAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        op = Value(op),
+        entityId = Value(entityId),
+        payloadJson = Value(payloadJson),
+        createdAt = Value(createdAt);
+  static Insertable<OutboxEntry> custom({
+    Expression<String>? id,
+    Expression<String>? op,
+    Expression<String>? entityId,
+    Expression<String>? groupId,
+    Expression<String>? payloadJson,
+    Expression<int>? baseVersion,
+    Expression<String>? status,
+    Expression<int>? attempts,
+    Expression<DateTime>? nextAttemptAt,
+    Expression<String>? lastError,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (op != null) 'op': op,
+      if (entityId != null) 'entity_id': entityId,
+      if (groupId != null) 'group_id': groupId,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (baseVersion != null) 'base_version': baseVersion,
+      if (status != null) 'status': status,
+      if (attempts != null) 'attempts': attempts,
+      if (nextAttemptAt != null) 'next_attempt_at': nextAttemptAt,
+      if (lastError != null) 'last_error': lastError,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncOutboxCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? op,
+      Value<String>? entityId,
+      Value<String?>? groupId,
+      Value<String>? payloadJson,
+      Value<int?>? baseVersion,
+      Value<String>? status,
+      Value<int>? attempts,
+      Value<DateTime?>? nextAttemptAt,
+      Value<String?>? lastError,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return SyncOutboxCompanion(
+      id: id ?? this.id,
+      op: op ?? this.op,
+      entityId: entityId ?? this.entityId,
+      groupId: groupId ?? this.groupId,
+      payloadJson: payloadJson ?? this.payloadJson,
+      baseVersion: baseVersion ?? this.baseVersion,
+      status: status ?? this.status,
+      attempts: attempts ?? this.attempts,
+      nextAttemptAt: nextAttemptAt ?? this.nextAttemptAt,
+      lastError: lastError ?? this.lastError,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (op.present) {
+      map['op'] = Variable<String>(op.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (baseVersion.present) {
+      map['base_version'] = Variable<int>(baseVersion.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (nextAttemptAt.present) {
+      map['next_attempt_at'] = Variable<DateTime>(nextAttemptAt.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncOutboxCompanion(')
+          ..write('id: $id, ')
+          ..write('op: $op, ')
+          ..write('entityId: $entityId, ')
+          ..write('groupId: $groupId, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('baseVersion: $baseVersion, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('nextAttemptAt: $nextAttemptAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncStateTable extends SyncState
+    with TableInfo<$SyncStateTable, SyncStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncStateTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _ownerUserIdMeta =
+      const VerificationMeta('ownerUserId');
+  @override
+  late final GeneratedColumn<String> ownerUserId = GeneratedColumn<String>(
+      'owner_user_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _pullCursorMeta =
+      const VerificationMeta('pullCursor');
+  @override
+  late final GeneratedColumn<DateTime> pullCursor = GeneratedColumn<DateTime>(
+      'pull_cursor', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _lastActivityIdMeta =
+      const VerificationMeta('lastActivityId');
+  @override
+  late final GeneratedColumn<int> lastActivityId = GeneratedColumn<int>(
+      'last_activity_id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, ownerUserId, pullCursor, lastActivityId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_state';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncStateRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('owner_user_id')) {
+      context.handle(
+          _ownerUserIdMeta,
+          ownerUserId.isAcceptableOrUnknown(
+              data['owner_user_id']!, _ownerUserIdMeta));
+    }
+    if (data.containsKey('pull_cursor')) {
+      context.handle(
+          _pullCursorMeta,
+          pullCursor.isAcceptableOrUnknown(
+              data['pull_cursor']!, _pullCursorMeta));
+    }
+    if (data.containsKey('last_activity_id')) {
+      context.handle(
+          _lastActivityIdMeta,
+          lastActivityId.isAcceptableOrUnknown(
+              data['last_activity_id']!, _lastActivityIdMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SyncStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncStateRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      ownerUserId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}owner_user_id']),
+      pullCursor: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}pull_cursor']),
+      lastActivityId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}last_activity_id'])!,
+    );
+  }
+
+  @override
+  $SyncStateTable createAlias(String alias) {
+    return $SyncStateTable(attachedDatabase, alias);
+  }
+}
+
+class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
+  final int id;
+
+  /// The account the cache belongs to; a different account wipes it.
+  final String? ownerUserId;
+  final DateTime? pullCursor;
+  final int lastActivityId;
+  const SyncStateRow(
+      {required this.id,
+      this.ownerUserId,
+      this.pullCursor,
+      required this.lastActivityId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || ownerUserId != null) {
+      map['owner_user_id'] = Variable<String>(ownerUserId);
+    }
+    if (!nullToAbsent || pullCursor != null) {
+      map['pull_cursor'] = Variable<DateTime>(pullCursor);
+    }
+    map['last_activity_id'] = Variable<int>(lastActivityId);
+    return map;
+  }
+
+  SyncStateCompanion toCompanion(bool nullToAbsent) {
+    return SyncStateCompanion(
+      id: Value(id),
+      ownerUserId: ownerUserId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerUserId),
+      pullCursor: pullCursor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pullCursor),
+      lastActivityId: Value(lastActivityId),
+    );
+  }
+
+  factory SyncStateRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncStateRow(
+      id: serializer.fromJson<int>(json['id']),
+      ownerUserId: serializer.fromJson<String?>(json['ownerUserId']),
+      pullCursor: serializer.fromJson<DateTime?>(json['pullCursor']),
+      lastActivityId: serializer.fromJson<int>(json['lastActivityId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'ownerUserId': serializer.toJson<String?>(ownerUserId),
+      'pullCursor': serializer.toJson<DateTime?>(pullCursor),
+      'lastActivityId': serializer.toJson<int>(lastActivityId),
+    };
+  }
+
+  SyncStateRow copyWith(
+          {int? id,
+          Value<String?> ownerUserId = const Value.absent(),
+          Value<DateTime?> pullCursor = const Value.absent(),
+          int? lastActivityId}) =>
+      SyncStateRow(
+        id: id ?? this.id,
+        ownerUserId: ownerUserId.present ? ownerUserId.value : this.ownerUserId,
+        pullCursor: pullCursor.present ? pullCursor.value : this.pullCursor,
+        lastActivityId: lastActivityId ?? this.lastActivityId,
+      );
+  SyncStateRow copyWithCompanion(SyncStateCompanion data) {
+    return SyncStateRow(
+      id: data.id.present ? data.id.value : this.id,
+      ownerUserId:
+          data.ownerUserId.present ? data.ownerUserId.value : this.ownerUserId,
+      pullCursor:
+          data.pullCursor.present ? data.pullCursor.value : this.pullCursor,
+      lastActivityId: data.lastActivityId.present
+          ? data.lastActivityId.value
+          : this.lastActivityId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateRow(')
+          ..write('id: $id, ')
+          ..write('ownerUserId: $ownerUserId, ')
+          ..write('pullCursor: $pullCursor, ')
+          ..write('lastActivityId: $lastActivityId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, ownerUserId, pullCursor, lastActivityId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncStateRow &&
+          other.id == this.id &&
+          other.ownerUserId == this.ownerUserId &&
+          other.pullCursor == this.pullCursor &&
+          other.lastActivityId == this.lastActivityId);
+}
+
+class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
+  final Value<int> id;
+  final Value<String?> ownerUserId;
+  final Value<DateTime?> pullCursor;
+  final Value<int> lastActivityId;
+  const SyncStateCompanion({
+    this.id = const Value.absent(),
+    this.ownerUserId = const Value.absent(),
+    this.pullCursor = const Value.absent(),
+    this.lastActivityId = const Value.absent(),
+  });
+  SyncStateCompanion.insert({
+    this.id = const Value.absent(),
+    this.ownerUserId = const Value.absent(),
+    this.pullCursor = const Value.absent(),
+    this.lastActivityId = const Value.absent(),
+  });
+  static Insertable<SyncStateRow> custom({
+    Expression<int>? id,
+    Expression<String>? ownerUserId,
+    Expression<DateTime>? pullCursor,
+    Expression<int>? lastActivityId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (ownerUserId != null) 'owner_user_id': ownerUserId,
+      if (pullCursor != null) 'pull_cursor': pullCursor,
+      if (lastActivityId != null) 'last_activity_id': lastActivityId,
+    });
+  }
+
+  SyncStateCompanion copyWith(
+      {Value<int>? id,
+      Value<String?>? ownerUserId,
+      Value<DateTime?>? pullCursor,
+      Value<int>? lastActivityId}) {
+    return SyncStateCompanion(
+      id: id ?? this.id,
+      ownerUserId: ownerUserId ?? this.ownerUserId,
+      pullCursor: pullCursor ?? this.pullCursor,
+      lastActivityId: lastActivityId ?? this.lastActivityId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (ownerUserId.present) {
+      map['owner_user_id'] = Variable<String>(ownerUserId.value);
+    }
+    if (pullCursor.present) {
+      map['pull_cursor'] = Variable<DateTime>(pullCursor.value);
+    }
+    if (lastActivityId.present) {
+      map['last_activity_id'] = Variable<int>(lastActivityId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateCompanion(')
+          ..write('id: $id, ')
+          ..write('ownerUserId: $ownerUserId, ')
+          ..write('pullCursor: $pullCursor, ')
+          ..write('lastActivityId: $lastActivityId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SharedCategoryMapTable extends SharedCategoryMap
+    with TableInfo<$SharedCategoryMapTable, SharedCategoryMapping> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SharedCategoryMapTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _categoryKeyMeta =
+      const VerificationMeta('categoryKey');
+  @override
+  late final GeneratedColumn<String> categoryKey = GeneratedColumn<String>(
+      'category_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _localCategoryPkMeta =
+      const VerificationMeta('localCategoryPk');
+  @override
+  late final GeneratedColumn<String> localCategoryPk = GeneratedColumn<String>(
+      'local_category_pk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES categories (category_pk)'));
+  @override
+  List<GeneratedColumn> get $columns => [categoryKey, localCategoryPk];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shared_category_map';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<SharedCategoryMapping> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('category_key')) {
+      context.handle(
+          _categoryKeyMeta,
+          categoryKey.isAcceptableOrUnknown(
+              data['category_key']!, _categoryKeyMeta));
+    } else if (isInserting) {
+      context.missing(_categoryKeyMeta);
+    }
+    if (data.containsKey('local_category_pk')) {
+      context.handle(
+          _localCategoryPkMeta,
+          localCategoryPk.isAcceptableOrUnknown(
+              data['local_category_pk']!, _localCategoryPkMeta));
+    } else if (isInserting) {
+      context.missing(_localCategoryPkMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {categoryKey};
+  @override
+  SharedCategoryMapping map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SharedCategoryMapping(
+      categoryKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_key'])!,
+      localCategoryPk: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}local_category_pk'])!,
+    );
+  }
+
+  @override
+  $SharedCategoryMapTable createAlias(String alias) {
+    return $SharedCategoryMapTable(attachedDatabase, alias);
+  }
+}
+
+class SharedCategoryMapping extends DataClass
+    implements Insertable<SharedCategoryMapping> {
+  final String categoryKey;
+  final String localCategoryPk;
+  const SharedCategoryMapping(
+      {required this.categoryKey, required this.localCategoryPk});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['category_key'] = Variable<String>(categoryKey);
+    map['local_category_pk'] = Variable<String>(localCategoryPk);
+    return map;
+  }
+
+  SharedCategoryMapCompanion toCompanion(bool nullToAbsent) {
+    return SharedCategoryMapCompanion(
+      categoryKey: Value(categoryKey),
+      localCategoryPk: Value(localCategoryPk),
+    );
+  }
+
+  factory SharedCategoryMapping.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SharedCategoryMapping(
+      categoryKey: serializer.fromJson<String>(json['categoryKey']),
+      localCategoryPk: serializer.fromJson<String>(json['localCategoryPk']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'categoryKey': serializer.toJson<String>(categoryKey),
+      'localCategoryPk': serializer.toJson<String>(localCategoryPk),
+    };
+  }
+
+  SharedCategoryMapping copyWith(
+          {String? categoryKey, String? localCategoryPk}) =>
+      SharedCategoryMapping(
+        categoryKey: categoryKey ?? this.categoryKey,
+        localCategoryPk: localCategoryPk ?? this.localCategoryPk,
+      );
+  SharedCategoryMapping copyWithCompanion(SharedCategoryMapCompanion data) {
+    return SharedCategoryMapping(
+      categoryKey:
+          data.categoryKey.present ? data.categoryKey.value : this.categoryKey,
+      localCategoryPk: data.localCategoryPk.present
+          ? data.localCategoryPk.value
+          : this.localCategoryPk,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SharedCategoryMapping(')
+          ..write('categoryKey: $categoryKey, ')
+          ..write('localCategoryPk: $localCategoryPk')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(categoryKey, localCategoryPk);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SharedCategoryMapping &&
+          other.categoryKey == this.categoryKey &&
+          other.localCategoryPk == this.localCategoryPk);
+}
+
+class SharedCategoryMapCompanion
+    extends UpdateCompanion<SharedCategoryMapping> {
+  final Value<String> categoryKey;
+  final Value<String> localCategoryPk;
+  final Value<int> rowid;
+  const SharedCategoryMapCompanion({
+    this.categoryKey = const Value.absent(),
+    this.localCategoryPk = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SharedCategoryMapCompanion.insert({
+    required String categoryKey,
+    required String localCategoryPk,
+    this.rowid = const Value.absent(),
+  })  : categoryKey = Value(categoryKey),
+        localCategoryPk = Value(localCategoryPk);
+  static Insertable<SharedCategoryMapping> custom({
+    Expression<String>? categoryKey,
+    Expression<String>? localCategoryPk,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (categoryKey != null) 'category_key': categoryKey,
+      if (localCategoryPk != null) 'local_category_pk': localCategoryPk,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SharedCategoryMapCompanion copyWith(
+      {Value<String>? categoryKey,
+      Value<String>? localCategoryPk,
+      Value<int>? rowid}) {
+    return SharedCategoryMapCompanion(
+      categoryKey: categoryKey ?? this.categoryKey,
+      localCategoryPk: localCategoryPk ?? this.localCategoryPk,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (categoryKey.present) {
+      map['category_key'] = Variable<String>(categoryKey.value);
+    }
+    if (localCategoryPk.present) {
+      map['local_category_pk'] = Variable<String>(localCategoryPk.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SharedCategoryMapCompanion(')
+          ..write('categoryKey: $categoryKey, ')
+          ..write('localCategoryPk: $localCategoryPk, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SharedLedgerLinksTable extends SharedLedgerLinks
+    with TableInfo<$SharedLedgerLinksTable, SharedLedgerLink> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SharedLedgerLinksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _transactionPkMeta =
+      const VerificationMeta('transactionPk');
+  @override
+  late final GeneratedColumn<String> transactionPk = GeneratedColumn<String>(
+      'transaction_pk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES transactions (transaction_pk)'));
+  static const VerificationMeta _sourceTypeMeta =
+      const VerificationMeta('sourceType');
+  @override
+  late final GeneratedColumn<String> sourceType = GeneratedColumn<String>(
+      'source_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sourceIdMeta =
+      const VerificationMeta('sourceId');
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+      'source_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+      'role', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _appliedVersionMeta =
+      const VerificationMeta('appliedVersion');
+  @override
+  late final GeneratedColumn<int> appliedVersion = GeneratedColumn<int>(
+      'applied_version', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _hiddenByUserMeta =
+      const VerificationMeta('hiddenByUser');
+  @override
+  late final GeneratedColumn<bool> hiddenByUser = GeneratedColumn<bool>(
+      'hidden_by_user', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("hidden_by_user" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [transactionPk, sourceType, sourceId, role, appliedVersion, hiddenByUser];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shared_ledger_links';
+  @override
+  VerificationContext validateIntegrity(Insertable<SharedLedgerLink> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('transaction_pk')) {
+      context.handle(
+          _transactionPkMeta,
+          transactionPk.isAcceptableOrUnknown(
+              data['transaction_pk']!, _transactionPkMeta));
+    } else if (isInserting) {
+      context.missing(_transactionPkMeta);
+    }
+    if (data.containsKey('source_type')) {
+      context.handle(
+          _sourceTypeMeta,
+          sourceType.isAcceptableOrUnknown(
+              data['source_type']!, _sourceTypeMeta));
+    } else if (isInserting) {
+      context.missing(_sourceTypeMeta);
+    }
+    if (data.containsKey('source_id')) {
+      context.handle(_sourceIdMeta,
+          sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta));
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+          _roleMeta, role.isAcceptableOrUnknown(data['role']!, _roleMeta));
+    } else if (isInserting) {
+      context.missing(_roleMeta);
+    }
+    if (data.containsKey('applied_version')) {
+      context.handle(
+          _appliedVersionMeta,
+          appliedVersion.isAcceptableOrUnknown(
+              data['applied_version']!, _appliedVersionMeta));
+    } else if (isInserting) {
+      context.missing(_appliedVersionMeta);
+    }
+    if (data.containsKey('hidden_by_user')) {
+      context.handle(
+          _hiddenByUserMeta,
+          hiddenByUser.isAcceptableOrUnknown(
+              data['hidden_by_user']!, _hiddenByUserMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {transactionPk};
+  @override
+  SharedLedgerLink map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SharedLedgerLink(
+      transactionPk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}transaction_pk'])!,
+      sourceType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source_type'])!,
+      sourceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source_id'])!,
+      role: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}role'])!,
+      appliedVersion: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}applied_version'])!,
+      hiddenByUser: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}hidden_by_user'])!,
+    );
+  }
+
+  @override
+  $SharedLedgerLinksTable createAlias(String alias) {
+    return $SharedLedgerLinksTable(attachedDatabase, alias);
+  }
+}
+
+class SharedLedgerLink extends DataClass
+    implements Insertable<SharedLedgerLink> {
+  final String transactionPk;
+
+  /// expense | settlement
+  final String sourceType;
+  final String sourceId;
+
+  /// share | clearing | settlement | forgiveness_offset | personal_part
+  final String role;
+  final int appliedVersion;
+  final bool hiddenByUser;
+  const SharedLedgerLink(
+      {required this.transactionPk,
+      required this.sourceType,
+      required this.sourceId,
+      required this.role,
+      required this.appliedVersion,
+      required this.hiddenByUser});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['transaction_pk'] = Variable<String>(transactionPk);
+    map['source_type'] = Variable<String>(sourceType);
+    map['source_id'] = Variable<String>(sourceId);
+    map['role'] = Variable<String>(role);
+    map['applied_version'] = Variable<int>(appliedVersion);
+    map['hidden_by_user'] = Variable<bool>(hiddenByUser);
+    return map;
+  }
+
+  SharedLedgerLinksCompanion toCompanion(bool nullToAbsent) {
+    return SharedLedgerLinksCompanion(
+      transactionPk: Value(transactionPk),
+      sourceType: Value(sourceType),
+      sourceId: Value(sourceId),
+      role: Value(role),
+      appliedVersion: Value(appliedVersion),
+      hiddenByUser: Value(hiddenByUser),
+    );
+  }
+
+  factory SharedLedgerLink.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SharedLedgerLink(
+      transactionPk: serializer.fromJson<String>(json['transactionPk']),
+      sourceType: serializer.fromJson<String>(json['sourceType']),
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      role: serializer.fromJson<String>(json['role']),
+      appliedVersion: serializer.fromJson<int>(json['appliedVersion']),
+      hiddenByUser: serializer.fromJson<bool>(json['hiddenByUser']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'transactionPk': serializer.toJson<String>(transactionPk),
+      'sourceType': serializer.toJson<String>(sourceType),
+      'sourceId': serializer.toJson<String>(sourceId),
+      'role': serializer.toJson<String>(role),
+      'appliedVersion': serializer.toJson<int>(appliedVersion),
+      'hiddenByUser': serializer.toJson<bool>(hiddenByUser),
+    };
+  }
+
+  SharedLedgerLink copyWith(
+          {String? transactionPk,
+          String? sourceType,
+          String? sourceId,
+          String? role,
+          int? appliedVersion,
+          bool? hiddenByUser}) =>
+      SharedLedgerLink(
+        transactionPk: transactionPk ?? this.transactionPk,
+        sourceType: sourceType ?? this.sourceType,
+        sourceId: sourceId ?? this.sourceId,
+        role: role ?? this.role,
+        appliedVersion: appliedVersion ?? this.appliedVersion,
+        hiddenByUser: hiddenByUser ?? this.hiddenByUser,
+      );
+  SharedLedgerLink copyWithCompanion(SharedLedgerLinksCompanion data) {
+    return SharedLedgerLink(
+      transactionPk: data.transactionPk.present
+          ? data.transactionPk.value
+          : this.transactionPk,
+      sourceType:
+          data.sourceType.present ? data.sourceType.value : this.sourceType,
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      role: data.role.present ? data.role.value : this.role,
+      appliedVersion: data.appliedVersion.present
+          ? data.appliedVersion.value
+          : this.appliedVersion,
+      hiddenByUser: data.hiddenByUser.present
+          ? data.hiddenByUser.value
+          : this.hiddenByUser,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SharedLedgerLink(')
+          ..write('transactionPk: $transactionPk, ')
+          ..write('sourceType: $sourceType, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('role: $role, ')
+          ..write('appliedVersion: $appliedVersion, ')
+          ..write('hiddenByUser: $hiddenByUser')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      transactionPk, sourceType, sourceId, role, appliedVersion, hiddenByUser);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SharedLedgerLink &&
+          other.transactionPk == this.transactionPk &&
+          other.sourceType == this.sourceType &&
+          other.sourceId == this.sourceId &&
+          other.role == this.role &&
+          other.appliedVersion == this.appliedVersion &&
+          other.hiddenByUser == this.hiddenByUser);
+}
+
+class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
+  final Value<String> transactionPk;
+  final Value<String> sourceType;
+  final Value<String> sourceId;
+  final Value<String> role;
+  final Value<int> appliedVersion;
+  final Value<bool> hiddenByUser;
+  final Value<int> rowid;
+  const SharedLedgerLinksCompanion({
+    this.transactionPk = const Value.absent(),
+    this.sourceType = const Value.absent(),
+    this.sourceId = const Value.absent(),
+    this.role = const Value.absent(),
+    this.appliedVersion = const Value.absent(),
+    this.hiddenByUser = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SharedLedgerLinksCompanion.insert({
+    required String transactionPk,
+    required String sourceType,
+    required String sourceId,
+    required String role,
+    required int appliedVersion,
+    this.hiddenByUser = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : transactionPk = Value(transactionPk),
+        sourceType = Value(sourceType),
+        sourceId = Value(sourceId),
+        role = Value(role),
+        appliedVersion = Value(appliedVersion);
+  static Insertable<SharedLedgerLink> custom({
+    Expression<String>? transactionPk,
+    Expression<String>? sourceType,
+    Expression<String>? sourceId,
+    Expression<String>? role,
+    Expression<int>? appliedVersion,
+    Expression<bool>? hiddenByUser,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (transactionPk != null) 'transaction_pk': transactionPk,
+      if (sourceType != null) 'source_type': sourceType,
+      if (sourceId != null) 'source_id': sourceId,
+      if (role != null) 'role': role,
+      if (appliedVersion != null) 'applied_version': appliedVersion,
+      if (hiddenByUser != null) 'hidden_by_user': hiddenByUser,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SharedLedgerLinksCompanion copyWith(
+      {Value<String>? transactionPk,
+      Value<String>? sourceType,
+      Value<String>? sourceId,
+      Value<String>? role,
+      Value<int>? appliedVersion,
+      Value<bool>? hiddenByUser,
+      Value<int>? rowid}) {
+    return SharedLedgerLinksCompanion(
+      transactionPk: transactionPk ?? this.transactionPk,
+      sourceType: sourceType ?? this.sourceType,
+      sourceId: sourceId ?? this.sourceId,
+      role: role ?? this.role,
+      appliedVersion: appliedVersion ?? this.appliedVersion,
+      hiddenByUser: hiddenByUser ?? this.hiddenByUser,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (transactionPk.present) {
+      map['transaction_pk'] = Variable<String>(transactionPk.value);
+    }
+    if (sourceType.present) {
+      map['source_type'] = Variable<String>(sourceType.value);
+    }
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (appliedVersion.present) {
+      map['applied_version'] = Variable<int>(appliedVersion.value);
+    }
+    if (hiddenByUser.present) {
+      map['hidden_by_user'] = Variable<bool>(hiddenByUser.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SharedLedgerLinksCompanion(')
+          ..write('transactionPk: $transactionPk, ')
+          ..write('sourceType: $sourceType, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('role: $role, ')
+          ..write('appliedVersion: $appliedVersion, ')
+          ..write('hiddenByUser: $hiddenByUser, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $LocalExpenseItemsTable extends LocalExpenseItems
+    with TableInfo<$LocalExpenseItemsTable, LocalExpenseItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalExpenseItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _expenseIdMeta =
+      const VerificationMeta('expenseId');
+  @override
+  late final GeneratedColumn<String> expenseId = GeneratedColumn<String>(
+      'expense_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMinorMeta =
+      const VerificationMeta('amountMinor');
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+      'amount_minor', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _categoryFkMeta =
+      const VerificationMeta('categoryFk');
+  @override
+  late final GeneratedColumn<String> categoryFk = GeneratedColumn<String>(
+      'category_fk', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _positionMeta =
+      const VerificationMeta('position');
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+      'position', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, expenseId, name, amountMinor, categoryFk, position];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_expense_items';
+  @override
+  VerificationContext validateIntegrity(Insertable<LocalExpenseItem> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('expense_id')) {
+      context.handle(_expenseIdMeta,
+          expenseId.isAcceptableOrUnknown(data['expense_id']!, _expenseIdMeta));
+    } else if (isInserting) {
+      context.missing(_expenseIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+          _amountMinorMeta,
+          amountMinor.isAcceptableOrUnknown(
+              data['amount_minor']!, _amountMinorMeta));
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('category_fk')) {
+      context.handle(
+          _categoryFkMeta,
+          categoryFk.isAcceptableOrUnknown(
+              data['category_fk']!, _categoryFkMeta));
+    }
+    if (data.containsKey('position')) {
+      context.handle(_positionMeta,
+          position.isAcceptableOrUnknown(data['position']!, _positionMeta));
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalExpenseItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalExpenseItem(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      expenseId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}expense_id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      amountMinor: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}amount_minor'])!,
+      categoryFk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_fk']),
+      position: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}position'])!,
+    );
+  }
+
+  @override
+  $LocalExpenseItemsTable createAlias(String alias) {
+    return $LocalExpenseItemsTable(attachedDatabase, alias);
+  }
+}
+
+class LocalExpenseItem extends DataClass
+    implements Insertable<LocalExpenseItem> {
+  final String id;
+  final String expenseId;
+  final String name;
+
+  /// Includes its share of tax, tip and discount.
+  final int amountMinor;
+  final String? categoryFk;
+  final int position;
+  const LocalExpenseItem(
+      {required this.id,
+      required this.expenseId,
+      required this.name,
+      required this.amountMinor,
+      this.categoryFk,
+      required this.position});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['expense_id'] = Variable<String>(expenseId);
+    map['name'] = Variable<String>(name);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    if (!nullToAbsent || categoryFk != null) {
+      map['category_fk'] = Variable<String>(categoryFk);
+    }
+    map['position'] = Variable<int>(position);
+    return map;
+  }
+
+  LocalExpenseItemsCompanion toCompanion(bool nullToAbsent) {
+    return LocalExpenseItemsCompanion(
+      id: Value(id),
+      expenseId: Value(expenseId),
+      name: Value(name),
+      amountMinor: Value(amountMinor),
+      categoryFk: categoryFk == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryFk),
+      position: Value(position),
+    );
+  }
+
+  factory LocalExpenseItem.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalExpenseItem(
+      id: serializer.fromJson<String>(json['id']),
+      expenseId: serializer.fromJson<String>(json['expenseId']),
+      name: serializer.fromJson<String>(json['name']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      categoryFk: serializer.fromJson<String?>(json['categoryFk']),
+      position: serializer.fromJson<int>(json['position']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'expenseId': serializer.toJson<String>(expenseId),
+      'name': serializer.toJson<String>(name),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'categoryFk': serializer.toJson<String?>(categoryFk),
+      'position': serializer.toJson<int>(position),
+    };
+  }
+
+  LocalExpenseItem copyWith(
+          {String? id,
+          String? expenseId,
+          String? name,
+          int? amountMinor,
+          Value<String?> categoryFk = const Value.absent(),
+          int? position}) =>
+      LocalExpenseItem(
+        id: id ?? this.id,
+        expenseId: expenseId ?? this.expenseId,
+        name: name ?? this.name,
+        amountMinor: amountMinor ?? this.amountMinor,
+        categoryFk: categoryFk.present ? categoryFk.value : this.categoryFk,
+        position: position ?? this.position,
+      );
+  LocalExpenseItem copyWithCompanion(LocalExpenseItemsCompanion data) {
+    return LocalExpenseItem(
+      id: data.id.present ? data.id.value : this.id,
+      expenseId: data.expenseId.present ? data.expenseId.value : this.expenseId,
+      name: data.name.present ? data.name.value : this.name,
+      amountMinor:
+          data.amountMinor.present ? data.amountMinor.value : this.amountMinor,
+      categoryFk:
+          data.categoryFk.present ? data.categoryFk.value : this.categoryFk,
+      position: data.position.present ? data.position.value : this.position,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalExpenseItem(')
+          ..write('id: $id, ')
+          ..write('expenseId: $expenseId, ')
+          ..write('name: $name, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('categoryFk: $categoryFk, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, expenseId, name, amountMinor, categoryFk, position);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalExpenseItem &&
+          other.id == this.id &&
+          other.expenseId == this.expenseId &&
+          other.name == this.name &&
+          other.amountMinor == this.amountMinor &&
+          other.categoryFk == this.categoryFk &&
+          other.position == this.position);
+}
+
+class LocalExpenseItemsCompanion extends UpdateCompanion<LocalExpenseItem> {
+  final Value<String> id;
+  final Value<String> expenseId;
+  final Value<String> name;
+  final Value<int> amountMinor;
+  final Value<String?> categoryFk;
+  final Value<int> position;
+  final Value<int> rowid;
+  const LocalExpenseItemsCompanion({
+    this.id = const Value.absent(),
+    this.expenseId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.categoryFk = const Value.absent(),
+    this.position = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalExpenseItemsCompanion.insert({
+    required String id,
+    required String expenseId,
+    required String name,
+    required int amountMinor,
+    this.categoryFk = const Value.absent(),
+    required int position,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        expenseId = Value(expenseId),
+        name = Value(name),
+        amountMinor = Value(amountMinor),
+        position = Value(position);
+  static Insertable<LocalExpenseItem> custom({
+    Expression<String>? id,
+    Expression<String>? expenseId,
+    Expression<String>? name,
+    Expression<int>? amountMinor,
+    Expression<String>? categoryFk,
+    Expression<int>? position,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (expenseId != null) 'expense_id': expenseId,
+      if (name != null) 'name': name,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (categoryFk != null) 'category_fk': categoryFk,
+      if (position != null) 'position': position,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalExpenseItemsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? expenseId,
+      Value<String>? name,
+      Value<int>? amountMinor,
+      Value<String?>? categoryFk,
+      Value<int>? position,
+      Value<int>? rowid}) {
+    return LocalExpenseItemsCompanion(
+      id: id ?? this.id,
+      expenseId: expenseId ?? this.expenseId,
+      name: name ?? this.name,
+      amountMinor: amountMinor ?? this.amountMinor,
+      categoryFk: categoryFk ?? this.categoryFk,
+      position: position ?? this.position,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (expenseId.present) {
+      map['expense_id'] = Variable<String>(expenseId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (categoryFk.present) {
+      map['category_fk'] = Variable<String>(categoryFk.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalExpenseItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('expenseId: $expenseId, ')
+          ..write('name: $name, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('categoryFk: $categoryFk, ')
+          ..write('position: $position, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$FinanceDatabase extends GeneratedDatabase {
   _$FinanceDatabase(QueryExecutor e) : super(e);
   $FinanceDatabaseManager get managers => $FinanceDatabaseManager(this);
@@ -8924,6 +14397,48 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
   late final $GroupMembersTable groupMembers = $GroupMembersTable(this);
   late final $SharedExpensesTable sharedExpenses = $SharedExpensesTable(this);
   late final $SyncLogsTable syncLogs = $SyncLogsTable(this);
+  late final $CloudGroupsTable cloudGroups = $CloudGroupsTable(this);
+  late final $CloudGroupMembersTable cloudGroupMembers =
+      $CloudGroupMembersTable(this);
+  late final $CloudExpensesTable cloudExpenses = $CloudExpensesTable(this);
+  late final $CloudExpensePayersTable cloudExpensePayers =
+      $CloudExpensePayersTable(this);
+  late final $CloudExpenseSharesTable cloudExpenseShares =
+      $CloudExpenseSharesTable(this);
+  late final $CloudExpenseItemsTable cloudExpenseItems =
+      $CloudExpenseItemsTable(this);
+  late final $CloudSettlementsTable cloudSettlements =
+      $CloudSettlementsTable(this);
+  late final $CloudActivityTable cloudActivity = $CloudActivityTable(this);
+  late final $SyncOutboxTable syncOutbox = $SyncOutboxTable(this);
+  late final $SyncStateTable syncState = $SyncStateTable(this);
+  late final $SharedCategoryMapTable sharedCategoryMap =
+      $SharedCategoryMapTable(this);
+  late final $SharedLedgerLinksTable sharedLedgerLinks =
+      $SharedLedgerLinksTable(this);
+  late final $LocalExpenseItemsTable localExpenseItems =
+      $LocalExpenseItemsTable(this);
+  late final Index cloudGroupMembersGroup = Index('cloud_group_members_group',
+      'CREATE INDEX cloud_group_members_group ON cloud_group_members (group_id)');
+  late final Index cloudExpensesGroupSpent = Index('cloud_expenses_group_spent',
+      'CREATE INDEX cloud_expenses_group_spent ON cloud_expenses (group_id, spent_at)');
+  late final Index cloudExpenseSharesMember = Index(
+      'cloud_expense_shares_member',
+      'CREATE INDEX cloud_expense_shares_member ON cloud_expense_shares (member_id)');
+  late final Index cloudExpenseItemsExpense = Index(
+      'cloud_expense_items_expense',
+      'CREATE INDEX cloud_expense_items_expense ON cloud_expense_items (expense_id)');
+  late final Index cloudSettlementsGroup = Index('cloud_settlements_group',
+      'CREATE INDEX cloud_settlements_group ON cloud_settlements (group_id)');
+  late final Index cloudActivityGroup = Index('cloud_activity_group',
+      'CREATE INDEX cloud_activity_group ON cloud_activity (group_id, id)');
+  late final Index syncOutboxStatusNext = Index('sync_outbox_status_next',
+      'CREATE INDEX sync_outbox_status_next ON sync_outbox (status, next_attempt_at)');
+  late final Index sharedLedgerLinksSource = Index('shared_ledger_links_source',
+      'CREATE INDEX shared_ledger_links_source ON shared_ledger_links (source_type, source_id)');
+  late final Index localExpenseItemsExpense = Index(
+      'local_expense_items_expense',
+      'CREATE INDEX local_expense_items_expense ON local_expense_items (expense_id)');
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8943,7 +14458,29 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         groups,
         groupMembers,
         sharedExpenses,
-        syncLogs
+        syncLogs,
+        cloudGroups,
+        cloudGroupMembers,
+        cloudExpenses,
+        cloudExpensePayers,
+        cloudExpenseShares,
+        cloudExpenseItems,
+        cloudSettlements,
+        cloudActivity,
+        syncOutbox,
+        syncState,
+        sharedCategoryMap,
+        sharedLedgerLinks,
+        localExpenseItems,
+        cloudGroupMembersGroup,
+        cloudExpensesGroupSpent,
+        cloudExpenseSharesMember,
+        cloudExpenseItemsExpense,
+        cloudSettlementsGroup,
+        cloudActivityGroup,
+        syncOutboxStatusNext,
+        sharedLedgerLinksSource,
+        localExpenseItemsExpense
       ];
 }
 
@@ -9703,6 +15240,24 @@ final class $$CategoriesTableReferences extends BaseReferences<
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
+
+  static MultiTypedResultKey<$SharedCategoryMapTable,
+      List<SharedCategoryMapping>> _sharedCategoryMapRefsTable(
+          _$FinanceDatabase db) =>
+      MultiTypedResultKey.fromTable(db.sharedCategoryMap,
+          aliasName: $_aliasNameGenerator(
+              db.categories.categoryPk, db.sharedCategoryMap.localCategoryPk));
+
+  $$SharedCategoryMapTableProcessedTableManager get sharedCategoryMapRefs {
+    final manager =
+        $$SharedCategoryMapTableTableManager($_db, $_db.sharedCategoryMap)
+            .filter((f) => f.localCategoryPk.categoryPk($_item.categoryPk));
+
+    final cache =
+        $_typedResult.readTableOrNull(_sharedCategoryMapRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$CategoriesTableFilterComposer
@@ -9823,6 +15378,27 @@ class $$CategoriesTableFilterComposer
             $$ScannerTemplatesTableFilterComposer(
               $db: $db,
               $table: $db.scannerTemplates,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> sharedCategoryMapRefs(
+      Expression<bool> Function($$SharedCategoryMapTableFilterComposer f) f) {
+    final $$SharedCategoryMapTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.categoryPk,
+        referencedTable: $db.sharedCategoryMap,
+        getReferencedColumn: (t) => t.localCategoryPk,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$SharedCategoryMapTableFilterComposer(
+              $db: $db,
+              $table: $db.sharedCategoryMap,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -10018,6 +15594,28 @@ class $$CategoriesTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> sharedCategoryMapRefs<T extends Object>(
+      Expression<T> Function($$SharedCategoryMapTableAnnotationComposer a) f) {
+    final $$SharedCategoryMapTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.categoryPk,
+            referencedTable: $db.sharedCategoryMap,
+            getReferencedColumn: (t) => t.localCategoryPk,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$SharedCategoryMapTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.sharedCategoryMap,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
 }
 
 class $$CategoriesTableTableManager extends RootTableManager<
@@ -10035,7 +15633,8 @@ class $$CategoriesTableTableManager extends RootTableManager<
         {bool mainCategoryPk,
         bool categoryBudgetLimitsRefs,
         bool associatedTitlesRefs,
-        bool scannerTemplatesRefs})> {
+        bool scannerTemplatesRefs,
+        bool sharedCategoryMapRefs})> {
   $$CategoriesTableTableManager(_$FinanceDatabase db, $CategoriesTable table)
       : super(TableManagerState(
           db: db,
@@ -10112,13 +15711,15 @@ class $$CategoriesTableTableManager extends RootTableManager<
               {mainCategoryPk = false,
               categoryBudgetLimitsRefs = false,
               associatedTitlesRefs = false,
-              scannerTemplatesRefs = false}) {
+              scannerTemplatesRefs = false,
+              sharedCategoryMapRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
                 if (categoryBudgetLimitsRefs) db.categoryBudgetLimits,
                 if (associatedTitlesRefs) db.associatedTitles,
-                if (scannerTemplatesRefs) db.scannerTemplates
+                if (scannerTemplatesRefs) db.scannerTemplates,
+                if (sharedCategoryMapRefs) db.sharedCategoryMap
               ],
               addJoins: <
                   T extends TableManagerState<
@@ -10184,6 +15785,18 @@ class $$CategoriesTableTableManager extends RootTableManager<
                         referencedItemsForCurrentItem:
                             (item, referencedItems) => referencedItems.where(
                                 (e) => e.defaultCategoryFk == item.categoryPk),
+                        typedResults: items),
+                  if (sharedCategoryMapRefs)
+                    await $_getPrefetchedData(
+                        currentTable: table,
+                        referencedTable: $$CategoriesTableReferences
+                            ._sharedCategoryMapRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$CategoriesTableReferences(db, table, p0)
+                                .sharedCategoryMapRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems.where(
+                                (e) => e.localCategoryPk == item.categoryPk),
                         typedResults: items)
                 ];
               },
@@ -10207,7 +15820,8 @@ typedef $$CategoriesTableProcessedTableManager = ProcessedTableManager<
         {bool mainCategoryPk,
         bool categoryBudgetLimitsRefs,
         bool associatedTitlesRefs,
-        bool scannerTemplatesRefs})>;
+        bool scannerTemplatesRefs,
+        bool sharedCategoryMapRefs})>;
 typedef $$ObjectivesTableCreateCompanionBuilder = ObjectivesCompanion Function({
   Value<String> objectivePk,
   Value<ObjectiveType> type,
@@ -10810,6 +16424,23 @@ final class $$TransactionsTableReferences
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
+
+  static MultiTypedResultKey<$SharedLedgerLinksTable, List<SharedLedgerLink>>
+      _sharedLedgerLinksRefsTable(_$FinanceDatabase db) =>
+          MultiTypedResultKey.fromTable(db.sharedLedgerLinks,
+              aliasName: $_aliasNameGenerator(db.transactions.transactionPk,
+                  db.sharedLedgerLinks.transactionPk));
+
+  $$SharedLedgerLinksTableProcessedTableManager get sharedLedgerLinksRefs {
+    final manager =
+        $$SharedLedgerLinksTableTableManager($_db, $_db.sharedLedgerLinks)
+            .filter((f) => f.transactionPk.transactionPk($_item.transactionPk));
+
+    final cache =
+        $_typedResult.readTableOrNull(_sharedLedgerLinksRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$TransactionsTableFilterComposer
@@ -11051,6 +16682,27 @@ class $$TransactionsTableFilterComposer
             $$SharedExpensesTableFilterComposer(
               $db: $db,
               $table: $db.sharedExpenses,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> sharedLedgerLinksRefs(
+      Expression<bool> Function($$SharedLedgerLinksTableFilterComposer f) f) {
+    final $$SharedLedgerLinksTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.transactionPk,
+        referencedTable: $db.sharedLedgerLinks,
+        getReferencedColumn: (t) => t.transactionPk,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$SharedLedgerLinksTableFilterComposer(
+              $db: $db,
+              $table: $db.sharedLedgerLinks,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -11522,6 +17174,28 @@ class $$TransactionsTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> sharedLedgerLinksRefs<T extends Object>(
+      Expression<T> Function($$SharedLedgerLinksTableAnnotationComposer a) f) {
+    final $$SharedLedgerLinksTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.transactionPk,
+            referencedTable: $db.sharedLedgerLinks,
+            getReferencedColumn: (t) => t.transactionPk,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$SharedLedgerLinksTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.sharedLedgerLinks,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
 }
 
 class $$TransactionsTableTableManager extends RootTableManager<
@@ -11542,7 +17216,8 @@ class $$TransactionsTableTableManager extends RootTableManager<
         bool walletFk,
         bool objectiveFk,
         bool objectiveLoanFk,
-        bool sharedExpensesRefs})> {
+        bool sharedExpensesRefs,
+        bool sharedLedgerLinksRefs})> {
   $$TransactionsTableTableManager(
       _$FinanceDatabase db, $TransactionsTable table)
       : super(TableManagerState(
@@ -11707,11 +17382,13 @@ class $$TransactionsTableTableManager extends RootTableManager<
               walletFk = false,
               objectiveFk = false,
               objectiveLoanFk = false,
-              sharedExpensesRefs = false}) {
+              sharedExpensesRefs = false,
+              sharedLedgerLinksRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
-                if (sharedExpensesRefs) db.sharedExpenses
+                if (sharedExpensesRefs) db.sharedExpenses,
+                if (sharedLedgerLinksRefs) db.sharedLedgerLinks
               ],
               addJoins: <
                   T extends TableManagerState<
@@ -11808,6 +17485,18 @@ class $$TransactionsTableTableManager extends RootTableManager<
                         referencedItemsForCurrentItem:
                             (item, referencedItems) => referencedItems.where(
                                 (e) => e.transactionId == item.transactionPk),
+                        typedResults: items),
+                  if (sharedLedgerLinksRefs)
+                    await $_getPrefetchedData(
+                        currentTable: table,
+                        referencedTable: $$TransactionsTableReferences
+                            ._sharedLedgerLinksRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$TransactionsTableReferences(db, table, p0)
+                                .sharedLedgerLinksRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems.where(
+                                (e) => e.transactionPk == item.transactionPk),
                         typedResults: items)
                 ];
               },
@@ -11834,7 +17523,8 @@ typedef $$TransactionsTableProcessedTableManager = ProcessedTableManager<
         bool walletFk,
         bool objectiveFk,
         bool objectiveLoanFk,
-        bool sharedExpensesRefs})>;
+        bool sharedExpensesRefs,
+        bool sharedLedgerLinksRefs})>;
 typedef $$BudgetsTableCreateCompanionBuilder = BudgetsCompanion Function({
   Value<String> budgetPk,
   required String name,
@@ -15831,6 +21521,2978 @@ typedef $$SyncLogsTableProcessedTableManager = ProcessedTableManager<
     (SyncLog, $$SyncLogsTableReferences),
     SyncLog,
     PrefetchHooks Function({bool groupId})>;
+typedef $$CloudGroupsTableCreateCompanionBuilder = CloudGroupsCompanion
+    Function({
+  required String id,
+  required String name,
+  Value<String?> colorHex,
+  required String currency,
+  Value<bool> simplifyDebts,
+  Value<bool> membersCanInvite,
+  Value<DateTime?> archivedAt,
+  required DateTime updatedAt,
+  required int version,
+  Value<String?> myMemberId,
+  required String myStatus,
+  required String myRole,
+  Value<int> rowid,
+});
+typedef $$CloudGroupsTableUpdateCompanionBuilder = CloudGroupsCompanion
+    Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String?> colorHex,
+  Value<String> currency,
+  Value<bool> simplifyDebts,
+  Value<bool> membersCanInvite,
+  Value<DateTime?> archivedAt,
+  Value<DateTime> updatedAt,
+  Value<int> version,
+  Value<String?> myMemberId,
+  Value<String> myStatus,
+  Value<String> myRole,
+  Value<int> rowid,
+});
+
+class $$CloudGroupsTableFilterComposer
+    extends Composer<_$FinanceDatabase, $CloudGroupsTable> {
+  $$CloudGroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get colorHex => $composableBuilder(
+      column: $table.colorHex, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get simplifyDebts => $composableBuilder(
+      column: $table.simplifyDebts, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get membersCanInvite => $composableBuilder(
+      column: $table.membersCanInvite,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get archivedAt => $composableBuilder(
+      column: $table.archivedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get myMemberId => $composableBuilder(
+      column: $table.myMemberId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get myStatus => $composableBuilder(
+      column: $table.myStatus, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get myRole => $composableBuilder(
+      column: $table.myRole, builder: (column) => ColumnFilters(column));
+}
+
+class $$CloudGroupsTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $CloudGroupsTable> {
+  $$CloudGroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get colorHex => $composableBuilder(
+      column: $table.colorHex, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get simplifyDebts => $composableBuilder(
+      column: $table.simplifyDebts,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get membersCanInvite => $composableBuilder(
+      column: $table.membersCanInvite,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get archivedAt => $composableBuilder(
+      column: $table.archivedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get myMemberId => $composableBuilder(
+      column: $table.myMemberId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get myStatus => $composableBuilder(
+      column: $table.myStatus, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get myRole => $composableBuilder(
+      column: $table.myRole, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CloudGroupsTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $CloudGroupsTable> {
+  $$CloudGroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get colorHex =>
+      $composableBuilder(column: $table.colorHex, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<bool> get simplifyDebts => $composableBuilder(
+      column: $table.simplifyDebts, builder: (column) => column);
+
+  GeneratedColumn<bool> get membersCanInvite => $composableBuilder(
+      column: $table.membersCanInvite, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
+      column: $table.archivedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get myMemberId => $composableBuilder(
+      column: $table.myMemberId, builder: (column) => column);
+
+  GeneratedColumn<String> get myStatus =>
+      $composableBuilder(column: $table.myStatus, builder: (column) => column);
+
+  GeneratedColumn<String> get myRole =>
+      $composableBuilder(column: $table.myRole, builder: (column) => column);
+}
+
+class $$CloudGroupsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $CloudGroupsTable,
+    CloudGroup,
+    $$CloudGroupsTableFilterComposer,
+    $$CloudGroupsTableOrderingComposer,
+    $$CloudGroupsTableAnnotationComposer,
+    $$CloudGroupsTableCreateCompanionBuilder,
+    $$CloudGroupsTableUpdateCompanionBuilder,
+    (
+      CloudGroup,
+      BaseReferences<_$FinanceDatabase, $CloudGroupsTable, CloudGroup>
+    ),
+    CloudGroup,
+    PrefetchHooks Function()> {
+  $$CloudGroupsTableTableManager(_$FinanceDatabase db, $CloudGroupsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudGroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudGroupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudGroupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String?> colorHex = const Value.absent(),
+            Value<String> currency = const Value.absent(),
+            Value<bool> simplifyDebts = const Value.absent(),
+            Value<bool> membersCanInvite = const Value.absent(),
+            Value<DateTime?> archivedAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> version = const Value.absent(),
+            Value<String?> myMemberId = const Value.absent(),
+            Value<String> myStatus = const Value.absent(),
+            Value<String> myRole = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudGroupsCompanion(
+            id: id,
+            name: name,
+            colorHex: colorHex,
+            currency: currency,
+            simplifyDebts: simplifyDebts,
+            membersCanInvite: membersCanInvite,
+            archivedAt: archivedAt,
+            updatedAt: updatedAt,
+            version: version,
+            myMemberId: myMemberId,
+            myStatus: myStatus,
+            myRole: myRole,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String name,
+            Value<String?> colorHex = const Value.absent(),
+            required String currency,
+            Value<bool> simplifyDebts = const Value.absent(),
+            Value<bool> membersCanInvite = const Value.absent(),
+            Value<DateTime?> archivedAt = const Value.absent(),
+            required DateTime updatedAt,
+            required int version,
+            Value<String?> myMemberId = const Value.absent(),
+            required String myStatus,
+            required String myRole,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudGroupsCompanion.insert(
+            id: id,
+            name: name,
+            colorHex: colorHex,
+            currency: currency,
+            simplifyDebts: simplifyDebts,
+            membersCanInvite: membersCanInvite,
+            archivedAt: archivedAt,
+            updatedAt: updatedAt,
+            version: version,
+            myMemberId: myMemberId,
+            myStatus: myStatus,
+            myRole: myRole,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CloudGroupsTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $CloudGroupsTable,
+    CloudGroup,
+    $$CloudGroupsTableFilterComposer,
+    $$CloudGroupsTableOrderingComposer,
+    $$CloudGroupsTableAnnotationComposer,
+    $$CloudGroupsTableCreateCompanionBuilder,
+    $$CloudGroupsTableUpdateCompanionBuilder,
+    (
+      CloudGroup,
+      BaseReferences<_$FinanceDatabase, $CloudGroupsTable, CloudGroup>
+    ),
+    CloudGroup,
+    PrefetchHooks Function()>;
+typedef $$CloudGroupMembersTableCreateCompanionBuilder
+    = CloudGroupMembersCompanion Function({
+  required String id,
+  required String groupId,
+  Value<String?> userId,
+  required String displayName,
+  required String role,
+  required String status,
+  required int version,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$CloudGroupMembersTableUpdateCompanionBuilder
+    = CloudGroupMembersCompanion Function({
+  Value<String> id,
+  Value<String> groupId,
+  Value<String?> userId,
+  Value<String> displayName,
+  Value<String> role,
+  Value<String> status,
+  Value<int> version,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$CloudGroupMembersTableFilterComposer
+    extends Composer<_$FinanceDatabase, $CloudGroupMembersTable> {
+  $$CloudGroupMembersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+      column: $table.displayName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get role => $composableBuilder(
+      column: $table.role, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$CloudGroupMembersTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $CloudGroupMembersTable> {
+  $$CloudGroupMembersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+      column: $table.displayName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get role => $composableBuilder(
+      column: $table.role, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CloudGroupMembersTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $CloudGroupMembersTable> {
+  $$CloudGroupMembersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+      column: $table.displayName, builder: (column) => column);
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$CloudGroupMembersTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $CloudGroupMembersTable,
+    CloudGroupMember,
+    $$CloudGroupMembersTableFilterComposer,
+    $$CloudGroupMembersTableOrderingComposer,
+    $$CloudGroupMembersTableAnnotationComposer,
+    $$CloudGroupMembersTableCreateCompanionBuilder,
+    $$CloudGroupMembersTableUpdateCompanionBuilder,
+    (
+      CloudGroupMember,
+      BaseReferences<_$FinanceDatabase, $CloudGroupMembersTable,
+          CloudGroupMember>
+    ),
+    CloudGroupMember,
+    PrefetchHooks Function()> {
+  $$CloudGroupMembersTableTableManager(
+      _$FinanceDatabase db, $CloudGroupMembersTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudGroupMembersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudGroupMembersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudGroupMembersTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> groupId = const Value.absent(),
+            Value<String?> userId = const Value.absent(),
+            Value<String> displayName = const Value.absent(),
+            Value<String> role = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<int> version = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudGroupMembersCompanion(
+            id: id,
+            groupId: groupId,
+            userId: userId,
+            displayName: displayName,
+            role: role,
+            status: status,
+            version: version,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String groupId,
+            Value<String?> userId = const Value.absent(),
+            required String displayName,
+            required String role,
+            required String status,
+            required int version,
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudGroupMembersCompanion.insert(
+            id: id,
+            groupId: groupId,
+            userId: userId,
+            displayName: displayName,
+            role: role,
+            status: status,
+            version: version,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CloudGroupMembersTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $CloudGroupMembersTable,
+    CloudGroupMember,
+    $$CloudGroupMembersTableFilterComposer,
+    $$CloudGroupMembersTableOrderingComposer,
+    $$CloudGroupMembersTableAnnotationComposer,
+    $$CloudGroupMembersTableCreateCompanionBuilder,
+    $$CloudGroupMembersTableUpdateCompanionBuilder,
+    (
+      CloudGroupMember,
+      BaseReferences<_$FinanceDatabase, $CloudGroupMembersTable,
+          CloudGroupMember>
+    ),
+    CloudGroupMember,
+    PrefetchHooks Function()>;
+typedef $$CloudExpensesTableCreateCompanionBuilder = CloudExpensesCompanion
+    Function({
+  required String id,
+  required String groupId,
+  required String title,
+  required int amountMinor,
+  required String currency,
+  required String categoryKey,
+  required DateTime spentAt,
+  required String splitMethod,
+  Value<String?> createdBy,
+  Value<DateTime?> deletedAt,
+  required DateTime updatedAt,
+  required int version,
+  Value<String> revisionsJson,
+  Value<int> rowid,
+});
+typedef $$CloudExpensesTableUpdateCompanionBuilder = CloudExpensesCompanion
+    Function({
+  Value<String> id,
+  Value<String> groupId,
+  Value<String> title,
+  Value<int> amountMinor,
+  Value<String> currency,
+  Value<String> categoryKey,
+  Value<DateTime> spentAt,
+  Value<String> splitMethod,
+  Value<String?> createdBy,
+  Value<DateTime?> deletedAt,
+  Value<DateTime> updatedAt,
+  Value<int> version,
+  Value<String> revisionsJson,
+  Value<int> rowid,
+});
+
+class $$CloudExpensesTableFilterComposer
+    extends Composer<_$FinanceDatabase, $CloudExpensesTable> {
+  $$CloudExpensesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get categoryKey => $composableBuilder(
+      column: $table.categoryKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get spentAt => $composableBuilder(
+      column: $table.spentAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get splitMethod => $composableBuilder(
+      column: $table.splitMethod, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+      column: $table.createdBy, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get revisionsJson => $composableBuilder(
+      column: $table.revisionsJson, builder: (column) => ColumnFilters(column));
+}
+
+class $$CloudExpensesTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $CloudExpensesTable> {
+  $$CloudExpensesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get categoryKey => $composableBuilder(
+      column: $table.categoryKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get spentAt => $composableBuilder(
+      column: $table.spentAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get splitMethod => $composableBuilder(
+      column: $table.splitMethod, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+      column: $table.createdBy, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get revisionsJson => $composableBuilder(
+      column: $table.revisionsJson,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$CloudExpensesTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $CloudExpensesTable> {
+  $$CloudExpensesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryKey => $composableBuilder(
+      column: $table.categoryKey, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get spentAt =>
+      $composableBuilder(column: $table.spentAt, builder: (column) => column);
+
+  GeneratedColumn<String> get splitMethod => $composableBuilder(
+      column: $table.splitMethod, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get revisionsJson => $composableBuilder(
+      column: $table.revisionsJson, builder: (column) => column);
+}
+
+class $$CloudExpensesTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $CloudExpensesTable,
+    CloudExpense,
+    $$CloudExpensesTableFilterComposer,
+    $$CloudExpensesTableOrderingComposer,
+    $$CloudExpensesTableAnnotationComposer,
+    $$CloudExpensesTableCreateCompanionBuilder,
+    $$CloudExpensesTableUpdateCompanionBuilder,
+    (
+      CloudExpense,
+      BaseReferences<_$FinanceDatabase, $CloudExpensesTable, CloudExpense>
+    ),
+    CloudExpense,
+    PrefetchHooks Function()> {
+  $$CloudExpensesTableTableManager(
+      _$FinanceDatabase db, $CloudExpensesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudExpensesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudExpensesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudExpensesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> groupId = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<int> amountMinor = const Value.absent(),
+            Value<String> currency = const Value.absent(),
+            Value<String> categoryKey = const Value.absent(),
+            Value<DateTime> spentAt = const Value.absent(),
+            Value<String> splitMethod = const Value.absent(),
+            Value<String?> createdBy = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> version = const Value.absent(),
+            Value<String> revisionsJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudExpensesCompanion(
+            id: id,
+            groupId: groupId,
+            title: title,
+            amountMinor: amountMinor,
+            currency: currency,
+            categoryKey: categoryKey,
+            spentAt: spentAt,
+            splitMethod: splitMethod,
+            createdBy: createdBy,
+            deletedAt: deletedAt,
+            updatedAt: updatedAt,
+            version: version,
+            revisionsJson: revisionsJson,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String groupId,
+            required String title,
+            required int amountMinor,
+            required String currency,
+            required String categoryKey,
+            required DateTime spentAt,
+            required String splitMethod,
+            Value<String?> createdBy = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            required DateTime updatedAt,
+            required int version,
+            Value<String> revisionsJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudExpensesCompanion.insert(
+            id: id,
+            groupId: groupId,
+            title: title,
+            amountMinor: amountMinor,
+            currency: currency,
+            categoryKey: categoryKey,
+            spentAt: spentAt,
+            splitMethod: splitMethod,
+            createdBy: createdBy,
+            deletedAt: deletedAt,
+            updatedAt: updatedAt,
+            version: version,
+            revisionsJson: revisionsJson,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CloudExpensesTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $CloudExpensesTable,
+    CloudExpense,
+    $$CloudExpensesTableFilterComposer,
+    $$CloudExpensesTableOrderingComposer,
+    $$CloudExpensesTableAnnotationComposer,
+    $$CloudExpensesTableCreateCompanionBuilder,
+    $$CloudExpensesTableUpdateCompanionBuilder,
+    (
+      CloudExpense,
+      BaseReferences<_$FinanceDatabase, $CloudExpensesTable, CloudExpense>
+    ),
+    CloudExpense,
+    PrefetchHooks Function()>;
+typedef $$CloudExpensePayersTableCreateCompanionBuilder
+    = CloudExpensePayersCompanion Function({
+  required String expenseId,
+  required String memberId,
+  required int paidMinor,
+  Value<int> rowid,
+});
+typedef $$CloudExpensePayersTableUpdateCompanionBuilder
+    = CloudExpensePayersCompanion Function({
+  Value<String> expenseId,
+  Value<String> memberId,
+  Value<int> paidMinor,
+  Value<int> rowid,
+});
+
+class $$CloudExpensePayersTableFilterComposer
+    extends Composer<_$FinanceDatabase, $CloudExpensePayersTable> {
+  $$CloudExpensePayersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get memberId => $composableBuilder(
+      column: $table.memberId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get paidMinor => $composableBuilder(
+      column: $table.paidMinor, builder: (column) => ColumnFilters(column));
+}
+
+class $$CloudExpensePayersTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $CloudExpensePayersTable> {
+  $$CloudExpensePayersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get memberId => $composableBuilder(
+      column: $table.memberId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get paidMinor => $composableBuilder(
+      column: $table.paidMinor, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CloudExpensePayersTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $CloudExpensePayersTable> {
+  $$CloudExpensePayersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get expenseId =>
+      $composableBuilder(column: $table.expenseId, builder: (column) => column);
+
+  GeneratedColumn<String> get memberId =>
+      $composableBuilder(column: $table.memberId, builder: (column) => column);
+
+  GeneratedColumn<int> get paidMinor =>
+      $composableBuilder(column: $table.paidMinor, builder: (column) => column);
+}
+
+class $$CloudExpensePayersTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $CloudExpensePayersTable,
+    CloudExpensePayer,
+    $$CloudExpensePayersTableFilterComposer,
+    $$CloudExpensePayersTableOrderingComposer,
+    $$CloudExpensePayersTableAnnotationComposer,
+    $$CloudExpensePayersTableCreateCompanionBuilder,
+    $$CloudExpensePayersTableUpdateCompanionBuilder,
+    (
+      CloudExpensePayer,
+      BaseReferences<_$FinanceDatabase, $CloudExpensePayersTable,
+          CloudExpensePayer>
+    ),
+    CloudExpensePayer,
+    PrefetchHooks Function()> {
+  $$CloudExpensePayersTableTableManager(
+      _$FinanceDatabase db, $CloudExpensePayersTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudExpensePayersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudExpensePayersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudExpensePayersTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> expenseId = const Value.absent(),
+            Value<String> memberId = const Value.absent(),
+            Value<int> paidMinor = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudExpensePayersCompanion(
+            expenseId: expenseId,
+            memberId: memberId,
+            paidMinor: paidMinor,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String expenseId,
+            required String memberId,
+            required int paidMinor,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudExpensePayersCompanion.insert(
+            expenseId: expenseId,
+            memberId: memberId,
+            paidMinor: paidMinor,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CloudExpensePayersTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $CloudExpensePayersTable,
+    CloudExpensePayer,
+    $$CloudExpensePayersTableFilterComposer,
+    $$CloudExpensePayersTableOrderingComposer,
+    $$CloudExpensePayersTableAnnotationComposer,
+    $$CloudExpensePayersTableCreateCompanionBuilder,
+    $$CloudExpensePayersTableUpdateCompanionBuilder,
+    (
+      CloudExpensePayer,
+      BaseReferences<_$FinanceDatabase, $CloudExpensePayersTable,
+          CloudExpensePayer>
+    ),
+    CloudExpensePayer,
+    PrefetchHooks Function()>;
+typedef $$CloudExpenseSharesTableCreateCompanionBuilder
+    = CloudExpenseSharesCompanion Function({
+  required String expenseId,
+  required String memberId,
+  required int owedMinor,
+  Value<double?> shareInput,
+  Value<int> rowid,
+});
+typedef $$CloudExpenseSharesTableUpdateCompanionBuilder
+    = CloudExpenseSharesCompanion Function({
+  Value<String> expenseId,
+  Value<String> memberId,
+  Value<int> owedMinor,
+  Value<double?> shareInput,
+  Value<int> rowid,
+});
+
+class $$CloudExpenseSharesTableFilterComposer
+    extends Composer<_$FinanceDatabase, $CloudExpenseSharesTable> {
+  $$CloudExpenseSharesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get memberId => $composableBuilder(
+      column: $table.memberId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get owedMinor => $composableBuilder(
+      column: $table.owedMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get shareInput => $composableBuilder(
+      column: $table.shareInput, builder: (column) => ColumnFilters(column));
+}
+
+class $$CloudExpenseSharesTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $CloudExpenseSharesTable> {
+  $$CloudExpenseSharesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get memberId => $composableBuilder(
+      column: $table.memberId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get owedMinor => $composableBuilder(
+      column: $table.owedMinor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get shareInput => $composableBuilder(
+      column: $table.shareInput, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CloudExpenseSharesTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $CloudExpenseSharesTable> {
+  $$CloudExpenseSharesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get expenseId =>
+      $composableBuilder(column: $table.expenseId, builder: (column) => column);
+
+  GeneratedColumn<String> get memberId =>
+      $composableBuilder(column: $table.memberId, builder: (column) => column);
+
+  GeneratedColumn<int> get owedMinor =>
+      $composableBuilder(column: $table.owedMinor, builder: (column) => column);
+
+  GeneratedColumn<double> get shareInput => $composableBuilder(
+      column: $table.shareInput, builder: (column) => column);
+}
+
+class $$CloudExpenseSharesTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $CloudExpenseSharesTable,
+    CloudExpenseShare,
+    $$CloudExpenseSharesTableFilterComposer,
+    $$CloudExpenseSharesTableOrderingComposer,
+    $$CloudExpenseSharesTableAnnotationComposer,
+    $$CloudExpenseSharesTableCreateCompanionBuilder,
+    $$CloudExpenseSharesTableUpdateCompanionBuilder,
+    (
+      CloudExpenseShare,
+      BaseReferences<_$FinanceDatabase, $CloudExpenseSharesTable,
+          CloudExpenseShare>
+    ),
+    CloudExpenseShare,
+    PrefetchHooks Function()> {
+  $$CloudExpenseSharesTableTableManager(
+      _$FinanceDatabase db, $CloudExpenseSharesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudExpenseSharesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudExpenseSharesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudExpenseSharesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> expenseId = const Value.absent(),
+            Value<String> memberId = const Value.absent(),
+            Value<int> owedMinor = const Value.absent(),
+            Value<double?> shareInput = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudExpenseSharesCompanion(
+            expenseId: expenseId,
+            memberId: memberId,
+            owedMinor: owedMinor,
+            shareInput: shareInput,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String expenseId,
+            required String memberId,
+            required int owedMinor,
+            Value<double?> shareInput = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudExpenseSharesCompanion.insert(
+            expenseId: expenseId,
+            memberId: memberId,
+            owedMinor: owedMinor,
+            shareInput: shareInput,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CloudExpenseSharesTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $CloudExpenseSharesTable,
+    CloudExpenseShare,
+    $$CloudExpenseSharesTableFilterComposer,
+    $$CloudExpenseSharesTableOrderingComposer,
+    $$CloudExpenseSharesTableAnnotationComposer,
+    $$CloudExpenseSharesTableCreateCompanionBuilder,
+    $$CloudExpenseSharesTableUpdateCompanionBuilder,
+    (
+      CloudExpenseShare,
+      BaseReferences<_$FinanceDatabase, $CloudExpenseSharesTable,
+          CloudExpenseShare>
+    ),
+    CloudExpenseShare,
+    PrefetchHooks Function()>;
+typedef $$CloudExpenseItemsTableCreateCompanionBuilder
+    = CloudExpenseItemsCompanion Function({
+  required String id,
+  required String expenseId,
+  required int position,
+  Value<String> kind,
+  Value<String> split,
+  required String name,
+  required int amountMinor,
+  Value<String?> categoryKey,
+  required String sharesJson,
+  Value<int> rowid,
+});
+typedef $$CloudExpenseItemsTableUpdateCompanionBuilder
+    = CloudExpenseItemsCompanion Function({
+  Value<String> id,
+  Value<String> expenseId,
+  Value<int> position,
+  Value<String> kind,
+  Value<String> split,
+  Value<String> name,
+  Value<int> amountMinor,
+  Value<String?> categoryKey,
+  Value<String> sharesJson,
+  Value<int> rowid,
+});
+
+class $$CloudExpenseItemsTableFilterComposer
+    extends Composer<_$FinanceDatabase, $CloudExpenseItemsTable> {
+  $$CloudExpenseItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get position => $composableBuilder(
+      column: $table.position, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get split => $composableBuilder(
+      column: $table.split, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get categoryKey => $composableBuilder(
+      column: $table.categoryKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sharesJson => $composableBuilder(
+      column: $table.sharesJson, builder: (column) => ColumnFilters(column));
+}
+
+class $$CloudExpenseItemsTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $CloudExpenseItemsTable> {
+  $$CloudExpenseItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get position => $composableBuilder(
+      column: $table.position, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get split => $composableBuilder(
+      column: $table.split, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get categoryKey => $composableBuilder(
+      column: $table.categoryKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sharesJson => $composableBuilder(
+      column: $table.sharesJson, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CloudExpenseItemsTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $CloudExpenseItemsTable> {
+  $$CloudExpenseItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get expenseId =>
+      $composableBuilder(column: $table.expenseId, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get split =>
+      $composableBuilder(column: $table.split, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryKey => $composableBuilder(
+      column: $table.categoryKey, builder: (column) => column);
+
+  GeneratedColumn<String> get sharesJson => $composableBuilder(
+      column: $table.sharesJson, builder: (column) => column);
+}
+
+class $$CloudExpenseItemsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $CloudExpenseItemsTable,
+    CloudExpenseItem,
+    $$CloudExpenseItemsTableFilterComposer,
+    $$CloudExpenseItemsTableOrderingComposer,
+    $$CloudExpenseItemsTableAnnotationComposer,
+    $$CloudExpenseItemsTableCreateCompanionBuilder,
+    $$CloudExpenseItemsTableUpdateCompanionBuilder,
+    (
+      CloudExpenseItem,
+      BaseReferences<_$FinanceDatabase, $CloudExpenseItemsTable,
+          CloudExpenseItem>
+    ),
+    CloudExpenseItem,
+    PrefetchHooks Function()> {
+  $$CloudExpenseItemsTableTableManager(
+      _$FinanceDatabase db, $CloudExpenseItemsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudExpenseItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudExpenseItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudExpenseItemsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> expenseId = const Value.absent(),
+            Value<int> position = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<String> split = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<int> amountMinor = const Value.absent(),
+            Value<String?> categoryKey = const Value.absent(),
+            Value<String> sharesJson = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudExpenseItemsCompanion(
+            id: id,
+            expenseId: expenseId,
+            position: position,
+            kind: kind,
+            split: split,
+            name: name,
+            amountMinor: amountMinor,
+            categoryKey: categoryKey,
+            sharesJson: sharesJson,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String expenseId,
+            required int position,
+            Value<String> kind = const Value.absent(),
+            Value<String> split = const Value.absent(),
+            required String name,
+            required int amountMinor,
+            Value<String?> categoryKey = const Value.absent(),
+            required String sharesJson,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudExpenseItemsCompanion.insert(
+            id: id,
+            expenseId: expenseId,
+            position: position,
+            kind: kind,
+            split: split,
+            name: name,
+            amountMinor: amountMinor,
+            categoryKey: categoryKey,
+            sharesJson: sharesJson,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CloudExpenseItemsTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $CloudExpenseItemsTable,
+    CloudExpenseItem,
+    $$CloudExpenseItemsTableFilterComposer,
+    $$CloudExpenseItemsTableOrderingComposer,
+    $$CloudExpenseItemsTableAnnotationComposer,
+    $$CloudExpenseItemsTableCreateCompanionBuilder,
+    $$CloudExpenseItemsTableUpdateCompanionBuilder,
+    (
+      CloudExpenseItem,
+      BaseReferences<_$FinanceDatabase, $CloudExpenseItemsTable,
+          CloudExpenseItem>
+    ),
+    CloudExpenseItem,
+    PrefetchHooks Function()>;
+typedef $$CloudSettlementsTableCreateCompanionBuilder
+    = CloudSettlementsCompanion Function({
+  required String id,
+  required String groupId,
+  required String kind,
+  required String fromMemberId,
+  required String toMemberId,
+  required int amountMinor,
+  required String currency,
+  required DateTime settledAt,
+  Value<String?> method,
+  Value<String?> createdBy,
+  Value<DateTime?> deletedAt,
+  required DateTime updatedAt,
+  required int version,
+  Value<int> rowid,
+});
+typedef $$CloudSettlementsTableUpdateCompanionBuilder
+    = CloudSettlementsCompanion Function({
+  Value<String> id,
+  Value<String> groupId,
+  Value<String> kind,
+  Value<String> fromMemberId,
+  Value<String> toMemberId,
+  Value<int> amountMinor,
+  Value<String> currency,
+  Value<DateTime> settledAt,
+  Value<String?> method,
+  Value<String?> createdBy,
+  Value<DateTime?> deletedAt,
+  Value<DateTime> updatedAt,
+  Value<int> version,
+  Value<int> rowid,
+});
+
+class $$CloudSettlementsTableFilterComposer
+    extends Composer<_$FinanceDatabase, $CloudSettlementsTable> {
+  $$CloudSettlementsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get fromMemberId => $composableBuilder(
+      column: $table.fromMemberId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get toMemberId => $composableBuilder(
+      column: $table.toMemberId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get settledAt => $composableBuilder(
+      column: $table.settledAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get method => $composableBuilder(
+      column: $table.method, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+      column: $table.createdBy, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnFilters(column));
+}
+
+class $$CloudSettlementsTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $CloudSettlementsTable> {
+  $$CloudSettlementsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get fromMemberId => $composableBuilder(
+      column: $table.fromMemberId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get toMemberId => $composableBuilder(
+      column: $table.toMemberId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+      column: $table.currency, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get settledAt => $composableBuilder(
+      column: $table.settledAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get method => $composableBuilder(
+      column: $table.method, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+      column: $table.createdBy, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CloudSettlementsTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $CloudSettlementsTable> {
+  $$CloudSettlementsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get fromMemberId => $composableBuilder(
+      column: $table.fromMemberId, builder: (column) => column);
+
+  GeneratedColumn<String> get toMemberId => $composableBuilder(
+      column: $table.toMemberId, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get settledAt =>
+      $composableBuilder(column: $table.settledAt, builder: (column) => column);
+
+  GeneratedColumn<String> get method =>
+      $composableBuilder(column: $table.method, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+}
+
+class $$CloudSettlementsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $CloudSettlementsTable,
+    CloudSettlement,
+    $$CloudSettlementsTableFilterComposer,
+    $$CloudSettlementsTableOrderingComposer,
+    $$CloudSettlementsTableAnnotationComposer,
+    $$CloudSettlementsTableCreateCompanionBuilder,
+    $$CloudSettlementsTableUpdateCompanionBuilder,
+    (
+      CloudSettlement,
+      BaseReferences<_$FinanceDatabase, $CloudSettlementsTable, CloudSettlement>
+    ),
+    CloudSettlement,
+    PrefetchHooks Function()> {
+  $$CloudSettlementsTableTableManager(
+      _$FinanceDatabase db, $CloudSettlementsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudSettlementsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudSettlementsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudSettlementsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> groupId = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<String> fromMemberId = const Value.absent(),
+            Value<String> toMemberId = const Value.absent(),
+            Value<int> amountMinor = const Value.absent(),
+            Value<String> currency = const Value.absent(),
+            Value<DateTime> settledAt = const Value.absent(),
+            Value<String?> method = const Value.absent(),
+            Value<String?> createdBy = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> version = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudSettlementsCompanion(
+            id: id,
+            groupId: groupId,
+            kind: kind,
+            fromMemberId: fromMemberId,
+            toMemberId: toMemberId,
+            amountMinor: amountMinor,
+            currency: currency,
+            settledAt: settledAt,
+            method: method,
+            createdBy: createdBy,
+            deletedAt: deletedAt,
+            updatedAt: updatedAt,
+            version: version,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String groupId,
+            required String kind,
+            required String fromMemberId,
+            required String toMemberId,
+            required int amountMinor,
+            required String currency,
+            required DateTime settledAt,
+            Value<String?> method = const Value.absent(),
+            Value<String?> createdBy = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            required DateTime updatedAt,
+            required int version,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CloudSettlementsCompanion.insert(
+            id: id,
+            groupId: groupId,
+            kind: kind,
+            fromMemberId: fromMemberId,
+            toMemberId: toMemberId,
+            amountMinor: amountMinor,
+            currency: currency,
+            settledAt: settledAt,
+            method: method,
+            createdBy: createdBy,
+            deletedAt: deletedAt,
+            updatedAt: updatedAt,
+            version: version,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CloudSettlementsTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $CloudSettlementsTable,
+    CloudSettlement,
+    $$CloudSettlementsTableFilterComposer,
+    $$CloudSettlementsTableOrderingComposer,
+    $$CloudSettlementsTableAnnotationComposer,
+    $$CloudSettlementsTableCreateCompanionBuilder,
+    $$CloudSettlementsTableUpdateCompanionBuilder,
+    (
+      CloudSettlement,
+      BaseReferences<_$FinanceDatabase, $CloudSettlementsTable, CloudSettlement>
+    ),
+    CloudSettlement,
+    PrefetchHooks Function()>;
+typedef $$CloudActivityTableCreateCompanionBuilder = CloudActivityCompanion
+    Function({
+  Value<int> id,
+  required String groupId,
+  Value<String?> actorId,
+  required String kind,
+  Value<String?> entityId,
+  required String summaryJson,
+  required DateTime createdAt,
+});
+typedef $$CloudActivityTableUpdateCompanionBuilder = CloudActivityCompanion
+    Function({
+  Value<int> id,
+  Value<String> groupId,
+  Value<String?> actorId,
+  Value<String> kind,
+  Value<String?> entityId,
+  Value<String> summaryJson,
+  Value<DateTime> createdAt,
+});
+
+class $$CloudActivityTableFilterComposer
+    extends Composer<_$FinanceDatabase, $CloudActivityTable> {
+  $$CloudActivityTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get actorId => $composableBuilder(
+      column: $table.actorId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+      column: $table.entityId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get summaryJson => $composableBuilder(
+      column: $table.summaryJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$CloudActivityTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $CloudActivityTable> {
+  $$CloudActivityTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get actorId => $composableBuilder(
+      column: $table.actorId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+      column: $table.entityId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get summaryJson => $composableBuilder(
+      column: $table.summaryJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CloudActivityTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $CloudActivityTable> {
+  $$CloudActivityTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get actorId =>
+      $composableBuilder(column: $table.actorId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get summaryJson => $composableBuilder(
+      column: $table.summaryJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CloudActivityTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $CloudActivityTable,
+    CloudActivityEntry,
+    $$CloudActivityTableFilterComposer,
+    $$CloudActivityTableOrderingComposer,
+    $$CloudActivityTableAnnotationComposer,
+    $$CloudActivityTableCreateCompanionBuilder,
+    $$CloudActivityTableUpdateCompanionBuilder,
+    (
+      CloudActivityEntry,
+      BaseReferences<_$FinanceDatabase, $CloudActivityTable, CloudActivityEntry>
+    ),
+    CloudActivityEntry,
+    PrefetchHooks Function()> {
+  $$CloudActivityTableTableManager(
+      _$FinanceDatabase db, $CloudActivityTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudActivityTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudActivityTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudActivityTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> groupId = const Value.absent(),
+            Value<String?> actorId = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<String?> entityId = const Value.absent(),
+            Value<String> summaryJson = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+          }) =>
+              CloudActivityCompanion(
+            id: id,
+            groupId: groupId,
+            actorId: actorId,
+            kind: kind,
+            entityId: entityId,
+            summaryJson: summaryJson,
+            createdAt: createdAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String groupId,
+            Value<String?> actorId = const Value.absent(),
+            required String kind,
+            Value<String?> entityId = const Value.absent(),
+            required String summaryJson,
+            required DateTime createdAt,
+          }) =>
+              CloudActivityCompanion.insert(
+            id: id,
+            groupId: groupId,
+            actorId: actorId,
+            kind: kind,
+            entityId: entityId,
+            summaryJson: summaryJson,
+            createdAt: createdAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CloudActivityTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $CloudActivityTable,
+    CloudActivityEntry,
+    $$CloudActivityTableFilterComposer,
+    $$CloudActivityTableOrderingComposer,
+    $$CloudActivityTableAnnotationComposer,
+    $$CloudActivityTableCreateCompanionBuilder,
+    $$CloudActivityTableUpdateCompanionBuilder,
+    (
+      CloudActivityEntry,
+      BaseReferences<_$FinanceDatabase, $CloudActivityTable, CloudActivityEntry>
+    ),
+    CloudActivityEntry,
+    PrefetchHooks Function()>;
+typedef $$SyncOutboxTableCreateCompanionBuilder = SyncOutboxCompanion Function({
+  required String id,
+  required String op,
+  required String entityId,
+  Value<String?> groupId,
+  required String payloadJson,
+  Value<int?> baseVersion,
+  Value<String> status,
+  Value<int> attempts,
+  Value<DateTime?> nextAttemptAt,
+  Value<String?> lastError,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$SyncOutboxTableUpdateCompanionBuilder = SyncOutboxCompanion Function({
+  Value<String> id,
+  Value<String> op,
+  Value<String> entityId,
+  Value<String?> groupId,
+  Value<String> payloadJson,
+  Value<int?> baseVersion,
+  Value<String> status,
+  Value<int> attempts,
+  Value<DateTime?> nextAttemptAt,
+  Value<String?> lastError,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$SyncOutboxTableFilterComposer
+    extends Composer<_$FinanceDatabase, $SyncOutboxTable> {
+  $$SyncOutboxTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get op => $composableBuilder(
+      column: $table.op, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+      column: $table.entityId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get baseVersion => $composableBuilder(
+      column: $table.baseVersion, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get attempts => $composableBuilder(
+      column: $table.attempts, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get nextAttemptAt => $composableBuilder(
+      column: $table.nextAttemptAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+      column: $table.lastError, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncOutboxTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $SyncOutboxTable> {
+  $$SyncOutboxTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get op => $composableBuilder(
+      column: $table.op, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+      column: $table.entityId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get groupId => $composableBuilder(
+      column: $table.groupId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get baseVersion => $composableBuilder(
+      column: $table.baseVersion, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get status => $composableBuilder(
+      column: $table.status, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get attempts => $composableBuilder(
+      column: $table.attempts, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get nextAttemptAt => $composableBuilder(
+      column: $table.nextAttemptAt,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+      column: $table.lastError, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncOutboxTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $SyncOutboxTable> {
+  $$SyncOutboxTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get op =>
+      $composableBuilder(column: $table.op, builder: (column) => column);
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+      column: $table.payloadJson, builder: (column) => column);
+
+  GeneratedColumn<int> get baseVersion => $composableBuilder(
+      column: $table.baseVersion, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get attempts =>
+      $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get nextAttemptAt => $composableBuilder(
+      column: $table.nextAttemptAt, builder: (column) => column);
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$SyncOutboxTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $SyncOutboxTable,
+    OutboxEntry,
+    $$SyncOutboxTableFilterComposer,
+    $$SyncOutboxTableOrderingComposer,
+    $$SyncOutboxTableAnnotationComposer,
+    $$SyncOutboxTableCreateCompanionBuilder,
+    $$SyncOutboxTableUpdateCompanionBuilder,
+    (
+      OutboxEntry,
+      BaseReferences<_$FinanceDatabase, $SyncOutboxTable, OutboxEntry>
+    ),
+    OutboxEntry,
+    PrefetchHooks Function()> {
+  $$SyncOutboxTableTableManager(_$FinanceDatabase db, $SyncOutboxTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncOutboxTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncOutboxTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncOutboxTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> op = const Value.absent(),
+            Value<String> entityId = const Value.absent(),
+            Value<String?> groupId = const Value.absent(),
+            Value<String> payloadJson = const Value.absent(),
+            Value<int?> baseVersion = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<int> attempts = const Value.absent(),
+            Value<DateTime?> nextAttemptAt = const Value.absent(),
+            Value<String?> lastError = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncOutboxCompanion(
+            id: id,
+            op: op,
+            entityId: entityId,
+            groupId: groupId,
+            payloadJson: payloadJson,
+            baseVersion: baseVersion,
+            status: status,
+            attempts: attempts,
+            nextAttemptAt: nextAttemptAt,
+            lastError: lastError,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String op,
+            required String entityId,
+            Value<String?> groupId = const Value.absent(),
+            required String payloadJson,
+            Value<int?> baseVersion = const Value.absent(),
+            Value<String> status = const Value.absent(),
+            Value<int> attempts = const Value.absent(),
+            Value<DateTime?> nextAttemptAt = const Value.absent(),
+            Value<String?> lastError = const Value.absent(),
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SyncOutboxCompanion.insert(
+            id: id,
+            op: op,
+            entityId: entityId,
+            groupId: groupId,
+            payloadJson: payloadJson,
+            baseVersion: baseVersion,
+            status: status,
+            attempts: attempts,
+            nextAttemptAt: nextAttemptAt,
+            lastError: lastError,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncOutboxTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $SyncOutboxTable,
+    OutboxEntry,
+    $$SyncOutboxTableFilterComposer,
+    $$SyncOutboxTableOrderingComposer,
+    $$SyncOutboxTableAnnotationComposer,
+    $$SyncOutboxTableCreateCompanionBuilder,
+    $$SyncOutboxTableUpdateCompanionBuilder,
+    (
+      OutboxEntry,
+      BaseReferences<_$FinanceDatabase, $SyncOutboxTable, OutboxEntry>
+    ),
+    OutboxEntry,
+    PrefetchHooks Function()>;
+typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
+  Value<int> id,
+  Value<String?> ownerUserId,
+  Value<DateTime?> pullCursor,
+  Value<int> lastActivityId,
+});
+typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
+  Value<int> id,
+  Value<String?> ownerUserId,
+  Value<DateTime?> pullCursor,
+  Value<int> lastActivityId,
+});
+
+class $$SyncStateTableFilterComposer
+    extends Composer<_$FinanceDatabase, $SyncStateTable> {
+  $$SyncStateTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get ownerUserId => $composableBuilder(
+      column: $table.ownerUserId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get pullCursor => $composableBuilder(
+      column: $table.pullCursor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get lastActivityId => $composableBuilder(
+      column: $table.lastActivityId,
+      builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncStateTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $SyncStateTable> {
+  $$SyncStateTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get ownerUserId => $composableBuilder(
+      column: $table.ownerUserId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get pullCursor => $composableBuilder(
+      column: $table.pullCursor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get lastActivityId => $composableBuilder(
+      column: $table.lastActivityId,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncStateTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $SyncStateTable> {
+  $$SyncStateTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerUserId => $composableBuilder(
+      column: $table.ownerUserId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pullCursor => $composableBuilder(
+      column: $table.pullCursor, builder: (column) => column);
+
+  GeneratedColumn<int> get lastActivityId => $composableBuilder(
+      column: $table.lastActivityId, builder: (column) => column);
+}
+
+class $$SyncStateTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $SyncStateTable,
+    SyncStateRow,
+    $$SyncStateTableFilterComposer,
+    $$SyncStateTableOrderingComposer,
+    $$SyncStateTableAnnotationComposer,
+    $$SyncStateTableCreateCompanionBuilder,
+    $$SyncStateTableUpdateCompanionBuilder,
+    (
+      SyncStateRow,
+      BaseReferences<_$FinanceDatabase, $SyncStateTable, SyncStateRow>
+    ),
+    SyncStateRow,
+    PrefetchHooks Function()> {
+  $$SyncStateTableTableManager(_$FinanceDatabase db, $SyncStateTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncStateTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncStateTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncStateTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String?> ownerUserId = const Value.absent(),
+            Value<DateTime?> pullCursor = const Value.absent(),
+            Value<int> lastActivityId = const Value.absent(),
+          }) =>
+              SyncStateCompanion(
+            id: id,
+            ownerUserId: ownerUserId,
+            pullCursor: pullCursor,
+            lastActivityId: lastActivityId,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String?> ownerUserId = const Value.absent(),
+            Value<DateTime?> pullCursor = const Value.absent(),
+            Value<int> lastActivityId = const Value.absent(),
+          }) =>
+              SyncStateCompanion.insert(
+            id: id,
+            ownerUserId: ownerUserId,
+            pullCursor: pullCursor,
+            lastActivityId: lastActivityId,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncStateTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $SyncStateTable,
+    SyncStateRow,
+    $$SyncStateTableFilterComposer,
+    $$SyncStateTableOrderingComposer,
+    $$SyncStateTableAnnotationComposer,
+    $$SyncStateTableCreateCompanionBuilder,
+    $$SyncStateTableUpdateCompanionBuilder,
+    (
+      SyncStateRow,
+      BaseReferences<_$FinanceDatabase, $SyncStateTable, SyncStateRow>
+    ),
+    SyncStateRow,
+    PrefetchHooks Function()>;
+typedef $$SharedCategoryMapTableCreateCompanionBuilder
+    = SharedCategoryMapCompanion Function({
+  required String categoryKey,
+  required String localCategoryPk,
+  Value<int> rowid,
+});
+typedef $$SharedCategoryMapTableUpdateCompanionBuilder
+    = SharedCategoryMapCompanion Function({
+  Value<String> categoryKey,
+  Value<String> localCategoryPk,
+  Value<int> rowid,
+});
+
+final class $$SharedCategoryMapTableReferences extends BaseReferences<
+    _$FinanceDatabase, $SharedCategoryMapTable, SharedCategoryMapping> {
+  $$SharedCategoryMapTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $CategoriesTable _localCategoryPkTable(_$FinanceDatabase db) =>
+      db.categories.createAlias($_aliasNameGenerator(
+          db.sharedCategoryMap.localCategoryPk, db.categories.categoryPk));
+
+  $$CategoriesTableProcessedTableManager? get localCategoryPk {
+    if ($_item.localCategoryPk == null) return null;
+    final manager = $$CategoriesTableTableManager($_db, $_db.categories)
+        .filter((f) => f.categoryPk($_item.localCategoryPk!));
+    final item = $_typedResult.readTableOrNull(_localCategoryPkTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$SharedCategoryMapTableFilterComposer
+    extends Composer<_$FinanceDatabase, $SharedCategoryMapTable> {
+  $$SharedCategoryMapTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get categoryKey => $composableBuilder(
+      column: $table.categoryKey, builder: (column) => ColumnFilters(column));
+
+  $$CategoriesTableFilterComposer get localCategoryPk {
+    final $$CategoriesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.localCategoryPk,
+        referencedTable: $db.categories,
+        getReferencedColumn: (t) => t.categoryPk,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CategoriesTableFilterComposer(
+              $db: $db,
+              $table: $db.categories,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$SharedCategoryMapTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $SharedCategoryMapTable> {
+  $$SharedCategoryMapTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get categoryKey => $composableBuilder(
+      column: $table.categoryKey, builder: (column) => ColumnOrderings(column));
+
+  $$CategoriesTableOrderingComposer get localCategoryPk {
+    final $$CategoriesTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.localCategoryPk,
+        referencedTable: $db.categories,
+        getReferencedColumn: (t) => t.categoryPk,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CategoriesTableOrderingComposer(
+              $db: $db,
+              $table: $db.categories,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$SharedCategoryMapTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $SharedCategoryMapTable> {
+  $$SharedCategoryMapTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get categoryKey => $composableBuilder(
+      column: $table.categoryKey, builder: (column) => column);
+
+  $$CategoriesTableAnnotationComposer get localCategoryPk {
+    final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.localCategoryPk,
+        referencedTable: $db.categories,
+        getReferencedColumn: (t) => t.categoryPk,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CategoriesTableAnnotationComposer(
+              $db: $db,
+              $table: $db.categories,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$SharedCategoryMapTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $SharedCategoryMapTable,
+    SharedCategoryMapping,
+    $$SharedCategoryMapTableFilterComposer,
+    $$SharedCategoryMapTableOrderingComposer,
+    $$SharedCategoryMapTableAnnotationComposer,
+    $$SharedCategoryMapTableCreateCompanionBuilder,
+    $$SharedCategoryMapTableUpdateCompanionBuilder,
+    (SharedCategoryMapping, $$SharedCategoryMapTableReferences),
+    SharedCategoryMapping,
+    PrefetchHooks Function({bool localCategoryPk})> {
+  $$SharedCategoryMapTableTableManager(
+      _$FinanceDatabase db, $SharedCategoryMapTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SharedCategoryMapTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SharedCategoryMapTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SharedCategoryMapTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> categoryKey = const Value.absent(),
+            Value<String> localCategoryPk = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SharedCategoryMapCompanion(
+            categoryKey: categoryKey,
+            localCategoryPk: localCategoryPk,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String categoryKey,
+            required String localCategoryPk,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SharedCategoryMapCompanion.insert(
+            categoryKey: categoryKey,
+            localCategoryPk: localCategoryPk,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable(table),
+                    $$SharedCategoryMapTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({localCategoryPk = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (localCategoryPk) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.localCategoryPk,
+                    referencedTable: $$SharedCategoryMapTableReferences
+                        ._localCategoryPkTable(db),
+                    referencedColumn: $$SharedCategoryMapTableReferences
+                        ._localCategoryPkTable(db)
+                        .categoryPk,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$SharedCategoryMapTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $SharedCategoryMapTable,
+    SharedCategoryMapping,
+    $$SharedCategoryMapTableFilterComposer,
+    $$SharedCategoryMapTableOrderingComposer,
+    $$SharedCategoryMapTableAnnotationComposer,
+    $$SharedCategoryMapTableCreateCompanionBuilder,
+    $$SharedCategoryMapTableUpdateCompanionBuilder,
+    (SharedCategoryMapping, $$SharedCategoryMapTableReferences),
+    SharedCategoryMapping,
+    PrefetchHooks Function({bool localCategoryPk})>;
+typedef $$SharedLedgerLinksTableCreateCompanionBuilder
+    = SharedLedgerLinksCompanion Function({
+  required String transactionPk,
+  required String sourceType,
+  required String sourceId,
+  required String role,
+  required int appliedVersion,
+  Value<bool> hiddenByUser,
+  Value<int> rowid,
+});
+typedef $$SharedLedgerLinksTableUpdateCompanionBuilder
+    = SharedLedgerLinksCompanion Function({
+  Value<String> transactionPk,
+  Value<String> sourceType,
+  Value<String> sourceId,
+  Value<String> role,
+  Value<int> appliedVersion,
+  Value<bool> hiddenByUser,
+  Value<int> rowid,
+});
+
+final class $$SharedLedgerLinksTableReferences extends BaseReferences<
+    _$FinanceDatabase, $SharedLedgerLinksTable, SharedLedgerLink> {
+  $$SharedLedgerLinksTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $TransactionsTable _transactionPkTable(_$FinanceDatabase db) =>
+      db.transactions.createAlias($_aliasNameGenerator(
+          db.sharedLedgerLinks.transactionPk, db.transactions.transactionPk));
+
+  $$TransactionsTableProcessedTableManager? get transactionPk {
+    if ($_item.transactionPk == null) return null;
+    final manager = $$TransactionsTableTableManager($_db, $_db.transactions)
+        .filter((f) => f.transactionPk($_item.transactionPk!));
+    final item = $_typedResult.readTableOrNull(_transactionPkTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$SharedLedgerLinksTableFilterComposer
+    extends Composer<_$FinanceDatabase, $SharedLedgerLinksTable> {
+  $$SharedLedgerLinksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get sourceType => $composableBuilder(
+      column: $table.sourceType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sourceId => $composableBuilder(
+      column: $table.sourceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get role => $composableBuilder(
+      column: $table.role, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get appliedVersion => $composableBuilder(
+      column: $table.appliedVersion,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get hiddenByUser => $composableBuilder(
+      column: $table.hiddenByUser, builder: (column) => ColumnFilters(column));
+
+  $$TransactionsTableFilterComposer get transactionPk {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.transactionPk,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.transactionPk,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableFilterComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$SharedLedgerLinksTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $SharedLedgerLinksTable> {
+  $$SharedLedgerLinksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get sourceType => $composableBuilder(
+      column: $table.sourceType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+      column: $table.sourceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get role => $composableBuilder(
+      column: $table.role, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get appliedVersion => $composableBuilder(
+      column: $table.appliedVersion,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get hiddenByUser => $composableBuilder(
+      column: $table.hiddenByUser,
+      builder: (column) => ColumnOrderings(column));
+
+  $$TransactionsTableOrderingComposer get transactionPk {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.transactionPk,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.transactionPk,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableOrderingComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$SharedLedgerLinksTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $SharedLedgerLinksTable> {
+  $$SharedLedgerLinksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get sourceType => $composableBuilder(
+      column: $table.sourceType, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<int> get appliedVersion => $composableBuilder(
+      column: $table.appliedVersion, builder: (column) => column);
+
+  GeneratedColumn<bool> get hiddenByUser => $composableBuilder(
+      column: $table.hiddenByUser, builder: (column) => column);
+
+  $$TransactionsTableAnnotationComposer get transactionPk {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.transactionPk,
+        referencedTable: $db.transactions,
+        getReferencedColumn: (t) => t.transactionPk,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$TransactionsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.transactions,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$SharedLedgerLinksTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $SharedLedgerLinksTable,
+    SharedLedgerLink,
+    $$SharedLedgerLinksTableFilterComposer,
+    $$SharedLedgerLinksTableOrderingComposer,
+    $$SharedLedgerLinksTableAnnotationComposer,
+    $$SharedLedgerLinksTableCreateCompanionBuilder,
+    $$SharedLedgerLinksTableUpdateCompanionBuilder,
+    (SharedLedgerLink, $$SharedLedgerLinksTableReferences),
+    SharedLedgerLink,
+    PrefetchHooks Function({bool transactionPk})> {
+  $$SharedLedgerLinksTableTableManager(
+      _$FinanceDatabase db, $SharedLedgerLinksTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SharedLedgerLinksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SharedLedgerLinksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SharedLedgerLinksTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> transactionPk = const Value.absent(),
+            Value<String> sourceType = const Value.absent(),
+            Value<String> sourceId = const Value.absent(),
+            Value<String> role = const Value.absent(),
+            Value<int> appliedVersion = const Value.absent(),
+            Value<bool> hiddenByUser = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SharedLedgerLinksCompanion(
+            transactionPk: transactionPk,
+            sourceType: sourceType,
+            sourceId: sourceId,
+            role: role,
+            appliedVersion: appliedVersion,
+            hiddenByUser: hiddenByUser,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String transactionPk,
+            required String sourceType,
+            required String sourceId,
+            required String role,
+            required int appliedVersion,
+            Value<bool> hiddenByUser = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SharedLedgerLinksCompanion.insert(
+            transactionPk: transactionPk,
+            sourceType: sourceType,
+            sourceId: sourceId,
+            role: role,
+            appliedVersion: appliedVersion,
+            hiddenByUser: hiddenByUser,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable(table),
+                    $$SharedLedgerLinksTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({transactionPk = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (transactionPk) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.transactionPk,
+                    referencedTable: $$SharedLedgerLinksTableReferences
+                        ._transactionPkTable(db),
+                    referencedColumn: $$SharedLedgerLinksTableReferences
+                        ._transactionPkTable(db)
+                        .transactionPk,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$SharedLedgerLinksTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $SharedLedgerLinksTable,
+    SharedLedgerLink,
+    $$SharedLedgerLinksTableFilterComposer,
+    $$SharedLedgerLinksTableOrderingComposer,
+    $$SharedLedgerLinksTableAnnotationComposer,
+    $$SharedLedgerLinksTableCreateCompanionBuilder,
+    $$SharedLedgerLinksTableUpdateCompanionBuilder,
+    (SharedLedgerLink, $$SharedLedgerLinksTableReferences),
+    SharedLedgerLink,
+    PrefetchHooks Function({bool transactionPk})>;
+typedef $$LocalExpenseItemsTableCreateCompanionBuilder
+    = LocalExpenseItemsCompanion Function({
+  required String id,
+  required String expenseId,
+  required String name,
+  required int amountMinor,
+  Value<String?> categoryFk,
+  required int position,
+  Value<int> rowid,
+});
+typedef $$LocalExpenseItemsTableUpdateCompanionBuilder
+    = LocalExpenseItemsCompanion Function({
+  Value<String> id,
+  Value<String> expenseId,
+  Value<String> name,
+  Value<int> amountMinor,
+  Value<String?> categoryFk,
+  Value<int> position,
+  Value<int> rowid,
+});
+
+class $$LocalExpenseItemsTableFilterComposer
+    extends Composer<_$FinanceDatabase, $LocalExpenseItemsTable> {
+  $$LocalExpenseItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get categoryFk => $composableBuilder(
+      column: $table.categoryFk, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get position => $composableBuilder(
+      column: $table.position, builder: (column) => ColumnFilters(column));
+}
+
+class $$LocalExpenseItemsTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $LocalExpenseItemsTable> {
+  $$LocalExpenseItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get expenseId => $composableBuilder(
+      column: $table.expenseId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get categoryFk => $composableBuilder(
+      column: $table.categoryFk, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get position => $composableBuilder(
+      column: $table.position, builder: (column) => ColumnOrderings(column));
+}
+
+class $$LocalExpenseItemsTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $LocalExpenseItemsTable> {
+  $$LocalExpenseItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get expenseId =>
+      $composableBuilder(column: $table.expenseId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+      column: $table.amountMinor, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryFk => $composableBuilder(
+      column: $table.categoryFk, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+}
+
+class $$LocalExpenseItemsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $LocalExpenseItemsTable,
+    LocalExpenseItem,
+    $$LocalExpenseItemsTableFilterComposer,
+    $$LocalExpenseItemsTableOrderingComposer,
+    $$LocalExpenseItemsTableAnnotationComposer,
+    $$LocalExpenseItemsTableCreateCompanionBuilder,
+    $$LocalExpenseItemsTableUpdateCompanionBuilder,
+    (
+      LocalExpenseItem,
+      BaseReferences<_$FinanceDatabase, $LocalExpenseItemsTable,
+          LocalExpenseItem>
+    ),
+    LocalExpenseItem,
+    PrefetchHooks Function()> {
+  $$LocalExpenseItemsTableTableManager(
+      _$FinanceDatabase db, $LocalExpenseItemsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalExpenseItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalExpenseItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalExpenseItemsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> expenseId = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<int> amountMinor = const Value.absent(),
+            Value<String?> categoryFk = const Value.absent(),
+            Value<int> position = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              LocalExpenseItemsCompanion(
+            id: id,
+            expenseId: expenseId,
+            name: name,
+            amountMinor: amountMinor,
+            categoryFk: categoryFk,
+            position: position,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String expenseId,
+            required String name,
+            required int amountMinor,
+            Value<String?> categoryFk = const Value.absent(),
+            required int position,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              LocalExpenseItemsCompanion.insert(
+            id: id,
+            expenseId: expenseId,
+            name: name,
+            amountMinor: amountMinor,
+            categoryFk: categoryFk,
+            position: position,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$LocalExpenseItemsTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $LocalExpenseItemsTable,
+    LocalExpenseItem,
+    $$LocalExpenseItemsTableFilterComposer,
+    $$LocalExpenseItemsTableOrderingComposer,
+    $$LocalExpenseItemsTableAnnotationComposer,
+    $$LocalExpenseItemsTableCreateCompanionBuilder,
+    $$LocalExpenseItemsTableUpdateCompanionBuilder,
+    (
+      LocalExpenseItem,
+      BaseReferences<_$FinanceDatabase, $LocalExpenseItemsTable,
+          LocalExpenseItem>
+    ),
+    LocalExpenseItem,
+    PrefetchHooks Function()>;
 
 class $FinanceDatabaseManager {
   final _$FinanceDatabase _db;
@@ -15865,4 +24527,30 @@ class $FinanceDatabaseManager {
       $$SharedExpensesTableTableManager(_db, _db.sharedExpenses);
   $$SyncLogsTableTableManager get syncLogs =>
       $$SyncLogsTableTableManager(_db, _db.syncLogs);
+  $$CloudGroupsTableTableManager get cloudGroups =>
+      $$CloudGroupsTableTableManager(_db, _db.cloudGroups);
+  $$CloudGroupMembersTableTableManager get cloudGroupMembers =>
+      $$CloudGroupMembersTableTableManager(_db, _db.cloudGroupMembers);
+  $$CloudExpensesTableTableManager get cloudExpenses =>
+      $$CloudExpensesTableTableManager(_db, _db.cloudExpenses);
+  $$CloudExpensePayersTableTableManager get cloudExpensePayers =>
+      $$CloudExpensePayersTableTableManager(_db, _db.cloudExpensePayers);
+  $$CloudExpenseSharesTableTableManager get cloudExpenseShares =>
+      $$CloudExpenseSharesTableTableManager(_db, _db.cloudExpenseShares);
+  $$CloudExpenseItemsTableTableManager get cloudExpenseItems =>
+      $$CloudExpenseItemsTableTableManager(_db, _db.cloudExpenseItems);
+  $$CloudSettlementsTableTableManager get cloudSettlements =>
+      $$CloudSettlementsTableTableManager(_db, _db.cloudSettlements);
+  $$CloudActivityTableTableManager get cloudActivity =>
+      $$CloudActivityTableTableManager(_db, _db.cloudActivity);
+  $$SyncOutboxTableTableManager get syncOutbox =>
+      $$SyncOutboxTableTableManager(_db, _db.syncOutbox);
+  $$SyncStateTableTableManager get syncState =>
+      $$SyncStateTableTableManager(_db, _db.syncState);
+  $$SharedCategoryMapTableTableManager get sharedCategoryMap =>
+      $$SharedCategoryMapTableTableManager(_db, _db.sharedCategoryMap);
+  $$SharedLedgerLinksTableTableManager get sharedLedgerLinks =>
+      $$SharedLedgerLinksTableTableManager(_db, _db.sharedLedgerLinks);
+  $$LocalExpenseItemsTableTableManager get localExpenseItems =>
+      $$LocalExpenseItemsTableTableManager(_db, _db.localExpenseItems);
 }
