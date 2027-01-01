@@ -1932,8 +1932,9 @@ When I pay Alice 14,000: −14,000 in Settlement, so the wallet is −14,000 and
 | `budget/lib/services/shared_ledger_service.dart` | §9 |
 | `budget/lib/services/split_calculator.dart`, `debt_simplifier.dart`, `money.dart`, `shared_category.dart` | pure logic, with unit tests. `split_calculator.dart` implements §4.7 exactly (BigInt, largest remainder, ties by member id) |
 | `supabase/tests/fixtures/split_vectors.json`, `tool/gen_split_vector_tests.dart` | shared rounding vectors (§4.7); the generator writes `supabase/tests/split_vectors_test.sql`, and CI fails if it's stale |
-| `budget/lib/pages/groups/expense/` (`addSharedExpensePage.dart`, `splitSheet.dart`, `itemsPage.dart`, `itemSheet.dart`, `adjustmentsSheet.dart`, `whoPaidSheet.dart`, `reviewPage.dart`) | the flow in §9.9 |
-| `LocalExpenseItems` (Drift, v51) | personal-only items, never synced (§9.8) |
+| `budget/lib/pages/cloud_groups/expense/` (`addSharedExpensePage.dart`, `splitSheet.dart`, `itemsPage.dart`, `itemSheet.dart`, `adjustmentsSheet.dart`, `whoPaidSheet.dart`, `reviewPage.dart`) | the flow in §9.9 |
+| `LocalExpenseItems` (Drift, v51; v52 adds `kind` and `baseAmountMinor` so my items and my part of each tax/tip come back exactly as entered) | personal-only items, never synced (§9.8) |
+| `budget/lib/pages/cloud_groups/` | the new group screens (§9.9); they replace the old device-only group screens, which stay reachable from the groups list until Phase 4 |
 | `budget/lib/services/legacy_groups_export.dart` | §3.5 CSV export |
 | `budget/lib/pages/account/signInPage.dart`, `accountPage.dart` | sign-in (with the Terms / Privacy Policy line, §3.4), profile, sign-out, **delete account** |
 | `budget/lib/pages/groups/settleUpSheet.dart` (payment + forgive), `groupActivityPage.dart`, `expenseHistoryPage.dart`, `conflictReviewSheet.dart`, `sharedCategoryMappingPage.dart` | |
