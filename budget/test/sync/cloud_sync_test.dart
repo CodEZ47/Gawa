@@ -423,6 +423,89 @@ void main() {
     expect((await db.select(db.cloudExpenses).getSingle()).title, 'Server');
   });
 
+  test('discard offline changes nothing: the expense and my lines stay',
+      () async {
+    await sync.ensureOwner();
+    await db.into(db.cloudExpenses).insert(CloudExpensesCompanion.insert(
+        id: 'e1',
+        groupId: g1,
+        title: 'Mine',
+        amountMinor: 3000,
+        currency: 'RWF',
+        categoryKey: 'rent',
+        spentAt: DateTime(2027),
+        splitMethod: 'equal',
+        updatedAt: DateTime(2027),
+        version: 1));
+    await db.into(db.syncOutbox).insert(SyncOutboxCompanion.insert(
+        id: 'm1',
+        op: OutboxOp.saveExpense,
+        entityId: 'e1',
+        groupId: const Value(g1),
+        payloadJson: '{}',
+        status: const Value('failed'),
+        createdAt: DateTime(2027)));
+    gateway.handler =
+        (_, __) => throw const GatewayException('offline', network: true);
+    await expectLater(sync.discard('m1'), throwsA(isA<GatewayException>()));
+    expect((await db.select(db.syncOutbox).getSingle()).status, 'failed');
+    expect((await db.select(db.cloudExpenses).getSingle()).title, 'Mine');
+  });
+
+  test('"Keep theirs" on a conflict needs no network', () async {
+    await sync.ensureOwner();
+    await db.into(db.cloudExpenses).insert(CloudExpensesCompanion.insert(
+        id: 'e1',
+        groupId: g1,
+        title: 'Theirs',
+        amountMinor: 3000,
+        currency: 'RWF',
+        categoryKey: 'rent',
+        spentAt: DateTime(2027),
+        splitMethod: 'equal',
+        updatedAt: DateTime(2027),
+        version: 2));
+    await db.into(db.syncOutbox).insert(SyncOutboxCompanion.insert(
+        id: 'm1',
+        op: OutboxOp.saveExpense,
+        entityId: 'e1',
+        groupId: const Value(g1),
+        payloadJson: '{}',
+        status: const Value('conflict'),
+        createdAt: DateTime(2027)));
+    gateway.handler =
+        (_, __) => throw const GatewayException('offline', network: true);
+    await sync.discard('m1');
+    expect(await db.select(db.syncOutbox).get(), isEmpty);
+    expect((await db.select(db.cloudExpenses).getSingle()).title, 'Theirs');
+  });
+
+  test('discarding a change the server never had removes it', () async {
+    await sync.ensureOwner();
+    await db.into(db.cloudExpenses).insert(CloudExpensesCompanion.insert(
+        id: 'e9',
+        groupId: g1,
+        title: 'Refused new one',
+        amountMinor: 3000,
+        currency: 'RWF',
+        categoryKey: 'rent',
+        spentAt: DateTime(2027),
+        splitMethod: 'equal',
+        updatedAt: DateTime(2027),
+        version: 0));
+    await db.into(db.syncOutbox).insert(SyncOutboxCompanion.insert(
+        id: 'm9',
+        op: OutboxOp.saveExpense,
+        entityId: 'e9',
+        groupId: const Value(g1),
+        payloadJson: '{}',
+        status: const Value('failed'),
+        createdAt: DateTime(2027)));
+    gateway.handler = (_, __) => emptyPage();
+    await sync.discard('m9');
+    expect(await db.select(db.cloudExpenses).get(), isEmpty);
+  });
+
   test('the gateway refuses RPCs that are not on the allowlist', () {
     expect(() => gateway.rpc('delete_my_account', {}), throwsArgumentError);
   });

@@ -236,7 +236,9 @@ class ExpenseEditor extends ChangeNotifier {
     final String t = title.trim();
     if (t.contains('[sms_draft]') ||
         t.length > 120 ||
-        (localNote != null && t == localNote!.trim())) {
+        (localNote != null &&
+            (t == localNote!.trim() ||
+                t == localNote!.replaceFirst('[sms_draft]', '').trim()))) {
       return (const EditorIssue(IssueKind.titleNotAllowed), null);
     }
     if (itemized) {

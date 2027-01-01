@@ -355,6 +355,113 @@ void main() {
     });
   });
 
+  group('a real SMS draft (unsigned, unpaid, as SmsService saves it)', () {
+    Future<String> draft(int amountMinor) async {
+      const pk = 'draft-1';
+      await db.into(db.transactions).insert(TransactionsCompanion.insert(
+          transactionPk: const Value(pk),
+          name: 'Shop',
+          amount: amountMinor.toDouble(),
+          note: '[sms_draft]\nYou paid 9,000 RWF to SHOP',
+          categoryFk: '2',
+          walletFk: const Value('bank'),
+          dateCreated: Value(DateTime(2027, 1, 2, 14, 30)),
+          income: const Value(false),
+          paid: const Value(false)));
+      return pk;
+    }
+
+    Future<Transaction> tx(String pk) =>
+        (db.select(db.transactions)..where((t) => t.transactionPk.equals(pk)))
+            .getSingle();
+
+    test('split as my share: signed, paid, name and date kept', () async {
+      final pk = await draft(9000);
+      final e = bill(9000);
+      await repo.saveExpense(e.built!, linkTransactionPk: pk);
+      final t = await tx(pk);
+      expect(t.paid, isTrue);
+      expect(minor(t.amount), -3000);
+      expect(t.income, isFalse);
+      expect(t.name, 'Shop', reason: 'my own field');
+      expect(t.dateCreated, DateTime(2027, 1, 2, 14, 30));
+      expect((await links(LedgerRole.share)).single.originalAmount, -9000);
+      expect(await cash(), {'bank': -9000});
+      expect(await spending(), 3000);
+
+      await repo.deleteExpense(e.id);
+      final back = await tx(pk);
+      expect(minor(back.amount), -9000);
+      expect(back.income, isFalse);
+      expect(back.name, 'Shop');
+    });
+
+    test('split as the personal part of an itemized bill', () async {
+      final pk = await draft(13200);
+      final e = itemized();
+      final built = e.built!;
+      await repo.saveExpense(built, linkTransactionPk: pk);
+      expect(await cash(), {'bank': -13200});
+      expect(await spending(), myShare(built) + built.personalTotal);
+      expect((await tx(pk)).income, isFalse);
+    });
+  });
+
+  group('hiding', () {
+    test('hiding my own transaction gives it back whole; wallet = cash',
+        () async {
+      final pk = await bankSms(9000);
+      final e = bill(9000);
+      await repo.saveExpense(e.built!, linkTransactionPk: pk);
+      await repo.ledger.hide(pk);
+      final all = await txs();
+      expect(all.map((t) => t.transactionPk), [pk], reason: 'never deleted');
+      expect(await cash(), {'bank': -9000});
+      expect(all.single.note, startsWith('[sms_draft]'));
+      // A later sync doesn't bring the lines back.
+      await repo.ledger.reconcile();
+      expect(await txs(), hasLength(1));
+    });
+  });
+
+  group('the group changes the category', () {
+    Future<void> recategorise(ExpenseEditor e, String key) async {
+      e.update(() => e.categoryKey = key);
+      await repo.saveExpense(e.built!);
+    }
+
+    Future<String> shareCategory() async {
+      final l = (await links(LedgerRole.share)).single;
+      return (await (db.select(db.transactions)
+                ..where((x) => x.transactionPk.equals(l.transactionPk)))
+              .getSingle())
+          .categoryFk;
+    }
+
+    test('my share line follows it', () async {
+      final e = bill(9000);
+      await repo.saveExpense(e.built!);
+      final before = await shareCategory();
+      await recategorise(e, 'food');
+      final after = await shareCategory();
+      expect(after, await repo.ledger.localCategoryFor('food'));
+      expect(after, isNot(before));
+    });
+
+    test('unless I recategorised it myself', () async {
+      await db.into(db.categories).insert(CategoriesCompanion.insert(
+          categoryPk: const Value('mine'), name: 'Date night', order: 5));
+      final e = bill(9000);
+      await repo.saveExpense(e.built!);
+      final l = (await links(LedgerRole.share)).single;
+      await (db.update(db.transactions)
+            ..where((x) => x.transactionPk.equals(l.transactionPk)))
+          .write(const TransactionsCompanion(categoryFk: Value('mine')));
+      await recategorise(e, 'food');
+      expect(await shareCategory(), 'mine');
+    });
+  });
+
   group('delete and undo', () {
     test('an expense I entered: its lines go, Undo brings them back', () async {
       final e = bill(9000);

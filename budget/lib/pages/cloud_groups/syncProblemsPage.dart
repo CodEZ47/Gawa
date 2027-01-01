@@ -8,7 +8,9 @@ import 'dart:convert';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/cloud_groups/cg_common.dart';
+import 'package:budget/services/groups_repository.dart';
 import 'package:budget/services/supabase/gawa_groups.dart';
+import 'package:budget/services/supabase/supabase_gateway.dart';
 import 'package:budget/services/supabase/outbox_service.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -158,7 +160,15 @@ class _ProblemCard extends StatelessWidget {
                   label: conflict ? "cg-keep-theirs".tr() : "cg-discard".tr(),
                   color: Theme.of(context).colorScheme.secondaryContainer,
                   textColor: Theme.of(context).colorScheme.onSecondaryContainer,
-                  onTap: () => runLocal(() => groups.sync.discard(entry.id)),
+                  onTap: () => runLocal(() async {
+                    try {
+                      await groups.sync.discard(entry.id);
+                    } on GatewayException catch (e) {
+                      if (!e.network) rethrow;
+                      throw GroupActionException("cg-needs-internet".tr(),
+                          offline: true);
+                    }
+                  }),
                 ),
               ),
             ]),

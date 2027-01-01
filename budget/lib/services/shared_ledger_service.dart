@@ -21,6 +21,7 @@
 import 'package:budget/database/cloud_tables.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/services/money.dart';
+import 'package:budget/services/supabase/payloads.dart';
 import 'package:budget/struct/settlement_category.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -201,16 +202,31 @@ class SharedLedgerService {
           continue;
         }
         final double amount = fromMinor(d.amountMinor, d.currency);
+        // A transaction I already had keeps its own name and date (§9.3);
+        // only its amount follows the group.
+        final bool mine = link.originalAmount != null;
+        // The category follows the expense's unless I recategorised the
+        // line myself (it is then none of the automatic ones, §9.5).
+        String? category;
+        if (!mine && d.categoryKey != null) {
+          final String want = await localCategoryFor(d.categoryKey!);
+          if (tx.categoryFk != want &&
+              (await automaticCategories()).contains(tx.categoryFk)) {
+            category = want;
+          }
+        }
         if (tx.amount != amount ||
-            tx.name != d.title ||
-            tx.dateCreated != d.date) {
+            category != null ||
+            (!mine && (tx.name != d.title || tx.dateCreated != d.date))) {
           await (db.update(db.transactions)
                 ..where((t) => t.transactionPk.equals(tx.transactionPk)))
               .write(TransactionsCompanion(
             amount: Value(amount),
             income: Value(amount > 0),
-            name: Value(d.title),
-            dateCreated: Value(d.date),
+            name: mine ? const Value.absent() : Value(d.title),
+            dateCreated: mine ? const Value.absent() : Value(d.date),
+            categoryFk:
+                category == null ? const Value.absent() : Value(category),
             dateTimeModified: Value(DateTime.now()),
           ));
         }
@@ -355,6 +371,16 @@ class SharedLedgerService {
           ..where((t) => t.transactionPk.equals(transactionPk)))
         .getSingleOrNull();
     if (tx == null) return;
+    // An SMS draft is stored unsigned and unpaid (the editor applies the
+    // sign on save). Split with a group it is a real payment: signed from
+    // its income flag, and paid.
+    final double signed = tx.income ? tx.amount.abs() : -tx.amount.abs();
+    if (tx.amount != signed || !tx.paid) {
+      await (db.update(db.transactions)
+            ..where((t) => t.transactionPk.equals(transactionPk)))
+          .write(TransactionsCompanion(
+              amount: Value(signed), paid: const Value(true)));
+    }
     await db
         .into(db.sharedLedgerLinks)
         .insertOnConflictUpdate(SharedLedgerLinksCompanion.insert(
@@ -363,7 +389,7 @@ class SharedLedgerService {
           sourceId: expenseId,
           role: asPersonalPart ? LedgerRole.personalPart : LedgerRole.share,
           appliedVersion: -1,
-          originalAmount: Value(already?.originalAmount ?? tx.amount),
+          originalAmount: Value(already?.originalAmount ?? signed),
         ));
     if (asPersonalPart && personalTotalMinor != null && currency != null) {
       await setPersonalPart(expenseId, personalTotalMinor, currency);
@@ -450,7 +476,36 @@ class SharedLedgerService {
   }
 
   /// "Hide from my ledger" (§9.7): the transaction goes and isn't recreated.
+  /// A transaction I already had is never deleted: it gets its original
+  /// amount back, and the expense's other lines are hidden with it, so my
+  /// wallet still shows the cash I paid.
   Future<void> hide(String transactionPk) async {
+    final SharedLedgerLink? link = await linkOf(transactionPk);
+    if (link != null && link.originalAmount != null) {
+      await db.transaction(() async {
+        final List<SharedLedgerLink> others =
+            await (db.select(db.sharedLedgerLinks)
+                  ..where((t) =>
+                      t.sourceId.equals(link.sourceId) &
+                      t.transactionPk.equals(transactionPk).not()))
+                .get();
+        for (final SharedLedgerLink o in others) {
+          if (o.originalAmount != null) continue;
+          await (db.delete(db.transactions)
+                ..where((t) => t.transactionPk.equals(o.transactionPk)))
+              .go();
+          await (db.update(db.sharedLedgerLinks)
+                ..where((t) => t.transactionPk.equals(o.transactionPk)))
+              .write(
+                  const SharedLedgerLinksCompanion(hiddenByUser: Value(true)));
+        }
+        await _setAmount(transactionPk, link.originalAmount!);
+        await (db.update(db.sharedLedgerLinks)
+              ..where((t) => t.transactionPk.equals(transactionPk)))
+            .write(const SharedLedgerLinksCompanion(hiddenByUser: Value(true)));
+      });
+      return;
+    }
     await (db.update(db.sharedLedgerLinks)
           ..where((t) => t.transactionPk.equals(transactionPk)))
         .write(const SharedLedgerLinksCompanion(hiddenByUser: Value(true)));
@@ -463,6 +518,14 @@ class SharedLedgerService {
       (db.select(db.sharedLedgerLinks)
             ..where((t) => t.transactionPk.equals(transactionPk)))
           .getSingleOrNull();
+
+  /// The categories a line gets automatically: the mapping of every shared
+  /// category key (a line in any other category was recategorised by me).
+  Future<Set<String>> automaticCategories() async => {
+        for (final String key in kSharedCategoryKeys)
+          await localCategoryFor(key),
+        kGroupExpensesCategoryPk,
+      };
 
   /// §4.2: the device's mapping, else Cashew's default, else "Group expenses".
   Future<String> localCategoryFor(String categoryKey) async {

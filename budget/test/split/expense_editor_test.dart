@@ -64,6 +64,16 @@ void main() {
       expect(e.issue!.kind, IssueKind.titleNotAllowed);
       e.update(() => e.title = 'Shop');
       expect(e.issue, isNull);
+      final sms = ExpenseEditor(
+          groupId: 'g1',
+          currency: 'RWF',
+          members: people,
+          myId: me,
+          amountMinor: 5000,
+          title: 'You paid 5,000 RWF to SHOP',
+          localNote: '[sms_draft]\nYou paid 5,000 RWF to SHOP');
+      expect(sms.issue!.kind, IssueKind.titleNotAllowed,
+          reason: 'the SMS body alone is still the SMS');
     });
 
     test('someone else paid: I owe them my share', () {

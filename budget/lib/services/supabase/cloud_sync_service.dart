@@ -207,42 +207,62 @@ class CloudSyncService {
     }();
   }
 
-  /// "Keep theirs" or dismiss a refused change: drop the outbox entry and my
-  /// local copy, then fetch the group again so the server's copy comes back
-  /// (the pull cursor has already moved past it).
+  /// "Keep theirs" or dismiss a refused change (§8.4).
+  ///
+  /// A conflict already put the server's copy in the cache: only my entry
+  /// goes. A refused change needs the server's copy first: the group is
+  /// fetched again (the pull cursor has moved past it); offline, nothing
+  /// changes and a network GatewayException is thrown. Only rows the server
+  /// never had (version 0) are then deleted.
   Future<void> discard(String entryId) async {
     final OutboxEntry? entry = await (db.select(db.syncOutbox)
           ..where((t) => t.id.equals(entryId)))
         .getSingleOrNull();
     if (entry == null) return;
+    if (entry.status == 'conflict' || entry.groupId == null) {
+      await outbox.discard(entryId);
+      await _afterSyncHooks();
+      return;
+    }
+    // Out of the outbox first, so the pull doesn't skip it as pending.
     await outbox.discard(entryId);
+    try {
+      await pullGroup(entry.groupId!);
+    } on GatewayException {
+      await db.into(db.syncOutbox).insertOnConflictUpdate(entry);
+      rethrow;
+    }
     await db.transaction(() async {
-      await (db.delete(db.cloudExpenses)
-            ..where((t) => t.id.equals(entry.entityId)))
-          .go();
-      await (db.delete(db.cloudExpensePayers)
-            ..where((t) => t.expenseId.equals(entry.entityId)))
-          .go();
-      await (db.delete(db.cloudExpenseShares)
-            ..where((t) => t.expenseId.equals(entry.entityId)))
-          .go();
-      await (db.delete(db.cloudExpenseItems)
-            ..where((t) => t.expenseId.equals(entry.entityId)))
-          .go();
+      final bool neverSent = await (db.select(db.cloudExpenses)
+                ..where(
+                    (t) => t.id.equals(entry.entityId) & t.version.equals(0)))
+              .getSingleOrNull() !=
+          null;
+      if (neverSent) {
+        await (db.delete(db.cloudExpenses)
+              ..where((t) => t.id.equals(entry.entityId)))
+            .go();
+        await (db.delete(db.cloudExpensePayers)
+              ..where((t) => t.expenseId.equals(entry.entityId)))
+            .go();
+        await (db.delete(db.cloudExpenseShares)
+              ..where((t) => t.expenseId.equals(entry.entityId)))
+            .go();
+        await (db.delete(db.cloudExpenseItems)
+              ..where((t) => t.expenseId.equals(entry.entityId)))
+            .go();
+      }
       await (db.delete(db.cloudSettlements)
-            ..where((t) => t.id.equals(entry.entityId)))
+            ..where((t) => t.id.equals(entry.entityId) & t.version.equals(0)))
           .go();
       await (db.delete(db.cloudGroupMembers)
             ..where((t) => t.id.equals(entry.entityId) & t.version.equals(0)))
           .go();
     });
-    if (entry.groupId != null) {
-      try {
-        await pullGroup(entry.groupId!);
-      } on GatewayException {
-        // Offline: the next full sync of this group brings it back.
-      }
-    }
+    await _afterSyncHooks();
+  }
+
+  Future<void> _afterSyncHooks() async {
     for (final Future<void> Function() hook in afterSync) {
       await hook();
     }
