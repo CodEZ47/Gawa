@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:budget/database/tables.dart';
 import 'package:budget/services/expense_draft.dart';
 import 'package:budget/services/group_balances.dart';
+import 'package:budget/services/shared_ledger_service.dart';
 import 'package:budget/services/split_calculator.dart';
 import 'package:budget/services/supabase/cloud_sync_service.dart';
 import 'package:budget/services/supabase/outbox_service.dart';
@@ -79,7 +80,8 @@ class GroupView {
           from: s.fromMemberId, to: s.toMemberId, amountMinor: s.amountMinor));
 
   /// §6.1: every member's net (positive = the group owes them).
-  Map<String, int> get nets => memberNets(_balanceExpenses, _balanceSettlements);
+  Map<String, int> get nets =>
+      memberNets(_balanceExpenses, _balanceSettlements);
 
   int get myNet => nets[myId] ?? 0;
 
@@ -92,14 +94,17 @@ class GroupView {
 
   /// §6.2: what each other person and I owe each other directly (for
   /// forgiveness, which only clears a direct debt).
-  List<Debt> get directDebts => pairDebts(_balanceExpenses, _balanceSettlements);
+  List<Debt> get directDebts =>
+      pairDebts(_balanceExpenses, _balanceSettlements);
 }
 
 class GroupsRepository {
-  GroupsRepository(this.db, this.sync);
+  GroupsRepository(this.db, this.sync, {SharedLedgerService? ledger})
+      : ledger = ledger ?? SharedLedgerService(db);
 
   final FinanceDatabase db;
   final CloudSyncService sync;
+  final SharedLedgerService ledger;
   static const Uuid _uuid = Uuid();
 
   SupabaseGateway get _gateway => sync.gateway;
@@ -164,12 +169,14 @@ class GroupsRepository {
     final settlements = await (db.select(db.cloudSettlements)
           ..where((t) => t.groupId.equals(groupId))
           ..orderBy([
-            (t) => OrderingTerm(expression: t.settledAt, mode: OrderingMode.desc)
+            (t) =>
+                OrderingTerm(expression: t.settledAt, mode: OrderingMode.desc)
           ]))
         .get();
     final Set<String> pending = {
       for (final o in await (db.select(db.syncOutbox)
-            ..where((t) => t.status.isIn(['pending', 'inflight', 'failed', 'conflict'])))
+            ..where((t) =>
+                t.status.isIn(['pending', 'inflight', 'failed', 'conflict'])))
           .get())
         o.entityId
     };
@@ -180,8 +187,14 @@ class GroupsRepository {
         for (final e in expenses)
           ExpenseWithSplit(
             e,
-            {for (final p in payers.where((p) => p.expenseId == e.id)) p.memberId: p.paidMinor},
-            {for (final s in shares.where((s) => s.expenseId == e.id)) s.memberId: s.owedMinor},
+            {
+              for (final p in payers.where((p) => p.expenseId == e.id))
+                p.memberId: p.paidMinor
+            },
+            {
+              for (final s in shares.where((s) => s.expenseId == e.id))
+                s.memberId: s.owedMinor
+            },
             items.where((i) => i.expenseId == e.id).toList(),
             pending: pending.contains(e.id),
           ),
@@ -194,7 +207,9 @@ class GroupsRepository {
   Stream<List<CloudActivityEntry>> watchActivity(String groupId) =>
       (db.select(db.cloudActivity)
             ..where((t) => t.groupId.equals(groupId))
-            ..orderBy([(t) => OrderingTerm(expression: t.id, mode: OrderingMode.desc)])
+            ..orderBy([
+              (t) => OrderingTerm(expression: t.id, mode: OrderingMode.desc)
+            ])
             ..limit(200))
           .watch();
 
@@ -207,7 +222,10 @@ class GroupsRepository {
   // ---------------------------------------------------- local-first writes
 
   /// Saves an expense: cache + personal items + outbox, then syncs.
-  Future<void> saveExpense(BuiltExpense built) async {
+  /// [linkTransactionPk]: the personal transaction it was split from (an SMS
+  /// draft, §9.6), which becomes my share or the personal part.
+  Future<void> saveExpense(BuiltExpense built,
+      {String? linkTransactionPk}) async {
     final SharedExpensePayload p = built.payload;
     final CloudExpense? existing = await (db.select(db.cloudExpenses)
           ..where((t) => t.id.equals(p.id)))
@@ -251,7 +269,8 @@ class GroupsRepository {
               split: Value(l.split.name),
               name: l.name,
               amountMinor: l.amountMinor,
-              categoryKey: Value(l.kind == LineKind.item ? l.categoryKey : null),
+              categoryKey:
+                  Value(l.kind == LineKind.item ? l.categoryKey : null),
               sharesJson: jsonEncode([
                 for (final s in l.shares)
                   {
@@ -264,9 +283,13 @@ class GroupsRepository {
             ),
         ],
       );
-      await (db.delete(db.localExpenseItems)..where((t) => t.expenseId.equals(p.id))).go();
+      await (db.delete(db.localExpenseItems)
+            ..where((t) => t.expenseId.equals(p.id)))
+          .go();
       for (final PersonalItem item in built.personalItems) {
-        await db.into(db.localExpenseItems).insert(LocalExpenseItemsCompanion.insert(
+        await db
+            .into(db.localExpenseItems)
+            .insert(LocalExpenseItemsCompanion.insert(
               id: item.id,
               expenseId: p.id,
               name: item.name,
@@ -282,6 +305,22 @@ class GroupsRepository {
         payload: p.toJson(),
         baseVersion: existing?.version == 0 ? null : existing?.version,
       );
+      if (linkTransactionPk != null) {
+        await ledger.linkExisting(
+          transactionPk: linkTransactionPk,
+          expenseId: p.id,
+          asPersonalPart: built.personalItems.isNotEmpty,
+          personalTotalMinor: built.personalTotal,
+          currency: p.currency,
+        );
+      } else {
+        await ledger.setPersonalPart(p.id, built.personalTotal, p.currency,
+            title: p.title,
+            date: p.spentAt,
+            categoryFk: built.personalItems.isEmpty
+                ? null
+                : built.personalItems.first.categoryFk);
+      }
     });
     await _changed();
   }
@@ -351,7 +390,9 @@ class GroupsRepository {
       method: kind == 'payment' ? (method ?? 'cash') : null,
     );
     await db.transaction(() async {
-      await db.into(db.cloudSettlements).insert(CloudSettlementsCompanion.insert(
+      await db
+          .into(db.cloudSettlements)
+          .insert(CloudSettlementsCompanion.insert(
             id: p.id,
             groupId: groupId,
             kind: kind,
@@ -380,7 +421,8 @@ class GroupsRepository {
           ..where((t) => t.id.equals(settlementId)))
         .getSingle();
     await db.transaction(() async {
-      await (db.update(db.cloudSettlements)..where((t) => t.id.equals(settlementId)))
+      await (db.update(db.cloudSettlements)
+            ..where((t) => t.id.equals(settlementId)))
           .write(CloudSettlementsCompanion(deletedAt: Value(DateTime.now())));
       await _outbox.enqueue(
           op: OutboxOp.deleteSettlement,
@@ -400,7 +442,9 @@ class GroupsRepository {
     }
     final String id = _uuid.v4();
     await db.transaction(() async {
-      await db.into(db.cloudGroupMembers).insert(CloudGroupMembersCompanion.insert(
+      await db
+          .into(db.cloudGroupMembers)
+          .insert(CloudGroupMembersCompanion.insert(
             id: id,
             groupId: groupId,
             displayName: name,
@@ -429,7 +473,8 @@ class GroupsRepository {
           ..where((t) => t.id.equals(memberId)))
         .getSingle();
     await db.transaction(() async {
-      await (db.update(db.cloudGroupMembers)..where((t) => t.id.equals(memberId)))
+      await (db.update(db.cloudGroupMembers)
+            ..where((t) => t.id.equals(memberId)))
           .write(CloudGroupMembersCompanion(displayName: Value(name)));
       await _outbox.enqueue(
           op: OutboxOp.renameMember,
@@ -441,6 +486,7 @@ class GroupsRepository {
   }
 
   Future<void> _changed() async {
+    await ledger.reconcile();
     for (final Future<void> Function() hook in afterLocalChange) {
       await hook();
     }
@@ -449,13 +495,15 @@ class GroupsRepository {
 
   // --------------------------------------------------------- online only
 
-  Future<Map<String, dynamic>> _online(String rpc, Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> _online(
+      String rpc, Map<String, dynamic> params) async {
     try {
       return await _gateway.rpc(rpc, params);
     } on GatewayException catch (e) {
       if (e.network) {
         throw const GroupActionException(
-            'No connection. This needs the internet.', offline: true);
+            'No connection. This needs the internet.',
+            offline: true);
       }
       if (e.sessionExpired) {
         throw const GroupActionException('Sign in again to continue.');
@@ -509,9 +557,10 @@ class GroupsRepository {
       _online('preview_invite', {'p_code': code});
 
   /// {status: joined|already_member|invalid|rate_limited, group_id}
-  Future<Map<String, dynamic>> acceptInvite(String code, String displayName) async {
-    final Map<String, dynamic> answer = await _online(
-        'accept_invite', {'p_code': code, 'p_display_name': displayName.trim()});
+  Future<Map<String, dynamic>> acceptInvite(
+      String code, String displayName) async {
+    final Map<String, dynamic> answer = await _online('accept_invite',
+        {'p_code': code, 'p_display_name': displayName.trim()});
     final String? groupId = answer['group_id'] as String?;
     if (groupId != null) await _refresh(groupId);
     return answer;
@@ -536,7 +585,8 @@ class GroupsRepository {
   }
 
   Future<void> setArchived(String groupId, bool archived) async {
-    await _online(archived ? 'archive_group' : 'unarchive_group', {'p_group_id': groupId});
+    await _online(archived ? 'archive_group' : 'unarchive_group',
+        {'p_group_id': groupId});
     await _refresh(groupId);
   }
 }

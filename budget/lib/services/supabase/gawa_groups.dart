@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/services/groups_repository.dart';
+import 'package:budget/services/shared_ledger_service.dart';
+import 'package:budget/struct/settings.dart';
 import 'package:budget/services/supabase/auth_service.dart';
 import 'package:budget/services/supabase/cloud_sync_service.dart';
 import 'package:budget/services/supabase/supabase_client_gateway.dart';
@@ -28,7 +30,13 @@ class GawaGroups with WidgetsBindingObserver {
     if (_instance != null) return;
     final GawaAuthService auth = GawaAuthService.instance;
     final CloudSyncService sync = CloudSyncService(db, SupabaseClientGateway());
-    final GawaGroups groups = GawaGroups._(sync, GroupsRepository(db, sync));
+    final GroupsRepository repository = GroupsRepository(db, sync,
+        ledger: SharedLedgerService(db,
+            // No wallet in the group's currency: the selected wallet (§9.3).
+            walletFor: (_) =>
+                appStateSettings["selectedWalletPk"]?.toString()));
+    sync.afterSync.add(repository.ledger.reconcile);
+    final GawaGroups groups = GawaGroups._(sync, repository);
     _instance = groups;
     WidgetsBinding.instance.addObserver(groups);
     auth.onSignedOut.add(sync.signOutCleanup);
