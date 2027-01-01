@@ -6,29 +6,13 @@
 // When the schema changes: bump schemaVersionGlobal, dump the new snapshot
 // (`dart run drift_dev schema dump lib/database/tables.dart drift_schemas/`),
 // run `schema steps` and `schema generate`, and add the new step below.
-import 'dart:ffi';
-import 'dart:io';
-
 import 'package:budget/database/tables.dart';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift_dev/api/migrations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/open.dart';
 
 import '../generated_migrations/schema.dart';
-
-/// Host tests need a SQLite library. Linux and macOS CI runners have one; on
-/// Windows, use sqlite3.dll if it's on PATH, otherwise Windows' own winsqlite3.dll.
-void useHostSqlite() {
-  if (!Platform.isWindows) return;
-  open.overrideFor(OperatingSystem.windows, () {
-    try {
-      return DynamicLibrary.open('sqlite3.dll');
-    } catch (_) {
-      return DynamicLibrary.open('winsqlite3.dll');
-    }
-  });
-}
+import '../helpers/host_sqlite.dart';
 
 void main() {
   useHostSqlite();
@@ -115,7 +99,8 @@ void main() {
     await verifier.migrateAndValidate(db, 50);
 
     final rows = await db
-        .customSelect('SELECT id, owner_device_id_hash, disabled_at FROM groups '
+        .customSelect(
+            'SELECT id, owner_device_id_hash, disabled_at FROM groups '
             'ORDER BY id')
         .get();
     expect(rows.map((r) => r.read<String?>('owner_device_id_hash')).toList(),
