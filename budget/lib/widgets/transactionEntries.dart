@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/struct/excludedFromTotals.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
@@ -304,8 +305,11 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                             Provider.of<AllWallets>(context),
                             transactionWithCategory.transaction.walletFk));
               }
+              // Day spending leaves out balance correction and Settlement
+              // (excludedFromTotals.dart); the net above includes them.
               if (transactionWithCategory.transaction.paid &&
-                  transactionWithCategory.transaction.categoryFk != "0") {
+                  !isExcludedFromTotals(
+                      transactionWithCategory.transaction.categoryFk)) {
                 double amountForDay =
                     transactionWithCategory.transaction.amount *
                         (amountRatioToPrimaryCurrencyGivenPk(

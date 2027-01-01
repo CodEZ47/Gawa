@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/struct/excludedFromTotals.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/budgetPage.dart';
@@ -304,11 +305,13 @@ List<Pair> calculatePoints(CalculatePointsParams p) {
   int invertPolarity = p.invertPolarity ? -1 : 1;
 
   for (Transaction transaction in p.transactions) {
-    // Remove balance correction transactions if not showing all transactions
-    if (p.isIncome != null && transaction.categoryFk == "0") continue;
-
-    if (p.removeBalanceCorrection == true && transaction.categoryFk == "0")
+    // Remove balance correction and Settlement transactions if not showing all
+    // transactions (they aren't income or expense, see excludedFromTotals.dart)
+    if (p.isIncome != null && isExcludedFromTotals(transaction.categoryFk))
       continue;
+
+    if (p.removeBalanceCorrection == true &&
+        isExcludedFromTotals(transaction.categoryFk)) continue;
 
     if (p.isPaidOnly && transaction.paid == false) continue;
 

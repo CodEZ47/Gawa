@@ -1,4 +1,5 @@
 import 'package:budget/functions.dart';
+import 'package:budget/struct/excludedFromTotals.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/homePage/homePageLineGraph.dart';
 import 'package:budget/pages/objectivesListPage.dart';
@@ -6101,10 +6102,13 @@ AND EXISTS (
     Expression<bool> isInObjectiveLoanPks =
         onlyShowBasedOnObjectiveLoanFks(tbl, searchFilters.objectiveLoanPks);
 
-    Expression<bool> isBalanceCorrectionAnd =
-        searchFilters.categoryPks.contains("0")
-            ? Constant(true)
-            : tbl.categoryFk.equals("0").not();
+    // Balance correction and Settlement aren't income or expense, unless the
+    // user filtered for that category explicitly.
+    final Set<String> excludedFromIncomeExpense = excludedFromTotalsCategoryPks
+        .difference(searchFilters.categoryPks.toSet());
+    Expression<bool> isBalanceCorrectionAnd = excludedFromIncomeExpense.isEmpty
+        ? Constant(true)
+        : tbl.categoryFk.isNotIn(excludedFromIncomeExpense);
     Expression<bool> isNotLoan = tbl.objectiveLoanFk.isNull() &
         tbl.type.isNotInValues(
             [TransactionSpecialType.credit, TransactionSpecialType.debt]);
@@ -6406,7 +6410,8 @@ AND EXISTS (
               isFilterSelectedWithDefaults(budgetTransactionFilters,
                   BudgetTransactionFilters.includeBalanceCorrection),
             ) |
-            (tbl.categoryFk.equals("0").not())
+            // Settlement follows balance correction: not budget spending.
+            (tbl.categoryFk.isNotIn(excludedFromTotalsCategoryPks))
         : Constant(true);
 
     return memberIncluded &
@@ -6561,11 +6566,11 @@ AND EXISTS (
     return (income != null ? tbl.income.equals(income) : Constant(true));
   }
 
-  // Balance correction category has pk "0"
-  // We also want to include these transactions if isIncome is null (total net spending)
+  // Balance correction ("0") and Settlement aren't income or expense (see
+  // excludedFromTotals.dart). We still include them if isIncome is null (net).
   Expression<bool> onlyShowIfNotBalanceCorrection(
       $TransactionsTable tbl, bool? isIncome) {
-    return ((tbl.categoryFk.equals("0").not()) |
+    return ((tbl.categoryFk.isNotIn(excludedFromTotalsCategoryPks)) |
         (isIncome == null ? Constant(true) : Constant(false)));
   }
 
@@ -7010,7 +7015,7 @@ AND EXISTS (
         ((tbl.objectiveLoanFk.isNull() &
             tbl.type.isNotInValues(
                 [TransactionSpecialType.credit, TransactionSpecialType.debt]) &
-            tbl.categoryFk.equals("0").not()));
+            tbl.categoryFk.isNotIn(excludedFromTotalsCategoryPks)));
   }
 
   Stream<TotalWithCount?> watchTotalWithCountOfWallet({
