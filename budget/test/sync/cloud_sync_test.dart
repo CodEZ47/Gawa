@@ -320,6 +320,27 @@ void main() {
       expect(gateway.calls, isEmpty);
     });
 
+    test('back online and the user opens the app: sent now, not in 15 min',
+        () async {
+      await outbox
+          .enqueue(op: OutboxOp.saveExpense, entityId: 'e1', payload: {});
+      gateway.handler =
+          (_, __) => throw const GatewayException('down', network: true);
+      for (int i = 0; i < 8; i++) {
+        await outbox.retryWaitingNow();
+        await outbox.flush();
+      }
+      expect((await entries()).single.nextAttemptAt, isNotNull);
+      gateway.handler = null;
+      gateway.calls.clear();
+      await outbox.flush();
+      expect(gateway.calls, isEmpty, reason: 'the timer keeps the backoff');
+      await outbox.retryWaitingNow();
+      await outbox.flush();
+      expect(gateway.calls.map((c) => c.name), ['save_expense']);
+      expect(await entries(), isEmpty);
+    });
+
     test('refused by the server: marked failed with a plain message', () async {
       await outbox
           .enqueue(op: OutboxOp.saveSettlement, entityId: 's1', payload: {});

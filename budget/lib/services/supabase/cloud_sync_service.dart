@@ -35,6 +35,7 @@ class CloudSyncService {
   Timer? _retryTimer;
   Future<void>? _running;
   bool _again = false;
+  bool _retryNow = false;
 
   /// Makes sure the cache belongs to the signed-in user: a different account
   /// wipes it (§8.6). Returns false when nobody is signed in.
@@ -52,7 +53,14 @@ class CloudSyncService {
   }
 
   /// Push then pull. Concurrent calls are merged into one more round.
-  Future<void> sync() {
+  ///
+  /// [retryNow] (the default, for anything the user does: opening the app,
+  /// signing in, a new change, "Try again") sends entries that are waiting
+  /// out a network backoff straight away, so coming back online doesn't
+  /// leave changes "Pending" for up to 15 minutes. The retry timer and the
+  /// Realtime ping keep the backoff.
+  Future<void> sync({bool retryNow = true}) {
+    if (retryNow) _retryNow = true;
     if (_running != null) {
       _again = true;
       return _running!;
@@ -71,6 +79,10 @@ class CloudSyncService {
     if (!await ensureOwner()) return;
     status.value = SyncStatus.syncing;
     try {
+      if (_retryNow) {
+        _retryNow = false;
+        await outbox.retryWaitingNow();
+      }
       final FlushResult pushed = await outbox.flush();
       if (pushed == FlushResult.sessionExpired) {
         status.value = SyncStatus.sessionExpired;
@@ -172,8 +184,8 @@ class CloudSyncService {
         ? null
         : gateway.subscribeToActivity(groups, () {
             _pingDebounce?.cancel();
-            _pingDebounce =
-                Timer(const Duration(milliseconds: 800), () => sync());
+            _pingDebounce = Timer(
+                const Duration(milliseconds: 800), () => sync(retryNow: false));
           });
   }
 
@@ -190,8 +202,8 @@ class CloudSyncService {
       final Duration wait = next.nextAttemptAt == null
           ? const Duration(seconds: 2)
           : next.nextAttemptAt!.difference(DateTime.now());
-      _retryTimer = Timer(
-          wait.isNegative ? const Duration(seconds: 1) : wait, () => sync());
+      _retryTimer = Timer(wait.isNegative ? const Duration(seconds: 1) : wait,
+          () => sync(retryNow: false));
     }();
   }
 

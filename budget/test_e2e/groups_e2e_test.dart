@@ -14,6 +14,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:budget/database/tables.dart';
+import 'package:uuid/uuid.dart';
 import 'package:budget/services/expense_draft.dart';
 import 'package:budget/services/expense_editor.dart';
 import 'package:budget/services/groups_repository.dart';
@@ -136,6 +137,7 @@ class Phone {
     repo.sync.afterSync.add(repo.ledger.reconcile);
   }
 
+  /// Like opening the app: waiting changes are sent now.
   Future<void> syncNow() => sync.sync();
 
   Future<GroupView> group(String id) async => (await repo.loadGroup(id))!;
@@ -314,14 +316,14 @@ void main() {
       groceriesId = e.id;
       e.startItemizing();
       e.putLine(DraftLine(
-          id: 'milk',
+          id: const Uuid().v4(),
           kind: LineKind.item,
           split: LineSplit.equal,
           name: 'Milk',
           amountMinor: 3000,
           shares: all));
       e.putLine(DraftLine(
-          id: 'canary',
+          id: const Uuid().v4(),
           kind: LineKind.item,
           split: LineSplit.equal,
           name: canary,

@@ -100,6 +100,12 @@ class OutboxService {
         ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
       .watch();
 
+  /// Entries waiting out a backoff become due now (the user is here).
+  Future<void> retryWaitingNow() => (db.update(db.syncOutbox)
+        ..where(
+            (t) => t.status.equals('pending') & t.nextAttemptAt.isNotNull()))
+      .write(const SyncOutboxCompanion(nextAttemptAt: Value(null)));
+
   /// Sends every due entry in order. One entity's retry doesn't block others;
   /// a later entry for the same entity waits behind it.
   Future<FlushResult> flush() async {
