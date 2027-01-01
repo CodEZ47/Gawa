@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/services/sms_service.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -87,7 +88,8 @@ class _SmsRuleEditPageState extends State<SmsRuleEditPage> {
     super.dispose();
   }
 
-  bool get _canSave => _senderController.text.trim().isNotEmpty &&
+  bool get _canSave =>
+      _senderController.text.trim().isNotEmpty &&
       _regexController.text.trim().isNotEmpty;
 
   Future<void> _save() async {
@@ -107,10 +109,12 @@ class _SmsRuleEditPageState extends State<SmsRuleEditPage> {
             transactionType: _transactionType,
           ),
         );
+    // The first rule turns SMS parsing on: start date + RECEIVE_SMS.
+    await SmsService.instance.smsParsingTurnedOn();
     if (appStateSettings["savingHapticFeedback"] == true) {
       HapticFeedback.lightImpact();
     }
-    popRoute(context);
+    if (mounted) popRoute(context);
   }
 
   @override

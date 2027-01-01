@@ -1,6 +1,7 @@
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/pages/smsRules/smsImportPage.dart';
 import 'package:budget/pages/smsRules/smsRuleEditPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
@@ -55,6 +56,14 @@ class _SmsRulesListPageState extends State<SmsRulesListPage> {
       ),
       slivers: [
         StreamBuilder<List<SmsRule>>(
+          stream: (database.select(database.smsRules)).watch(),
+          builder: (context, snapshot) => SliverToBoxAdapter(
+            child: (snapshot.data ?? const []).isEmpty
+                ? const SizedBox.shrink()
+                : const SmsOptions(),
+          ),
+        ),
+        StreamBuilder<List<SmsRule>>(
           stream: (database.select(database.smsRules)
                 ..orderBy([(t) => OrderingTerm.desc(t.dateCreated)]))
               .watch(),
@@ -71,8 +80,9 @@ class _SmsRulesListPageState extends State<SmsRulesListPage> {
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
                   final rule = rules[index];
-                  final typeLabel =
-                      rule.transactionType == "income" ? "income".tr() : "expense".tr();
+                  final typeLabel = rule.transactionType == "income"
+                      ? "income".tr()
+                      : "expense".tr();
                   return Padding(
                     padding: const EdgeInsetsDirectional.only(bottom: 10),
                     child: Container(

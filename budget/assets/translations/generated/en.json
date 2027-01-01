@@ -1637,5 +1637,20 @@
   "cg-group-settings": "Group settings",
   "cg-group-name": "Group name",
   "cg-simplify-debts": "Simplify debts",
-  "cg-simplify-debts-description": "Settle up with fewer payments: someone may pay a person they didn't share an expense with. Balances don't change."
+  "cg-simplify-debts-description": "Settle up with fewer payments: someone may pay a person they didn't share an expense with. Balances don't change.",
+  "sms-track-from": "Track messages from",
+  "sms-track-from-description": "Nothing older than {date} is ever imported.",
+  "sms-catch-up": "Catch up when Gawa opens",
+  "sms-catch-up-description": "Looks for messages that arrived while Gawa was closed. Needs permission to read your SMS; the text stays on this phone.",
+  "sms-import-past": "Import past messages",
+  "sms-import-past-description": "Turn older messages into drafts to review",
+  "sms-import-explainer": "Messages from {date} until now that match your rules become drafts to review. Messages already imported are skipped. The SMS text stays on this phone, in the draft's note.",
+  "sms-read-permission-needed": "Gawa needs permission to read your SMS for this. You can allow it in the app's settings.",
+  "sms-find-messages": "Find messages",
+  "sms-messages-found": {"zero":"No new messages found", "one":"1 message found", "other":"{count} messages found"},
+  "sms-create-drafts": {"one":"Create 1 draft", "other":"Create {count} drafts"},
+  "sms-drafts-created": {"one":"1 draft created", "other":"{count} drafts created"},
+  "sms-nothing-new": "Nothing new to import",
+  "sms-and-more": "and {count} more",
+  "sms-import-failed": "Couldn't read your messages"
 }

@@ -7345,6 +7345,287 @@ class SmsRulesCompanion extends UpdateCompanion<SmsRule> {
   }
 }
 
+class $SmsProcessedTable extends SmsProcessed
+    with TableInfo<$SmsProcessedTable, SmsProcessedRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SmsProcessedTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+      'key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _smsDateMeta =
+      const VerificationMeta('smsDate');
+  @override
+  late final GeneratedColumn<DateTime> smsDate = GeneratedColumn<DateTime>(
+      'sms_date', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _transactionPkMeta =
+      const VerificationMeta('transactionPk');
+  @override
+  late final GeneratedColumn<String> transactionPk = GeneratedColumn<String>(
+      'transaction_pk', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _processedAtMeta =
+      const VerificationMeta('processedAt');
+  @override
+  late final GeneratedColumn<DateTime> processedAt = GeneratedColumn<DateTime>(
+      'processed_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => new DateTime.now());
+  @override
+  List<GeneratedColumn> get $columns =>
+      [key, smsDate, transactionPk, processedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sms_processed';
+  @override
+  VerificationContext validateIntegrity(Insertable<SmsProcessedRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+          _keyMeta, key.isAcceptableOrUnknown(data['key']!, _keyMeta));
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('sms_date')) {
+      context.handle(_smsDateMeta,
+          smsDate.isAcceptableOrUnknown(data['sms_date']!, _smsDateMeta));
+    } else if (isInserting) {
+      context.missing(_smsDateMeta);
+    }
+    if (data.containsKey('transaction_pk')) {
+      context.handle(
+          _transactionPkMeta,
+          transactionPk.isAcceptableOrUnknown(
+              data['transaction_pk']!, _transactionPkMeta));
+    }
+    if (data.containsKey('processed_at')) {
+      context.handle(
+          _processedAtMeta,
+          processedAt.isAcceptableOrUnknown(
+              data['processed_at']!, _processedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  SmsProcessedRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SmsProcessedRow(
+      key: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}key'])!,
+      smsDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}sms_date'])!,
+      transactionPk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}transaction_pk']),
+      processedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}processed_at'])!,
+    );
+  }
+
+  @override
+  $SmsProcessedTable createAlias(String alias) {
+    return $SmsProcessedTable(attachedDatabase, alias);
+  }
+}
+
+class SmsProcessedRow extends DataClass implements Insertable<SmsProcessedRow> {
+  final String key;
+  final DateTime smsDate;
+  final String? transactionPk;
+  final DateTime processedAt;
+  const SmsProcessedRow(
+      {required this.key,
+      required this.smsDate,
+      this.transactionPk,
+      required this.processedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['sms_date'] = Variable<DateTime>(smsDate);
+    if (!nullToAbsent || transactionPk != null) {
+      map['transaction_pk'] = Variable<String>(transactionPk);
+    }
+    map['processed_at'] = Variable<DateTime>(processedAt);
+    return map;
+  }
+
+  SmsProcessedCompanion toCompanion(bool nullToAbsent) {
+    return SmsProcessedCompanion(
+      key: Value(key),
+      smsDate: Value(smsDate),
+      transactionPk: transactionPk == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionPk),
+      processedAt: Value(processedAt),
+    );
+  }
+
+  factory SmsProcessedRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SmsProcessedRow(
+      key: serializer.fromJson<String>(json['key']),
+      smsDate: serializer.fromJson<DateTime>(json['smsDate']),
+      transactionPk: serializer.fromJson<String?>(json['transactionPk']),
+      processedAt: serializer.fromJson<DateTime>(json['processedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'smsDate': serializer.toJson<DateTime>(smsDate),
+      'transactionPk': serializer.toJson<String?>(transactionPk),
+      'processedAt': serializer.toJson<DateTime>(processedAt),
+    };
+  }
+
+  SmsProcessedRow copyWith(
+          {String? key,
+          DateTime? smsDate,
+          Value<String?> transactionPk = const Value.absent(),
+          DateTime? processedAt}) =>
+      SmsProcessedRow(
+        key: key ?? this.key,
+        smsDate: smsDate ?? this.smsDate,
+        transactionPk:
+            transactionPk.present ? transactionPk.value : this.transactionPk,
+        processedAt: processedAt ?? this.processedAt,
+      );
+  SmsProcessedRow copyWithCompanion(SmsProcessedCompanion data) {
+    return SmsProcessedRow(
+      key: data.key.present ? data.key.value : this.key,
+      smsDate: data.smsDate.present ? data.smsDate.value : this.smsDate,
+      transactionPk: data.transactionPk.present
+          ? data.transactionPk.value
+          : this.transactionPk,
+      processedAt:
+          data.processedAt.present ? data.processedAt.value : this.processedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsProcessedRow(')
+          ..write('key: $key, ')
+          ..write('smsDate: $smsDate, ')
+          ..write('transactionPk: $transactionPk, ')
+          ..write('processedAt: $processedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, smsDate, transactionPk, processedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SmsProcessedRow &&
+          other.key == this.key &&
+          other.smsDate == this.smsDate &&
+          other.transactionPk == this.transactionPk &&
+          other.processedAt == this.processedAt);
+}
+
+class SmsProcessedCompanion extends UpdateCompanion<SmsProcessedRow> {
+  final Value<String> key;
+  final Value<DateTime> smsDate;
+  final Value<String?> transactionPk;
+  final Value<DateTime> processedAt;
+  final Value<int> rowid;
+  const SmsProcessedCompanion({
+    this.key = const Value.absent(),
+    this.smsDate = const Value.absent(),
+    this.transactionPk = const Value.absent(),
+    this.processedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SmsProcessedCompanion.insert({
+    required String key,
+    required DateTime smsDate,
+    this.transactionPk = const Value.absent(),
+    this.processedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : key = Value(key),
+        smsDate = Value(smsDate);
+  static Insertable<SmsProcessedRow> custom({
+    Expression<String>? key,
+    Expression<DateTime>? smsDate,
+    Expression<String>? transactionPk,
+    Expression<DateTime>? processedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (smsDate != null) 'sms_date': smsDate,
+      if (transactionPk != null) 'transaction_pk': transactionPk,
+      if (processedAt != null) 'processed_at': processedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SmsProcessedCompanion copyWith(
+      {Value<String>? key,
+      Value<DateTime>? smsDate,
+      Value<String?>? transactionPk,
+      Value<DateTime>? processedAt,
+      Value<int>? rowid}) {
+    return SmsProcessedCompanion(
+      key: key ?? this.key,
+      smsDate: smsDate ?? this.smsDate,
+      transactionPk: transactionPk ?? this.transactionPk,
+      processedAt: processedAt ?? this.processedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (smsDate.present) {
+      map['sms_date'] = Variable<DateTime>(smsDate.value);
+    }
+    if (transactionPk.present) {
+      map['transaction_pk'] = Variable<String>(transactionPk.value);
+    }
+    if (processedAt.present) {
+      map['processed_at'] = Variable<DateTime>(processedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsProcessedCompanion(')
+          ..write('key: $key, ')
+          ..write('smsDate: $smsDate, ')
+          ..write('transactionPk: $transactionPk, ')
+          ..write('processedAt: $processedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $GroupsTable extends Groups with TableInfo<$GroupsTable, Group> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -14542,6 +14823,7 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
       $ScannerTemplatesTable(this);
   late final $DeleteLogsTable deleteLogs = $DeleteLogsTable(this);
   late final $SmsRulesTable smsRules = $SmsRulesTable(this);
+  late final $SmsProcessedTable smsProcessed = $SmsProcessedTable(this);
   late final $GroupsTable groups = $GroupsTable(this);
   late final $GroupMembersTable groupMembers = $GroupMembersTable(this);
   late final $SharedExpensesTable sharedExpenses = $SharedExpensesTable(this);
@@ -14604,6 +14886,7 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         scannerTemplates,
         deleteLogs,
         smsRules,
+        smsProcessed,
         groups,
         groupMembers,
         sharedExpenses,
@@ -20130,6 +20413,166 @@ typedef $$SmsRulesTableProcessedTableManager = ProcessedTableManager<
     (SmsRule, BaseReferences<_$FinanceDatabase, $SmsRulesTable, SmsRule>),
     SmsRule,
     PrefetchHooks Function()>;
+typedef $$SmsProcessedTableCreateCompanionBuilder = SmsProcessedCompanion
+    Function({
+  required String key,
+  required DateTime smsDate,
+  Value<String?> transactionPk,
+  Value<DateTime> processedAt,
+  Value<int> rowid,
+});
+typedef $$SmsProcessedTableUpdateCompanionBuilder = SmsProcessedCompanion
+    Function({
+  Value<String> key,
+  Value<DateTime> smsDate,
+  Value<String?> transactionPk,
+  Value<DateTime> processedAt,
+  Value<int> rowid,
+});
+
+class $$SmsProcessedTableFilterComposer
+    extends Composer<_$FinanceDatabase, $SmsProcessedTable> {
+  $$SmsProcessedTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+      column: $table.key, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get smsDate => $composableBuilder(
+      column: $table.smsDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get transactionPk => $composableBuilder(
+      column: $table.transactionPk, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get processedAt => $composableBuilder(
+      column: $table.processedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$SmsProcessedTableOrderingComposer
+    extends Composer<_$FinanceDatabase, $SmsProcessedTable> {
+  $$SmsProcessedTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+      column: $table.key, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get smsDate => $composableBuilder(
+      column: $table.smsDate, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get transactionPk => $composableBuilder(
+      column: $table.transactionPk,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get processedAt => $composableBuilder(
+      column: $table.processedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SmsProcessedTableAnnotationComposer
+    extends Composer<_$FinanceDatabase, $SmsProcessedTable> {
+  $$SmsProcessedTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get smsDate =>
+      $composableBuilder(column: $table.smsDate, builder: (column) => column);
+
+  GeneratedColumn<String> get transactionPk => $composableBuilder(
+      column: $table.transactionPk, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get processedAt => $composableBuilder(
+      column: $table.processedAt, builder: (column) => column);
+}
+
+class $$SmsProcessedTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $SmsProcessedTable,
+    SmsProcessedRow,
+    $$SmsProcessedTableFilterComposer,
+    $$SmsProcessedTableOrderingComposer,
+    $$SmsProcessedTableAnnotationComposer,
+    $$SmsProcessedTableCreateCompanionBuilder,
+    $$SmsProcessedTableUpdateCompanionBuilder,
+    (
+      SmsProcessedRow,
+      BaseReferences<_$FinanceDatabase, $SmsProcessedTable, SmsProcessedRow>
+    ),
+    SmsProcessedRow,
+    PrefetchHooks Function()> {
+  $$SmsProcessedTableTableManager(
+      _$FinanceDatabase db, $SmsProcessedTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SmsProcessedTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SmsProcessedTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SmsProcessedTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<DateTime> smsDate = const Value.absent(),
+            Value<String?> transactionPk = const Value.absent(),
+            Value<DateTime> processedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SmsProcessedCompanion(
+            key: key,
+            smsDate: smsDate,
+            transactionPk: transactionPk,
+            processedAt: processedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String key,
+            required DateTime smsDate,
+            Value<String?> transactionPk = const Value.absent(),
+            Value<DateTime> processedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SmsProcessedCompanion.insert(
+            key: key,
+            smsDate: smsDate,
+            transactionPk: transactionPk,
+            processedAt: processedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SmsProcessedTableProcessedTableManager = ProcessedTableManager<
+    _$FinanceDatabase,
+    $SmsProcessedTable,
+    SmsProcessedRow,
+    $$SmsProcessedTableFilterComposer,
+    $$SmsProcessedTableOrderingComposer,
+    $$SmsProcessedTableAnnotationComposer,
+    $$SmsProcessedTableCreateCompanionBuilder,
+    $$SmsProcessedTableUpdateCompanionBuilder,
+    (
+      SmsProcessedRow,
+      BaseReferences<_$FinanceDatabase, $SmsProcessedTable, SmsProcessedRow>
+    ),
+    SmsProcessedRow,
+    PrefetchHooks Function()>;
 typedef $$GroupsTableCreateCompanionBuilder = GroupsCompanion Function({
   Value<String> id,
   required String name,
@@ -24717,6 +25160,8 @@ class $FinanceDatabaseManager {
       $$DeleteLogsTableTableManager(_db, _db.deleteLogs);
   $$SmsRulesTableTableManager get smsRules =>
       $$SmsRulesTableTableManager(_db, _db.smsRules);
+  $$SmsProcessedTableTableManager get smsProcessed =>
+      $$SmsProcessedTableTableManager(_db, _db.smsProcessed);
   $$GroupsTableTableManager get groups =>
       $$GroupsTableTableManager(_db, _db.groups);
   $$GroupMembersTableTableManager get groupMembers =>

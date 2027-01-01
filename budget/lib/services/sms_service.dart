@@ -1,12 +1,28 @@
+// SMS on Android: the live receiver, messages kept while the app was closed,
+// the catch-up scan on app start, and "Import past messages". The matching,
+// the start date and de-duplication are in SmsImporter (sms_import.dart).
+//
+// Permissions: RECEIVE_SMS only once there are SMS rules; READ_SMS only when
+// the user opens Import past messages or turns on the catch-up scan.
+//
+// Settings (this phone only):
+//   smsTrackFrom   ISO date: nothing older is ever imported (default: the day
+//                  SMS parsing was first turned on, i.e. the first rule)
+//   smsCatchUp     bool: scan the inbox on app start (needs READ_SMS)
+//   smsLastScan    ms: when the catch-up scan last ran
+
 import 'dart:async';
 
 import 'package:budget/database/tables.dart';
+import 'package:budget/services/sms_import.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/initializeNotifications.dart';
-import 'package:drift/drift.dart' hide Column;
+import 'package:budget/struct/settings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
+
+enum SmsPermission { receive, read }
 
 class SmsService {
   SmsService._();
@@ -16,17 +32,149 @@ class SmsService {
 
   bool _started = false;
 
+  static bool get _android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  SmsImporter importer({bool notify = true}) => SmsImporter(database,
+      onDraft: notify
+          ? (c, pk) => showSmsDraftNotification(
+              senderName: SmsImporter.titleFor(c),
+              amount: c.amount,
+              transactionPk: pk)
+          : null);
+
   /// Call after [initializeSettings] and [initializeNotifications] (Android).
   Future<void> initializeAfterSettingsReady() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    if (_started) return;
+    if (!_android || _started) return;
     _started = true;
-
-    await Permission.notification.request();
-    await Permission.sms.request();
-    await Permission.phone.request();
-
     _channel.setMethodCallHandler(_onSmsFromPlatform);
+    await Permission.notification.request();
+    if ((await importer().activeRules()).isEmpty) return;
+    await smsParsingTurnedOn();
+    await _drainPending();
+    if (appStateSettings["smsCatchUp"] == true) {
+      unawaited(catchUp());
+    }
+  }
+
+  /// SMS parsing is on (there are rules): ask for RECEIVE_SMS and set the
+  /// start date if it isn't set yet. Called on start and when a rule is saved.
+  Future<void> smsParsingTurnedOn() async {
+    if (!_android) return;
+    if (appStateSettings["smsTrackFrom"] == null) {
+      final DateTime now = DateTime.now();
+      await setTrackFrom(DateTime(now.year, now.month, now.day));
+    }
+    await requestPermission(SmsPermission.receive);
+  }
+
+  // ----------------------------------------------------------- settings
+
+  DateTime get trackFrom {
+    final String? raw = appStateSettings["smsTrackFrom"]?.toString();
+    final DateTime? parsed = raw == null ? null : DateTime.tryParse(raw);
+    if (parsed != null) return parsed;
+    final DateTime now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  Future<void> setTrackFrom(DateTime day) => updateSettings(
+      "smsTrackFrom", DateTime(day.year, day.month, day.day).toIso8601String(),
+      updateGlobalState: false);
+
+  // --------------------------------------------------------- permissions
+
+  Future<bool> hasPermission(SmsPermission p) async {
+    if (!_android) return false;
+    try {
+      return await _channel
+              .invokeMethod<bool>('hasPermission', {'which': p.name}) ==
+          true;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> requestPermission(SmsPermission p) async {
+    if (!_android) return false;
+    try {
+      return await _channel
+              .invokeMethod<bool>('requestPermission', {'which': p.name}) ==
+          true;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  // -------------------------------------------------------------- inbox
+
+  /// Inbox messages from [since] on (needs READ_SMS).
+  Future<List<InboxSms>> readInbox(DateTime since) async {
+    final List<dynamic>? rows = await _channel.invokeMethod<List<dynamic>>(
+        'readInbox', {'since': since.millisecondsSinceEpoch});
+    return [for (final dynamic r in rows ?? const []) _fromMap(r as Map)];
+  }
+
+  static InboxSms _fromMap(Map m) {
+    DateTime? t(Object? ms) => ms is num && ms > 0
+        ? DateTime.fromMillisecondsSinceEpoch(ms.toInt())
+        : null;
+    final DateTime? received = t(m['receivedAt']);
+    return InboxSms(
+      address: (m['address'] as String? ?? '').trim(),
+      body: m['body'] as String? ?? '',
+      sentAt: t(m['sentAt']) ?? received ?? DateTime.now(),
+      receivedAt: received,
+    );
+  }
+
+  /// "Import past messages": what would be imported, for the preview.
+  Future<List<SmsCandidate>> previewImport(Set<String> senders) async =>
+      importer(notify: false).findNew(await readInbox(trackFrom),
+          trackFrom: trackFrom, senders: senders);
+
+  Future<int> runImport(List<SmsCandidate> candidates) =>
+      importer(notify: false).createDrafts(candidates);
+
+  /// Messages received while the app was closed, since the later of the
+  /// start date and the last scan (the keys make the overlap harmless).
+  Future<int> catchUp() async {
+    if (!await hasPermission(SmsPermission.read)) return 0;
+    final int? last = appStateSettings["smsLastScan"] is int
+        ? appStateSettings["smsLastScan"] as int
+        : null;
+    final DateTime lastScan = last == null
+        ? trackFrom
+        : DateTime.fromMillisecondsSinceEpoch(last)
+            .subtract(const Duration(hours: 1));
+    final DateTime since = lastScan.isAfter(trackFrom) ? lastScan : trackFrom;
+    final DateTime startedAt = DateTime.now();
+    try {
+      final SmsImporter i = importer();
+      final int made = await i.createDrafts(
+          await i.findNew(await readInbox(since), trackFrom: trackFrom));
+      await updateSettings("smsLastScan", startedAt.millisecondsSinceEpoch,
+          updateGlobalState: false);
+      return made;
+    } on PlatformException catch (e) {
+      debugPrint('[GawaSms] catch-up failed: ${e.code}');
+      return 0;
+    }
+  }
+
+  /// Messages the native receiver kept while no engine was running.
+  Future<void> _drainPending() async {
+    try {
+      final List<dynamic>? rows =
+          await _channel.invokeMethod<List<dynamic>>('drainPending');
+      if (rows == null || rows.isEmpty) return;
+      final SmsImporter i = importer();
+      await i.createDrafts(await i.findNew(
+          [for (final dynamic r in rows) _fromMap(r as Map)],
+          trackFrom: trackFrom));
+    } on PlatformException catch (e) {
+      debugPrint('[GawaSms] queue failed: ${e.code}');
+    }
   }
 
   /// Handles native [SmsReceiver] → Flutter via [MethodChannel] (`onSms`).
@@ -34,182 +182,21 @@ class SmsService {
     if (call.method != 'onSms') return null;
     final Object? args = call.arguments;
     if (args is! Map) return null;
-    final address = args['address'] as String?;
-    final body = args['body'] as String?;
-    await ingestSms(database, address, body);
+    await instance
+        .importer()
+        .ingest(_fromMap(args), trackFrom: instance.trackFrom);
     return null;
   }
 
-  static final Set<String> _dedupeKeys = {};
-
-  /// Match SMS against active rules; on first match insert draft transaction + notification.
+  /// For tests and old callers: one message, now.
   static Future<void> ingestSms(
-    FinanceDatabase db,
-    String? address,
-    String? body,
-  ) async {
-    final String addr = (address ?? '').trim();
-    final String rawBody = body ?? '';
-    if (addr.isEmpty || rawBody.isEmpty) return;
-
-    final String dedupeKey = '$addr|${rawBody.hashCode}';
-    if (_dedupeKeys.contains(dedupeKey)) return;
-    _dedupeKeys.add(dedupeKey);
-    if (_dedupeKeys.length > 100) {
-      _dedupeKeys.clear();
-    }
-
-    final rules = await (db.select(db.smsRules)
-          ..where((r) => r.isActive.equals(true))
-          ..orderBy([(r) => OrderingTerm.desc(r.dateCreated)]))
-        .get();
-
-    for (final SmsRule rule in rules) {
-      if (!_senderMatches(rule.senderName, addr)) continue;
-
-      RegExp re;
-      try {
-        re = RegExp(rule.regexPattern.trim());
-      } catch (_) {
-        continue;
-      }
-      final RegExpMatch? match = re.firstMatch(rawBody);
-      if (match == null) continue;
-
-      final double? amount = _amountFromMatch(match);
-      if (amount == null || amount.isNaN || amount.isInfinite) continue;
-
-      if (await _recentDraftWithSameBody(db, rawBody)) return;
-
-      final bool isIncome = rule.transactionType == 'income';
-      final String categoryPk =
-          await _pickCategoryPk(db, income: isIncome);
-      final String walletPk = await _defaultWalletPk(db);
-      final String note = _buildDraftNote(rawBody);
-      final String title = rule.senderName.trim().isNotEmpty
-          ? rule.senderName.trim()
-          : addr;
-
-      final String transactionPk = uuid.v4();
-      await db.into(db.transactions).insert(
-            TransactionsCompanion.insert(
-              transactionPk: Value(transactionPk),
-              name: title,
-              amount: amount.abs(),
-              note: note,
-              categoryFk: categoryPk,
-              walletFk: Value(walletPk),
-              income: Value(isIncome),
-              paid: const Value(false),
-              skipPaid: const Value(false),
-            ),
-          );
-
-      await showSmsDraftNotification(
-        senderName: title,
-        amount: amount.abs(),
-        transactionPk: transactionPk,
-      );
-      return;
-    }
-  }
-
-  static bool _senderMatches(String ruleSender, String smsAddress) {
-    final r = ruleSender.toLowerCase().trim();
-    if (r.isEmpty) return false;
-    final a = smsAddress.toLowerCase();
-    final digitsOnly = a.replaceAll(RegExp(r'[^\d]'), '');
-    final rDigits = r.replaceAll(RegExp(r'[^\d]'), '');
-    return a.contains(r) ||
-        r.contains(a) ||
-        (rDigits.isNotEmpty &&
-            rDigits.length >= 3 &&
-            digitsOnly.contains(rDigits));
-  }
-
-  static double? _amountFromMatch(RegExpMatch match) {
-    const preferred = <String>[
-      'amount',
-      'value',
-      'total',
-      'sum',
-      'balance',
-      'amt',
-    ];
-    for (final key in preferred) {
-      for (final name in match.groupNames) {
-        if (name.toLowerCase() == key) {
-          final parsed = _parseMoney(match.namedGroup(name));
-          if (parsed != null) return parsed;
-        }
-      }
-    }
-    for (final name in match.groupNames) {
-      final parsed = _parseMoney(match.namedGroup(name));
-      if (parsed != null) return parsed;
-    }
-    return null;
-  }
-
-  static double? _parseMoney(String? raw) {
-    if (raw == null) return null;
-    String s = raw.trim().replaceAll(',', '').replaceAll(' ', '');
-    s = s.replaceAll(RegExp(r'[^\d.\-]'), '');
-    if (s.isEmpty) return null;
-    return double.tryParse(s);
-  }
-
-  static String _buildDraftNote(String rawBody) {
-    const prefix = '[sms_draft]\n';
-    final maxBody = NOTE_LIMIT - prefix.length;
-    final normalized = rawBody.replaceAll('\r\n', '\n');
-    if (normalized.length <= maxBody) {
-      return '$prefix$normalized';
-    }
-    return '$prefix${normalized.substring(0, maxBody)}…';
-  }
-
-  static Future<String> _pickCategoryPk(
-    FinanceDatabase db, {
-    required bool income,
-  }) async {
-    final rows = await (db.select(db.categories)
-          ..where((c) => c.mainCategoryPk.isNull())
-          ..where((c) => c.categoryPk.equals('0').not())
-          ..orderBy([(c) => OrderingTerm.asc(c.order)]))
-        .get();
-    for (final row in rows) {
-      if (row.income == income) return row.categoryPk;
-    }
-    for (final row in rows) {
-      if (!row.income) return row.categoryPk;
-    }
-    return '1';
-  }
-
-  static Future<String> _defaultWalletPk(FinanceDatabase db) async {
-    final rows = await (db.select(db.wallets)
-          ..orderBy([(w) => OrderingTerm.asc(w.order)]))
-        .get();
-    if (rows.isEmpty) return '0';
-    return rows.first.walletPk;
-  }
-
-  static Future<bool> _recentDraftWithSameBody(
-    FinanceDatabase db,
-    String rawBody,
-  ) async {
-    final since = DateTime.now().subtract(const Duration(minutes: 2));
-    final snippet =
-        rawBody.length > 120 ? rawBody.substring(0, 120) : rawBody;
-    final rows = await (db.select(db.transactions)
-          ..where((t) => t.dateCreated.isBiggerThanValue(since)))
-        .get();
-    for (final t in rows) {
-      if (t.note.startsWith('[sms_draft]') && t.note.contains(snippet)) {
-        return true;
-      }
-    }
-    return false;
+      FinanceDatabase db, String? address, String? body) async {
+    await SmsImporter(db).ingest(
+        InboxSms(
+            address: address ?? '',
+            body: body ?? '',
+            sentAt: DateTime.now(),
+            receivedAt: DateTime.now()),
+        trackFrom: instance.trackFrom);
   }
 }

@@ -8510,6 +8510,7 @@ final class Schema53 extends i0.VersionedSchema {
     scannerTemplates,
     deleteLogs,
     smsRules,
+    smsProcessed,
     groups,
     groupMembers,
     sharedExpenses,
@@ -8809,6 +8810,23 @@ final class Schema53 extends i0.VersionedSchema {
           _column_103,
           _column_104,
           _column_4,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape58 smsProcessed = Shape58(
+      source: i0.VersionedTable(
+        entityName: 'sms_processed',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY("key")',
+        ],
+        columns: [
+          _column_184,
+          _column_185,
+          _column_186,
+          _column_187,
         ],
         attachedDatabase: database,
       ),
@@ -9120,7 +9138,7 @@ final class Schema53 extends i0.VersionedSchema {
         attachedDatabase: database,
       ),
       alias: null);
-  late final Shape58 sharedLedgerLinks = Shape58(
+  late final Shape59 sharedLedgerLinks = Shape59(
       source: i0.VersionedTable(
         entityName: 'shared_ledger_links',
         withoutRowId: false,
@@ -9135,7 +9153,7 @@ final class Schema53 extends i0.VersionedSchema {
           _column_133,
           _column_180,
           _column_181,
-          _column_184,
+          _column_188,
         ],
         attachedDatabase: database,
       ),
@@ -9188,6 +9206,31 @@ final class Schema53 extends i0.VersionedSchema {
 
 class Shape58 extends i0.VersionedTable {
   Shape58({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get key =>
+      columnsByName['key']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<DateTime> get smsDate =>
+      columnsByName['sms_date']! as i1.GeneratedColumn<DateTime>;
+  i1.GeneratedColumn<String> get transactionPk =>
+      columnsByName['transaction_pk']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<DateTime> get processedAt =>
+      columnsByName['processed_at']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<String> _column_184(String aliasedName) =>
+    i1.GeneratedColumn<String>('key', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<DateTime> _column_185(String aliasedName) =>
+    i1.GeneratedColumn<DateTime>('sms_date', aliasedName, false,
+        type: i1.DriftSqlType.dateTime);
+i1.GeneratedColumn<String> _column_186(String aliasedName) =>
+    i1.GeneratedColumn<String>('transaction_pk', aliasedName, true,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<DateTime> _column_187(String aliasedName) =>
+    i1.GeneratedColumn<DateTime>('processed_at', aliasedName, false,
+        type: i1.DriftSqlType.dateTime);
+
+class Shape59 extends i0.VersionedTable {
+  Shape59({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<String> get transactionPk =>
       columnsByName['transaction_pk']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get sourceType =>
@@ -9204,7 +9247,7 @@ class Shape58 extends i0.VersionedTable {
       columnsByName['original_amount']! as i1.GeneratedColumn<double>;
 }
 
-i1.GeneratedColumn<double> _column_184(String aliasedName) =>
+i1.GeneratedColumn<double> _column_188(String aliasedName) =>
     i1.GeneratedColumn<double>('original_amount', aliasedName, true,
         type: i1.DriftSqlType.double);
 i0.MigrationStepWithVersion migrationSteps({

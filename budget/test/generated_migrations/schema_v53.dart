@@ -1015,6 +1015,44 @@ class SmsRules extends Table with TableInfo {
   }
 }
 
+class SmsProcessed extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  SmsProcessed(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+      'key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  late final GeneratedColumn<DateTime> smsDate = GeneratedColumn<DateTime>(
+      'sms_date', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  late final GeneratedColumn<String> transactionPk = GeneratedColumn<String>(
+      'transaction_pk', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  late final GeneratedColumn<DateTime> processedAt = GeneratedColumn<DateTime>(
+      'processed_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [key, smsDate, transactionPk, processedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sms_processed';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  SmsProcessed createAlias(String alias) {
+    return SmsProcessed(attachedDatabase, alias);
+  }
+}
+
 class Groups extends Table with TableInfo {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -2002,6 +2040,7 @@ class DatabaseAtV53 extends GeneratedDatabase {
   late final ScannerTemplates scannerTemplates = ScannerTemplates(this);
   late final DeleteLogs deleteLogs = DeleteLogs(this);
   late final SmsRules smsRules = SmsRules(this);
+  late final SmsProcessed smsProcessed = SmsProcessed(this);
   late final Groups groups = Groups(this);
   late final GroupMembers groupMembers = GroupMembers(this);
   late final SharedExpenses sharedExpenses = SharedExpenses(this);
@@ -2056,6 +2095,7 @@ class DatabaseAtV53 extends GeneratedDatabase {
         scannerTemplates,
         deleteLogs,
         smsRules,
+        smsProcessed,
         groups,
         groupMembers,
         sharedExpenses,

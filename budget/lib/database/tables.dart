@@ -558,6 +558,22 @@ class SmsRules extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// An SMS already turned into a draft (or found as an existing transaction),
+/// so neither the live receiver nor a scan or import ever makes it twice
+/// (v53). Local only. [key]: 'tx:<sender>|<transaction id>' when the
+/// message has one, else 'msg:<sender>|<sent time>|<amount>|<payee>'.
+@DataClassName('SmsProcessedRow')
+class SmsProcessed extends Table {
+  TextColumn get key => text()();
+  DateTimeColumn get smsDate => dateTime()();
+  TextColumn get transactionPk => text().nullable()();
+  DateTimeColumn get processedAt =>
+      dateTime().clientDefault(() => new DateTime.now())();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 // Shared expense groups (local + future sync). SYNC-SENSITIVE — see @DriftDatabase.
 @DataClassName('Group')
 class Groups extends Table {
@@ -777,6 +793,7 @@ class CategoryWithTotal {
   DeleteLogs,
   Objectives,
   SmsRules,
+  SmsProcessed,
   Groups,
   GroupMembers,
   SharedExpenses,
@@ -1396,6 +1413,7 @@ AND EXISTS (
             from52To53: (m, schema) async {
               await m.addColumn(schema.sharedLedgerLinks,
                   schema.sharedLedgerLinks.originalAmount);
+              await m.createTable(schema.smsProcessed);
             },
           ),
         );
