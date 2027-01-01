@@ -1,4 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Release builds shrink resources: anything no XML or Java/Kotlin code references is
+  removed. These are looked up by NAME at runtime (Resources.getIdentifier) with the
+  name coming from Dart, so the shrinker can't see them. Add any new resource that
+  Dart passes to a plugin as a string.
+
+  notification_icon_android2   flutter_local_notifications: AndroidInitializationSettings
+                               (lib/struct/initializeNotifications.dart) and the default
+                               small icon of every notification, including scheduled ones
+                               shown by the plugin's receivers when the app isn't running.
+  addtransaction,              quick_actions: ShortcutItem.icon (lib/struct/quickActions.dart).
+  transfertransaction,
+  piggybank
+
+  Not needed here: the home-screen widgets' drawables and layouts are referenced from
+  res/layout and res/xml, and the launcher icons from the manifest, so they are kept anyway.
+-->
 <resources xmlns:tools="http://schemas.android.com/tools"
-tools:keep="@drawable/transfertransaction,@drawable/piggybank,@drawable/addtransaction"
-/>
+    tools:keep="@drawable/notification_icon_android2,@drawable/addtransaction,@drawable/transfertransaction,@drawable/piggybank" />

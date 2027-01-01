@@ -24,9 +24,10 @@ Future<void> ensureFlutterLocalNotificationsInitialized() async {
   if (Platform.isIOS) return;
   const AndroidInitializationSettings initializationSettingsAndroid =
       AndroidInitializationSettings('notification_icon_android2');
-  final DarwinInitializationSettings initializationSettingsDarwin =
-      DarwinInitializationSettings(
-          onDidReceiveLocalNotification: (_, __, ___, ____) {});
+  // (onDidReceiveLocalNotification was removed in flutter_local_notifications 18:
+  // it only applied to iOS < 10.)
+  const DarwinInitializationSettings initializationSettingsDarwin =
+      DarwinInitializationSettings();
 
   final InitializationSettings initializationSettings =
       InitializationSettings(
@@ -34,7 +35,7 @@ Future<void> ensureFlutterLocalNotificationsInitialized() async {
     iOS: initializationSettingsDarwin,
   );
   await flutterLocalNotificationsPlugin.initialize(
-    initializationSettings,
+    settings: initializationSettings,
     onDidReceiveBackgroundNotificationResponse: onSelectNotification,
     onDidReceiveNotificationResponse: onSelectNotification,
   );
@@ -78,10 +79,10 @@ Future<void> showSmsDraftNotification({
       (transactionPk.hashCode.abs() % 8000) +
       (DateTime.now().millisecondsSinceEpoch % 1000);
   await flutterLocalNotificationsPlugin.show(
-    id,
-    senderName,
-    body,
-    details,
+    id: id,
+    title: senderName,
+    body: body,
+    notificationDetails: details,
     payload: payload,
   );
 }

@@ -29,6 +29,8 @@ import 'package:budget/services/sms_service.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:budget/widgets/restartApp.dart';
+import 'package:budget/widgets/startupErrorScreen.dart';
+import 'package:budget/struct/startupSteps.dart';
 import 'package:budget/struct/app_file_logger.dart';
 import 'package:budget/struct/customDelayedCurve.dart';
 import 'package:flutter/foundation.dart';
@@ -57,64 +59,20 @@ void main() async {
   captureLogs(() async {
     // Binding and runApp must run in the same zone as captureLogs (runZonedGuarded).
     WidgetsFlutterBinding.ensureInitialized();
-    await AppFileLogger.instance.init();
-    if (AppFileLogger.instance.enabled) {
-      FlutterError.onError = (FlutterErrorDetails details) {
-        AppFileLogger.instance.writeLine(
-          'FlutterError: ${details.exceptionAsString()}',
-        );
-        if (details.stack != null) {
-          AppFileLogger.instance.writeLine(details.stack.toString());
-        }
-        FlutterError.presentError(details);
-      };
-      PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-        AppFileLogger.instance
-            .writeLine('PlatformDispatcher: $error\n$stack');
-        return false;
-      };
-    }
-    await EasyLocalization.ensureInitialized();
-    sharedPreferences = await SharedPreferences.getInstance();
-    database = await constructDb('db');
-    notificationPayload = await initializeNotifications();
-    entireAppLoaded = false;
-    await loadCurrencyJSON();
-    await loadLanguageNamesJSON();
-    await initializeSettings();
-    await SmsService.instance.initializeAfterSettingsReady();
-    tz.initializeTimeZones();
-    final timezoneInfo = await FlutterTimezone.getLocalTimezone();
-    tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
-    iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
-        .compareTo((b.mostLikelyCategoryName ?? b.icon)));
-    setHighRefreshRate();
-    if (kLegacyFirebaseSyncEnabled &&
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      await _initializeApp();
+    } catch (error, stackTrace) {
+      // Without this, a failed step leaves the native splash screen up forever:
+      // runZonedGuarded swallows the error and runApp is never reached.
+      debugPrint('Startup failed: $error\n$stackTrace');
       try {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
-        debugPrint('[GawaSync] Firebase.initializeApp completed (Android)');
-      } catch (e, st) {
-        debugPrint('[GawaSync] Firebase.initializeApp failed: $e\n$st');
-      }
-    }
-    if (kLegacyFirebaseSyncEnabled) {
-      // Not awaited: legacy sync must never delay or block app startup.
-      unawaited(() async {
-        try {
-          await FirestoreSyncService.instance.initialize();
-          await FirestoreSyncService.instance
-              .ensureSubscriptionsForLocalGroups();
-          debugPrint('FirestoreSyncService: ready');
-        } catch (e, st) {
-          debugPrint('[GawaSync] legacy sync startup failed: $e\n$st');
+        if (AppFileLogger.instance.enabled) {
+          AppFileLogger.instance
+              .writeLine('Startup failed: $error\n$stackTrace');
         }
-      }());
-    } else {
-      debugPrint('[GawaSync] legacy Firebase sync disabled; groups are offline');
+      } catch (_) {}
+      runApp(StartupErrorApp(error: error, stackTrace: stackTrace));
+      return;
     }
     runApp(
       DevicePreview(
@@ -127,6 +85,98 @@ void main() async {
       ),
     );
   });
+}
+
+/// Everything that runs before the app is shown.
+///
+/// Required steps (translations, preferences, database, currencies, settings)
+/// throw on failure and [main] shows [StartupErrorApp]. Optional ones run through
+/// [runOptionalStartupStep]: a failure is logged and the app starts without that
+/// feature.
+Future<void> _initializeApp() async {
+  await runOptionalStartupStep('file logger', _initializeFileLogger);
+
+  // Required.
+  await EasyLocalization.ensureInitialized();
+  sharedPreferences = await SharedPreferences.getInstance();
+  database = await constructDb('db');
+
+  // Optional: without it there are no local notifications until the next start.
+  notificationPayload = null;
+  await runOptionalStartupStep('notifications', () async {
+    notificationPayload = await initializeNotifications();
+  });
+  entireAppLoaded = false;
+
+  // Required: amounts and settings depend on the currency list.
+  await loadCurrencyJSON();
+  // Optional: only the language picker's display names; it falls back to codes.
+  await runOptionalStartupStep('language names', loadLanguageNamesJSON);
+  // Required.
+  await initializeSettings();
+
+  await runOptionalStartupStep(
+      'SMS service', SmsService.instance.initializeAfterSettingsReady);
+
+  // Optional, but tz.local must be set (it's `late`): reminders are scheduled
+  // with it. If the device timezone can't be read, they fall back to UTC.
+  tz.setLocalLocation(tz.UTC);
+  await runOptionalStartupStep('timezone', () async {
+    tz.initializeTimeZones();
+    final timezoneInfo = await FlutterTimezone.getLocalTimezone();
+    tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
+  });
+
+  iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
+      .compareTo((b.mostLikelyCategoryName ?? b.icon)));
+  // Not awaited; catches its own errors.
+  setHighRefreshRate();
+
+  if (kLegacyFirebaseSyncEnabled &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+      debugPrint('[GawaSync] Firebase.initializeApp completed (Android)');
+    } catch (e, st) {
+      debugPrint('[GawaSync] Firebase.initializeApp failed: $e\n$st');
+    }
+  }
+  if (kLegacyFirebaseSyncEnabled) {
+    // Not awaited: legacy sync must never delay or block app startup.
+    unawaited(() async {
+      try {
+        await FirestoreSyncService.instance.initialize();
+        await FirestoreSyncService.instance.ensureSubscriptionsForLocalGroups();
+        debugPrint('FirestoreSyncService: ready');
+      } catch (e, st) {
+        debugPrint('[GawaSync] legacy sync startup failed: $e\n$st');
+      }
+    }());
+  } else {
+    debugPrint('[GawaSync] legacy Firebase sync disabled; groups are offline');
+  }
+}
+
+Future<void> _initializeFileLogger() async {
+  await AppFileLogger.instance.init();
+  if (AppFileLogger.instance.enabled) {
+    FlutterError.onError = (FlutterErrorDetails details) {
+      AppFileLogger.instance.writeLine(
+        'FlutterError: ${details.exceptionAsString()}',
+      );
+      if (details.stack != null) {
+        AppFileLogger.instance.writeLine(details.stack.toString());
+      }
+      FlutterError.presentError(details);
+    };
+    PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+      AppFileLogger.instance.writeLine('PlatformDispatcher: $error\n$stack');
+      return false;
+    };
+  }
 }
 
 GlobalKey<_InitializeAppState> appStateKey = GlobalKey();

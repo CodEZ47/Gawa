@@ -26,9 +26,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # budget/pubspec.lock requires flutter >=3.38.0 and dart >=3.10.0.
-  # Flutter 3.38.0 (stable) ships Dart 3.10.0.
-  FLUTTER_VERSION: "3.38.0"
+  # Must match the local SDK used to generate budget/pubspec.lock.
+  # Flutter 3.50.1 (stable, Dart 3.14.0). Never below 3.41.0: older Flutter is
+  # affected by CVE-2026-27704 (zip-slip in pub package extraction).
+  FLUTTER_VERSION: "3.50.1"
 
 jobs:
   build-android-debug:
@@ -47,7 +48,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+
+      # Caches Gradle dependencies and wrapper distributions and validates the
+      # wrapper, so each run downloads less from Maven Central (which rate-limits
+      # shared CI IPs with HTTP 429). "basic" is the open-source (MIT) provider.
+      # Must come before any flutter build or gradlew call.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
         uses: subosito/flutter-action@v2
@@ -67,6 +76,9 @@ jobs:
       # budget/packages/ have their own pubspecs and aren't resolved separately.
       - name: flutter analyze (errors only)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
+
+      - name: flutter test
+        run: flutter test
 
       - name: flutter build apk --debug
         run: flutter build apk --debug
@@ -99,7 +111,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+
+      # Caches Gradle dependencies and wrapper distributions and validates the
+      # wrapper, so each run downloads less from Maven Central (which rate-limits
+      # shared CI IPs with HTTP 429). "basic" is the open-source (MIT) provider.
+      # Must come before any flutter build or gradlew call.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Set up Flutter ${{ env.FLUTTER_VERSION }}
         uses: subosito/flutter-action@v2
@@ -115,6 +135,8 @@ jobs:
       - name: Configure release build
         run: flutter build apk --release --config-only
 
+      # Unsigned, so AGP names it app-release-unsigned.apk: it can't be mistaken for,
+      # or overwrite, a signed app-release.apk.
       - name: Build unsigned release APK
         working-directory: budget/android
         env:
@@ -126,6 +148,9 @@ jobs:
           set -euo pipefail
           apk=build/app/outputs/apk/release/app-release-unsigned.apk
           test -f "$apk" || { echo "::error::$apk not found"; exit 1; }
+          if [ -e build/app/outputs/apk/release/app-release.apk ]; then
+            echo "::error::the unsigned build produced app-release.apk, the signed release's name"; exit 1
+          fi
 
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "zipalign from $bt"
