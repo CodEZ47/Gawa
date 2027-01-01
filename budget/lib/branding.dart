@@ -12,6 +12,17 @@ abstract final class GawaBranding {
   /// developer's address was removed on purpose.)
   static const String supportEmail = 'support@gawa';
 
+  /// Linked from the sign-in screen ("By continuing you agree to the Terms
+  /// and Privacy Policy", docs/supabase-design.md §3.4).
+  ///
+  /// DRAFT: these pages don't exist yet. Gawa's own Terms and Privacy Policy
+  /// are a launch blocker (§13, L6); during the friends phase the links may
+  /// point to draft pages. Replace both before release.
+  static const String termsUrl =
+      'https://github.com/CodEZ47/Gawa/blob/main/docs/legal/terms.md';
+  static const String privacyPolicyUrl =
+      'https://github.com/CodEZ47/Gawa/blob/main/docs/legal/privacy-policy.md';
+
   static const Color primary = Color(0xFFB3522E);
   static const Color primaryDeep = Color(0xFF482319);
   static const Color accentGold = Color(0xFFFFC145);

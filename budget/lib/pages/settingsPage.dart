@@ -21,6 +21,7 @@ import 'package:budget/widgets/exportDB.dart';
 import 'package:budget/widgets/importCSV.dart';
 import 'package:budget/widgets/exportCSV.dart';
 import 'package:budget/pages/autoTransactionsPageEmail.dart';
+import 'package:budget/pages/account/accountPage.dart';
 import 'package:budget/pages/groups/groupsListPage.dart';
 import 'package:budget/pages/smsRules/smsRulesListPage.dart';
 import 'package:budget/pages/activityPage.dart';
@@ -560,6 +561,14 @@ class SettingsPageContent extends StatelessWidget {
         ),
 
         SettingsHeader(title: "gawa".tr()),
+        SettingsContainerOpenPage(
+          openPage: const AccountPage(),
+          title: "gawa-account".tr(),
+          description: "gawa-account-description".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.account_circle_outlined
+              : Icons.account_circle_rounded,
+        ),
         SettingsContainerOpenPage(
           openPage: GroupsListPage(),
           title: "gawa-groups".tr(),
