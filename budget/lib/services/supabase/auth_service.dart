@@ -68,6 +68,10 @@ class GawaAuthService {
             message: config.notConfiguredMessage),
   );
 
+  /// Run after this device signs out or deletes the account, e.g. clearing
+  /// the group cache (§3.5). Errors are logged, never thrown.
+  final List<Future<void> Function()> onSignedOut = [];
+
   Future<void>? _starting;
   StreamSubscription<AuthState>? _authSubscription;
 
@@ -215,6 +219,17 @@ class GawaAuthService {
       debugPrint('[GawaAuth] sign-out revoke failed: ${error.runtimeType}');
     }
     _setFromSession(null);
+    await _runSignedOutHooks();
+  }
+
+  Future<void> _runSignedOutHooks() async {
+    for (final Future<void> Function() hook in onSignedOut) {
+      try {
+        await hook();
+      } catch (error) {
+        debugPrint('[GawaAuth] sign-out cleanup failed: $error');
+      }
+    }
   }
 
   /// Deletes the Gawa account through the `delete-account` Edge Function
@@ -250,6 +265,7 @@ class GawaAuthService {
       await _client.auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
     _setFromSession(null);
+    await _runSignedOutHooks();
   }
 
   Future<DeleteAccountOutcome> _callDeleteAccount() async {
