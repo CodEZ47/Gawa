@@ -140,6 +140,30 @@ class GroupsRepository {
     return changes.asyncMap((_) => loadGroup(groupId));
   }
 
+  /// Every group I'm in, for summaries (the home screen).
+  Stream<List<GroupView>> watchAllGroups() {
+    final Stream<void> changes = db
+        .customSelect('SELECT 1', readsFrom: {
+          db.cloudGroups,
+          db.cloudGroupMembers,
+          db.cloudExpenses,
+          db.cloudExpensePayers,
+          db.cloudExpenseShares,
+          db.cloudSettlements,
+          db.syncOutbox,
+        })
+        .watch()
+        .map((_) {});
+    return changes.asyncMap((_) async {
+      final List<GroupView> out = [];
+      for (final CloudGroup g in await db.select(db.cloudGroups).get()) {
+        final GroupView? v = await loadGroup(g.id);
+        if (v != null) out.add(v);
+      }
+      return out;
+    });
+  }
+
   Future<GroupView?> loadGroup(String groupId) async {
     final CloudGroup? group = await (db.select(db.cloudGroups)
           ..where((t) => t.id.equals(groupId)))
@@ -333,16 +357,53 @@ class GroupsRepository {
         await ledger.setPersonalPart(p.id, built.personalTotal, p.currency,
             title: p.title,
             date: p.spentAt,
+            // The personal part follows the expense's category unless the
+            // item has its own.
             categoryFk: built.personalItems.isEmpty
                 ? null
-                : built.personalItems.first.categoryFk);
+                : built.personalItems.first.categoryFk ??
+                    await ledger.localCategoryFor(p.categoryKey));
       }
     });
     await _changed();
   }
 
-  Future<void> deleteExpense(String expenseId) =>
-      _setDeleted(expenseId, deleted: true);
+  /// Deletes for everyone (Undo: [restoreExpense]). My personal part of the
+  /// bill stays a personal expense unless [keepPersonalPart] is false (§9.8).
+  Future<void> deleteExpense(String expenseId,
+      {bool keepPersonalPart = true}) async {
+    if (!keepPersonalPart) {
+      final List<SharedLedgerLink> parts =
+          await (db.select(db.sharedLedgerLinks)
+                ..where((t) =>
+                    t.sourceId.equals(expenseId) &
+                    t.role.equals(LedgerRole.personalPart)))
+              .get();
+      await db.transaction(() async {
+        for (final SharedLedgerLink l in parts) {
+          await (db.delete(db.sharedLedgerLinks)
+                ..where((t) => t.transactionPk.equals(l.transactionPk)))
+              .go();
+          await (db.delete(db.transactions)
+                ..where((t) => t.transactionPk.equals(l.transactionPk)))
+              .go();
+        }
+        await (db.delete(db.localExpenseItems)
+              ..where((t) => t.expenseId.equals(expenseId)))
+            .go();
+      });
+    }
+    await _setDeleted(expenseId, deleted: true);
+  }
+
+  /// The personal part of a bill (its transaction), if I have one.
+  Future<bool> hasPersonalPart(String expenseId) async =>
+      (await (db.select(db.sharedLedgerLinks)
+                ..where((t) =>
+                    t.sourceId.equals(expenseId) &
+                    t.role.equals(LedgerRole.personalPart)))
+              .get())
+          .isNotEmpty;
 
   /// Undo a delete.
   Future<void> restoreExpense(String expenseId) =>

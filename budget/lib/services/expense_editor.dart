@@ -26,6 +26,7 @@ class EditorMember {
 /// an error dialog (§9.9).
 enum IssueKind {
   noAmount,
+  currencyMismatch, // split from a transaction in another currency
   noTitle,
   nobodyIn,
   leftToAssign, // exact amounts
@@ -67,6 +68,7 @@ class ExpenseEditor extends ChangeNotifier {
     this.editing = false,
     this.linkTransactionPk,
     this.localNote,
+    this.sourceCurrency,
     DateTime? spentAt,
     this.amountMinor = 0,
     this.title = '',
@@ -90,6 +92,9 @@ class ExpenseEditor extends ChangeNotifier {
 
   /// That transaction's note: only used by the title guard, never sent.
   final String? localNote;
+
+  /// That transaction's wallet currency; it must be the group's (§9.6).
+  final String? sourceCurrency;
 
   // -------------------------------------------------------------- inputs
   int amountMinor;
@@ -220,6 +225,10 @@ class ExpenseEditor extends ChangeNotifier {
   BuiltExpense? get built => (_cache ??= _evaluate()).$2;
 
   (EditorIssue?, BuiltExpense?) _evaluate() {
+    if (sourceCurrency != null &&
+        sourceCurrency!.toUpperCase() != currency.toUpperCase()) {
+      return (const EditorIssue(IssueKind.currencyMismatch), null);
+    }
     if (amountMinor <= 0) return (const EditorIssue(IssueKind.noAmount), null);
     if (title.trim().isEmpty) {
       return (const EditorIssue(IssueKind.noTitle), null);
