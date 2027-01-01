@@ -37,7 +37,8 @@ Future<bool?> deleteLinkedTransaction(
   if (link == null) return null;
   final SharedLedgerService ledger = groups.repository.ledger;
   if (!link.amountFollowsGroup) {
-    // The personal part of a bill: an ordinary expense once unlinked.
+    // The personal part of a bill, or a line of a deleted expense: an
+    // ordinary transaction once unlinked.
     await (groups.repository.db.delete(groups.repository.db.sharedLedgerLinks)
           ..where((t) => t.transactionPk.equals(transactionPk)))
         .go();

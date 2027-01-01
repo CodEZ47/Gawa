@@ -237,6 +237,11 @@ class SharedLedgerLinks extends Table {
   IntColumn get appliedVersion => integer()();
   BoolColumn get hiddenByUser => boolean().withDefault(const Constant(false))();
 
+  /// A transaction I already had ("Split with group", an SMS draft, §9.6):
+  /// its amount before it was linked. It is mine, so it is never deleted:
+  /// when the expense is deleted it goes back to this amount (v53).
+  RealColumn get originalAmount => real().nullable()();
+
   @override
   Set<Column> get primaryKey => {transactionPk};
 }

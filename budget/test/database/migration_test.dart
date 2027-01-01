@@ -35,7 +35,8 @@ void main() {
       (48, 49),
       (49, 50),
       (50, 51),
-      (51, 52)
+      (51, 52),
+      (52, 53)
     ]) {
       test('v$from -> v$to', () async {
         final connection = await verifier.startAt(from);
@@ -159,5 +160,21 @@ void main() {
     expect(items.single.kind, 'item');
     expect(items.single.amountMinor, 6600);
     expect(items.single.baseAmountMinor, isNull);
+  });
+
+  test('v52 -> v53 keeps ledger links; no original amount', () async {
+    final schema = await verifier.schemaAt(52);
+    schema.rawDatabase.execute(
+      "INSERT INTO shared_ledger_links (transaction_pk, source_type, source_id, "
+      "role, applied_version, hidden_by_user) "
+      "VALUES ('t1', 'expense', 'e1', 'share', 3, 0)",
+    );
+    final db = FinanceDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 53);
+    final links = await db.select(db.sharedLedgerLinks).get();
+    expect(links.single.role, 'share');
+    expect(links.single.appliedVersion, 3);
+    expect(links.single.originalAmount, isNull);
   });
 }

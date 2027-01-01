@@ -381,6 +381,9 @@ class GroupsRepository {
               .get();
       await db.transaction(() async {
         for (final SharedLedgerLink l in parts) {
+          // A transaction I already had (an SMS) is never deleted: it goes
+          // back to its original amount while the expense is deleted.
+          if (l.originalAmount != null) continue;
           await (db.delete(db.sharedLedgerLinks)
                 ..where((t) => t.transactionPk.equals(l.transactionPk)))
               .go();

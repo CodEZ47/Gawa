@@ -9,7 +9,14 @@
 // offset line, so the wallet doesn't move (§9.4).
 //
 // The user's own fields on a linked transaction (wallet, category, note) are
-// kept when the server copy changes; amount, title and date follow it.
+// kept when the server copy changes; amount, title and date follow it. New
+// lines of an expense go into the wallet its other lines are in, so a
+// transaction split from a bank SMS keeps the whole bill in that wallet.
+//
+// A transaction I already had (originalAmount set, §9.6) is never deleted:
+// while the expense is deleted it shows its original amount again; as the
+// personal part of a bill it is always original + what I paid of the shared
+// part, so my lines still add up to the cash that left the wallet.
 
 import 'package:budget/database/cloud_tables.dart';
 import 'package:budget/database/tables.dart';
@@ -83,6 +90,11 @@ class SharedLedgerService {
     final List<_Desired> desired = [];
 
     final expenses = await db.select(db.cloudExpenses).get();
+    final Map<String, CloudExpense> expenseById = {
+      for (final e in expenses) e.id: e
+    };
+    final Set<String> settlementIds = {};
+    final Map<String, int> myPaid = {};
     final payers = await db.select(db.cloudExpensePayers).get();
     final shares = await db.select(db.cloudExpenseShares).get();
     for (final CloudExpense e in expenses) {
@@ -95,6 +107,7 @@ class SharedLedgerService {
       final int p = payers
           .where((x) => x.expenseId == e.id && x.memberId == me)
           .fold(0, (a, x) => a + x.paidMinor);
+      myPaid[e.id] = p;
       if (s > 0) {
         desired.add(_Desired('expense', e.id, LedgerRole.share, -s, e.currency,
             e.title, e.spentAt, e.version,
@@ -109,6 +122,7 @@ class SharedLedgerService {
 
     for (final CloudSettlement s
         in await db.select(db.cloudSettlements).get()) {
+      settlementIds.add(s.id);
       final CloudGroup? g = groups[s.groupId];
       final String? me = g?.myMemberId;
       if (g == null || me == null || s.deletedAt != null) continue;
@@ -147,13 +161,32 @@ class SharedLedgerService {
       final Map<String, SharedLedgerLink> byKey = {
         for (final l in links) '${l.sourceType}|${l.sourceId}|${l.role}': l
       };
+      final Map<String, String> walletOfSource = {};
+      if (links.isNotEmpty) {
+        final Map<String, Transaction> linkedTx = {
+          for (final t in await (db.select(db.transactions)
+                ..where((t) =>
+                    t.transactionPk.isIn(links.map((l) => l.transactionPk))))
+              .get())
+            t.transactionPk: t
+        };
+        // A transaction I already had decides the wallet; else any line.
+        for (final SharedLedgerLink l in [
+          ...links.where((l) => l.originalAmount != null),
+          ...links.where((l) => l.originalAmount == null),
+        ]) {
+          final Transaction? t = linkedTx[l.transactionPk];
+          if (t != null)
+            walletOfSource.putIfAbsent(l.sourceId, () => t.walletFk);
+        }
+      }
       final Set<String> wanted = {};
       for (final _Desired d in desired) {
         wanted.add(d.key);
         final SharedLedgerLink? link = byKey[d.key];
         if (link != null && link.hiddenByUser) continue;
         if (link == null) {
-          await _create(d);
+          await _create(d, wallet: walletOfSource[d.sourceId]);
           continue;
         }
         final Transaction? tx = await (db.select(db.transactions)
@@ -192,11 +225,44 @@ class SharedLedgerService {
       for (final SharedLedgerLink link in links) {
         final String key = '${link.sourceType}|${link.sourceId}|${link.role}';
         if (wanted.contains(key)) continue;
+        final CloudExpense? source =
+            link.sourceType == 'expense' ? expenseById[link.sourceId] : null;
+        // Still in the cache (deleted, so Undo can bring it back): keep the
+        // link, so Undo relinks the same transactions and keeps "hidden".
+        final bool inCache = link.sourceType == 'expense'
+            ? source != null
+            : settlementIds.contains(link.sourceId);
+        final bool alive = source != null && source.deletedAt == null;
+        if (link.hiddenByUser) {
+          if (!inCache) await _unlink(link.transactionPk);
+          continue;
+        }
         if (link.role == LedgerRole.personalPart) {
-          final bool expenseGone = !expenses
-              .any((e) => e.id == link.sourceId && e.deletedAt == null);
-          // The personal part stays a personal expense (§9.8 default: keep).
-          if (expenseGone) await _unlink(link.transactionPk);
+          if (!await _exists(link.transactionPk)) {
+            await _unlink(link.transactionPk);
+            continue;
+          }
+          final double? original = link.originalAmount;
+          if (original != null && source != null) {
+            await _setAmount(
+                link.transactionPk,
+                alive
+                    ? fromMinor(
+                        toMinor(original, source.currency) +
+                            (myPaid[source.id] ?? 0),
+                        source.currency)
+                    : original);
+          }
+          // Otherwise it stays a personal expense (§9.8 default: keep).
+          if (!inCache) await _unlink(link.transactionPk);
+          continue;
+        }
+        if (link.originalAmount != null) {
+          // My own transaction: back to what it was, never deleted. While the
+          // expense is live but I have no share, my cash is in the clearing.
+          await _setAmount(
+              link.transactionPk, alive ? 0 : link.originalAmount!);
+          if (!inCache) await _unlink(link.transactionPk);
           continue;
         }
         if (!link.hiddenByUser) {
@@ -209,11 +275,44 @@ class SharedLedgerService {
     });
   }
 
+  Future<bool> _exists(String transactionPk) async =>
+      await (db.select(db.transactions)
+            ..where((t) => t.transactionPk.equals(transactionPk)))
+          .getSingleOrNull() !=
+      null;
+
+  Future<void> _setAmount(String transactionPk, double amount) =>
+      (db.update(db.transactions)
+            ..where((t) =>
+                t.transactionPk.equals(transactionPk) &
+                t.amount.equals(amount).not()))
+          .write(TransactionsCompanion(
+              amount: Value(amount),
+              income: Value(amount > 0),
+              dateTimeModified: Value(DateTime.now())));
+
+  /// The wallet of the lines already linked to [expenseId], if any.
+  Future<String?> _walletOfExpense(String expenseId) async {
+    final List<SharedLedgerLink> links = await (db.select(db.sharedLedgerLinks)
+          ..where((t) => t.sourceId.equals(expenseId)))
+        .get();
+    links.sort((a, b) =>
+        (a.originalAmount == null ? 1 : 0) -
+        (b.originalAmount == null ? 1 : 0));
+    for (final SharedLedgerLink l in links) {
+      final Transaction? t = await (db.select(db.transactions)
+            ..where((x) => x.transactionPk.equals(l.transactionPk)))
+          .getSingleOrNull();
+      if (t != null) return t.walletFk;
+    }
+    return null;
+  }
+
   Future<void> _unlink(String transactionPk) => (db.delete(db.sharedLedgerLinks)
         ..where((t) => t.transactionPk.equals(transactionPk)))
       .go();
 
-  Future<void> _create(_Desired d) async {
+  Future<void> _create(_Desired d, {String? wallet}) async {
     final String category = d.categoryPk == SettlementCategory.categoryPk
         ? await _ensureSettlementCategory()
         : await localCategoryFor(d.categoryKey ?? 'other');
@@ -225,7 +324,7 @@ class SharedLedgerService {
           amount: amount,
           note: '',
           categoryFk: category,
-          walletFk: Value(await walletFor(d.currency)),
+          walletFk: Value(wallet ?? await walletFor(d.currency)),
           dateCreated: Value(d.date),
           income: Value(amount > 0),
           paid: const Value(true),
@@ -251,6 +350,11 @@ class SharedLedgerService {
     int? personalTotalMinor,
     String? currency,
   }) async {
+    final SharedLedgerLink? already = await linkOf(transactionPk);
+    final Transaction? tx = await (db.select(db.transactions)
+          ..where((t) => t.transactionPk.equals(transactionPk)))
+        .getSingleOrNull();
+    if (tx == null) return;
     await db
         .into(db.sharedLedgerLinks)
         .insertOnConflictUpdate(SharedLedgerLinksCompanion.insert(
@@ -259,6 +363,7 @@ class SharedLedgerService {
           sourceId: expenseId,
           role: asPersonalPart ? LedgerRole.personalPart : LedgerRole.share,
           appliedVersion: -1,
+          originalAmount: Value(already?.originalAmount ?? tx.amount),
         ));
     if (asPersonalPart && personalTotalMinor != null && currency != null) {
       await setPersonalPart(expenseId, personalTotalMinor, currency);
@@ -276,12 +381,44 @@ class SharedLedgerService {
               t.sourceId.equals(expenseId) &
               t.role.equals(LedgerRole.personalPart)))
         .getSingleOrNull();
+    if (link != null && !await _exists(link.transactionPk)) {
+      // Deleted outside the group screens: start again.
+      await _unlink(link.transactionPk);
+      return setPersonalPart(expenseId, totalMinor, currency,
+          title: title, date: date, categoryFk: categoryFk);
+    }
     if (totalMinor <= 0) {
-      if (link != null) await _unlink(link.transactionPk);
+      if (link == null) return;
+      if (link.originalAmount != null) {
+        // My own transaction had the personal items; with none left it is my
+        // share again (the share line made meanwhile goes).
+        final List<SharedLedgerLink> shares =
+            await (db.select(db.sharedLedgerLinks)
+                  ..where((t) =>
+                      t.sourceId.equals(expenseId) &
+                      t.role.equals(LedgerRole.share)))
+                .get();
+        for (final SharedLedgerLink s in shares) {
+          if (s.originalAmount == null && !s.hiddenByUser) {
+            await (db.delete(db.transactions)
+                  ..where((t) => t.transactionPk.equals(s.transactionPk)))
+                .go();
+          }
+          await _unlink(s.transactionPk);
+        }
+        await (db.update(db.sharedLedgerLinks)
+              ..where((t) => t.transactionPk.equals(link.transactionPk)))
+            .write(const SharedLedgerLinksCompanion(
+                role: Value(LedgerRole.share), appliedVersion: Value(-1)));
+        return;
+      }
+      await _unlink(link.transactionPk);
       return;
     }
     final double amount = -fromMinor(totalMinor, currency);
     if (link != null) {
+      // My own transaction: reconcile keeps it at original + what I paid.
+      if (link.originalAmount != null) return;
       await (db.update(db.transactions)
             ..where((t) => t.transactionPk.equals(link.transactionPk)))
           .write(TransactionsCompanion(
@@ -295,7 +432,8 @@ class SharedLedgerService {
           amount: amount,
           note: '',
           categoryFk: categoryFk ?? await localCategoryFor('other'),
-          walletFk: Value(await walletFor(currency)),
+          walletFk: Value(
+              await _walletOfExpense(expenseId) ?? await walletFor(currency)),
           dateCreated: Value(date ?? DateTime.now()),
           income: const Value(false),
           paid: const Value(true),

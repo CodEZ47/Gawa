@@ -13696,9 +13696,22 @@ class $SharedLedgerLinksTable extends SharedLedgerLinks
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("hidden_by_user" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _originalAmountMeta =
+      const VerificationMeta('originalAmount');
   @override
-  List<GeneratedColumn> get $columns =>
-      [transactionPk, sourceType, sourceId, role, appliedVersion, hiddenByUser];
+  late final GeneratedColumn<double> originalAmount = GeneratedColumn<double>(
+      'original_amount', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        transactionPk,
+        sourceType,
+        sourceId,
+        role,
+        appliedVersion,
+        hiddenByUser,
+        originalAmount
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -13751,6 +13764,12 @@ class $SharedLedgerLinksTable extends SharedLedgerLinks
           hiddenByUser.isAcceptableOrUnknown(
               data['hidden_by_user']!, _hiddenByUserMeta));
     }
+    if (data.containsKey('original_amount')) {
+      context.handle(
+          _originalAmountMeta,
+          originalAmount.isAcceptableOrUnknown(
+              data['original_amount']!, _originalAmountMeta));
+    }
     return context;
   }
 
@@ -13772,6 +13791,8 @@ class $SharedLedgerLinksTable extends SharedLedgerLinks
           .read(DriftSqlType.int, data['${effectivePrefix}applied_version'])!,
       hiddenByUser: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}hidden_by_user'])!,
+      originalAmount: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}original_amount']),
     );
   }
 
@@ -13793,13 +13814,19 @@ class SharedLedgerLink extends DataClass
   final String role;
   final int appliedVersion;
   final bool hiddenByUser;
+
+  /// A transaction I already had ("Split with group", an SMS draft, §9.6):
+  /// its amount before it was linked. It is mine, so it is never deleted:
+  /// when the expense is deleted it goes back to this amount (v53).
+  final double? originalAmount;
   const SharedLedgerLink(
       {required this.transactionPk,
       required this.sourceType,
       required this.sourceId,
       required this.role,
       required this.appliedVersion,
-      required this.hiddenByUser});
+      required this.hiddenByUser,
+      this.originalAmount});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -13809,6 +13836,9 @@ class SharedLedgerLink extends DataClass
     map['role'] = Variable<String>(role);
     map['applied_version'] = Variable<int>(appliedVersion);
     map['hidden_by_user'] = Variable<bool>(hiddenByUser);
+    if (!nullToAbsent || originalAmount != null) {
+      map['original_amount'] = Variable<double>(originalAmount);
+    }
     return map;
   }
 
@@ -13820,6 +13850,9 @@ class SharedLedgerLink extends DataClass
       role: Value(role),
       appliedVersion: Value(appliedVersion),
       hiddenByUser: Value(hiddenByUser),
+      originalAmount: originalAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalAmount),
     );
   }
 
@@ -13833,6 +13866,7 @@ class SharedLedgerLink extends DataClass
       role: serializer.fromJson<String>(json['role']),
       appliedVersion: serializer.fromJson<int>(json['appliedVersion']),
       hiddenByUser: serializer.fromJson<bool>(json['hiddenByUser']),
+      originalAmount: serializer.fromJson<double?>(json['originalAmount']),
     );
   }
   @override
@@ -13845,6 +13879,7 @@ class SharedLedgerLink extends DataClass
       'role': serializer.toJson<String>(role),
       'appliedVersion': serializer.toJson<int>(appliedVersion),
       'hiddenByUser': serializer.toJson<bool>(hiddenByUser),
+      'originalAmount': serializer.toJson<double?>(originalAmount),
     };
   }
 
@@ -13854,7 +13889,8 @@ class SharedLedgerLink extends DataClass
           String? sourceId,
           String? role,
           int? appliedVersion,
-          bool? hiddenByUser}) =>
+          bool? hiddenByUser,
+          Value<double?> originalAmount = const Value.absent()}) =>
       SharedLedgerLink(
         transactionPk: transactionPk ?? this.transactionPk,
         sourceType: sourceType ?? this.sourceType,
@@ -13862,6 +13898,8 @@ class SharedLedgerLink extends DataClass
         role: role ?? this.role,
         appliedVersion: appliedVersion ?? this.appliedVersion,
         hiddenByUser: hiddenByUser ?? this.hiddenByUser,
+        originalAmount:
+            originalAmount.present ? originalAmount.value : this.originalAmount,
       );
   SharedLedgerLink copyWithCompanion(SharedLedgerLinksCompanion data) {
     return SharedLedgerLink(
@@ -13878,6 +13916,9 @@ class SharedLedgerLink extends DataClass
       hiddenByUser: data.hiddenByUser.present
           ? data.hiddenByUser.value
           : this.hiddenByUser,
+      originalAmount: data.originalAmount.present
+          ? data.originalAmount.value
+          : this.originalAmount,
     );
   }
 
@@ -13889,14 +13930,15 @@ class SharedLedgerLink extends DataClass
           ..write('sourceId: $sourceId, ')
           ..write('role: $role, ')
           ..write('appliedVersion: $appliedVersion, ')
-          ..write('hiddenByUser: $hiddenByUser')
+          ..write('hiddenByUser: $hiddenByUser, ')
+          ..write('originalAmount: $originalAmount')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-      transactionPk, sourceType, sourceId, role, appliedVersion, hiddenByUser);
+  int get hashCode => Object.hash(transactionPk, sourceType, sourceId, role,
+      appliedVersion, hiddenByUser, originalAmount);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -13906,7 +13948,8 @@ class SharedLedgerLink extends DataClass
           other.sourceId == this.sourceId &&
           other.role == this.role &&
           other.appliedVersion == this.appliedVersion &&
-          other.hiddenByUser == this.hiddenByUser);
+          other.hiddenByUser == this.hiddenByUser &&
+          other.originalAmount == this.originalAmount);
 }
 
 class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
@@ -13916,6 +13959,7 @@ class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
   final Value<String> role;
   final Value<int> appliedVersion;
   final Value<bool> hiddenByUser;
+  final Value<double?> originalAmount;
   final Value<int> rowid;
   const SharedLedgerLinksCompanion({
     this.transactionPk = const Value.absent(),
@@ -13924,6 +13968,7 @@ class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
     this.role = const Value.absent(),
     this.appliedVersion = const Value.absent(),
     this.hiddenByUser = const Value.absent(),
+    this.originalAmount = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SharedLedgerLinksCompanion.insert({
@@ -13933,6 +13978,7 @@ class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
     required String role,
     required int appliedVersion,
     this.hiddenByUser = const Value.absent(),
+    this.originalAmount = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : transactionPk = Value(transactionPk),
         sourceType = Value(sourceType),
@@ -13946,6 +13992,7 @@ class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
     Expression<String>? role,
     Expression<int>? appliedVersion,
     Expression<bool>? hiddenByUser,
+    Expression<double>? originalAmount,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -13955,6 +14002,7 @@ class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
       if (role != null) 'role': role,
       if (appliedVersion != null) 'applied_version': appliedVersion,
       if (hiddenByUser != null) 'hidden_by_user': hiddenByUser,
+      if (originalAmount != null) 'original_amount': originalAmount,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -13966,6 +14014,7 @@ class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
       Value<String>? role,
       Value<int>? appliedVersion,
       Value<bool>? hiddenByUser,
+      Value<double?>? originalAmount,
       Value<int>? rowid}) {
     return SharedLedgerLinksCompanion(
       transactionPk: transactionPk ?? this.transactionPk,
@@ -13974,6 +14023,7 @@ class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
       role: role ?? this.role,
       appliedVersion: appliedVersion ?? this.appliedVersion,
       hiddenByUser: hiddenByUser ?? this.hiddenByUser,
+      originalAmount: originalAmount ?? this.originalAmount,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -13999,6 +14049,9 @@ class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
     if (hiddenByUser.present) {
       map['hidden_by_user'] = Variable<bool>(hiddenByUser.value);
     }
+    if (originalAmount.present) {
+      map['original_amount'] = Variable<double>(originalAmount.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -14014,6 +14067,7 @@ class SharedLedgerLinksCompanion extends UpdateCompanion<SharedLedgerLink> {
           ..write('role: $role, ')
           ..write('appliedVersion: $appliedVersion, ')
           ..write('hiddenByUser: $hiddenByUser, ')
+          ..write('originalAmount: $originalAmount, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -24108,6 +24162,7 @@ typedef $$SharedLedgerLinksTableCreateCompanionBuilder
   required String role,
   required int appliedVersion,
   Value<bool> hiddenByUser,
+  Value<double?> originalAmount,
   Value<int> rowid,
 });
 typedef $$SharedLedgerLinksTableUpdateCompanionBuilder
@@ -24118,6 +24173,7 @@ typedef $$SharedLedgerLinksTableUpdateCompanionBuilder
   Value<String> role,
   Value<int> appliedVersion,
   Value<bool> hiddenByUser,
+  Value<double?> originalAmount,
   Value<int> rowid,
 });
 
@@ -24166,6 +24222,10 @@ class $$SharedLedgerLinksTableFilterComposer
   ColumnFilters<bool> get hiddenByUser => $composableBuilder(
       column: $table.hiddenByUser, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<double> get originalAmount => $composableBuilder(
+      column: $table.originalAmount,
+      builder: (column) => ColumnFilters(column));
+
   $$TransactionsTableFilterComposer get transactionPk {
     final $$TransactionsTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -24213,6 +24273,10 @@ class $$SharedLedgerLinksTableOrderingComposer
       column: $table.hiddenByUser,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<double> get originalAmount => $composableBuilder(
+      column: $table.originalAmount,
+      builder: (column) => ColumnOrderings(column));
+
   $$TransactionsTableOrderingComposer get transactionPk {
     final $$TransactionsTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -24257,6 +24321,9 @@ class $$SharedLedgerLinksTableAnnotationComposer
 
   GeneratedColumn<bool> get hiddenByUser => $composableBuilder(
       column: $table.hiddenByUser, builder: (column) => column);
+
+  GeneratedColumn<double> get originalAmount => $composableBuilder(
+      column: $table.originalAmount, builder: (column) => column);
 
   $$TransactionsTableAnnotationComposer get transactionPk {
     final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
@@ -24310,6 +24377,7 @@ class $$SharedLedgerLinksTableTableManager extends RootTableManager<
             Value<String> role = const Value.absent(),
             Value<int> appliedVersion = const Value.absent(),
             Value<bool> hiddenByUser = const Value.absent(),
+            Value<double?> originalAmount = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               SharedLedgerLinksCompanion(
@@ -24319,6 +24387,7 @@ class $$SharedLedgerLinksTableTableManager extends RootTableManager<
             role: role,
             appliedVersion: appliedVersion,
             hiddenByUser: hiddenByUser,
+            originalAmount: originalAmount,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -24328,6 +24397,7 @@ class $$SharedLedgerLinksTableTableManager extends RootTableManager<
             required String role,
             required int appliedVersion,
             Value<bool> hiddenByUser = const Value.absent(),
+            Value<double?> originalAmount = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               SharedLedgerLinksCompanion.insert(
@@ -24337,6 +24407,7 @@ class $$SharedLedgerLinksTableTableManager extends RootTableManager<
             role: role,
             appliedVersion: appliedVersion,
             hiddenByUser: hiddenByUser,
+            originalAmount: originalAmount,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

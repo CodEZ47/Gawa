@@ -28,7 +28,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 52;
+int schemaVersionGlobal = 53;
 
 // To update and migrate the database, check the README
 
@@ -1392,6 +1392,10 @@ AND EXISTS (
                   schema.localExpenseItems, schema.localExpenseItems.kind);
               await m.addColumn(schema.localExpenseItems,
                   schema.localExpenseItems.baseAmountMinor);
+            },
+            from52To53: (m, schema) async {
+              await m.addColumn(schema.sharedLedgerLinks,
+                  schema.sharedLedgerLinks.originalAmount);
             },
           ),
         );

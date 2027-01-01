@@ -16,6 +16,7 @@ class LinkedInfo {
     required this.sourceId,
     required this.groupId,
     required this.groupName,
+    this.sourceDeleted = false,
   });
   final String transactionPk;
   final String role;
@@ -24,9 +25,14 @@ class LinkedInfo {
   final String groupId;
   final String groupName;
 
+  /// The expense is deleted (Undo may bring it back): the transaction is an
+  /// ordinary one of mine meanwhile — no chip, amount editable.
+  final bool sourceDeleted;
+
   /// Share, clearing, settlement and forgiveness lines follow the group; only
   /// the personal part of a bill is an ordinary expense of mine.
-  bool get amountFollowsGroup => role != LedgerRole.personalPart;
+  bool get amountFollowsGroup =>
+      role != LedgerRole.personalPart && !sourceDeleted;
 }
 
 /// transaction pk → link, kept current from the cache (for the chips).
@@ -47,15 +53,23 @@ class LinkedTransactionIndex {
         })
         .watch()
         .asyncMap((_) => load(db))
-        .listen((value) => links.value = value);
+        .listen((value) => links.value = {
+              for (final MapEntry<String, LinkedInfo> e in value.entries)
+                if (!e.value.sourceDeleted) e.key: e.value
+            });
   }
 
   static Future<Map<String, LinkedInfo>> load(FinanceDatabase db) async {
     final List<SharedLedgerLink> rows =
         await db.select(db.sharedLedgerLinks).get();
     if (rows.isEmpty) return const {};
+    final List<CloudExpense> expenses = await db.select(db.cloudExpenses).get();
     final Map<String, String> groupOfExpense = {
-      for (final e in await db.select(db.cloudExpenses).get()) e.id: e.groupId
+      for (final e in expenses) e.id: e.groupId
+    };
+    final Set<String> deletedExpenses = {
+      for (final e in expenses)
+        if (e.deletedAt != null) e.id
     };
     final Map<String, String> groupOfSettlement = {
       for (final s in await db.select(db.cloudSettlements).get())
@@ -78,6 +92,8 @@ class LinkedTransactionIndex {
         sourceId: l.sourceId,
         groupId: groupId,
         groupName: groupName[groupId] ?? '',
+        sourceDeleted:
+            l.sourceType == 'expense' && deletedExpenses.contains(l.sourceId),
       );
     }
     return out;
