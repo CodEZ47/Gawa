@@ -1,6 +1,5 @@
 // Group settings (admins): the name and "simplify debts" (§6.3). Online only.
 
-import 'package:budget/functions.dart';
 import 'package:budget/pages/cloud_groups/cg_common.dart';
 import 'package:budget/services/groups_repository.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';

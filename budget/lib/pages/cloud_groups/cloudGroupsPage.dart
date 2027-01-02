@@ -11,7 +11,7 @@ import 'package:budget/pages/cloud_groups/createGroupSheet.dart';
 import 'package:budget/pages/cloud_groups/joinGroupSheet.dart';
 import 'package:budget/pages/cloud_groups/sharedCategoryMappingPage.dart';
 import 'package:budget/pages/cloud_groups/syncProblemsPage.dart';
-import 'package:budget/pages/groups/groupsListPage.dart';
+import 'package:budget/pages/cloud_groups/legacyGroupsPage.dart';
 import 'package:budget/services/groups_repository.dart';
 import 'package:budget/services/supabase/auth_service.dart';
 import 'package:budget/services/supabase/gawa_groups.dart';
@@ -376,7 +376,7 @@ class _OldGroupsLink extends StatelessWidget {
           child: Tappable(
             borderRadius: 18,
             color: getColor(context, "standardContainerColor"),
-            onTap: () => pushRoute(context, const GroupsListPage()),
+            onTap: () => pushRoute(context, const LegacyGroupsPage()),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(

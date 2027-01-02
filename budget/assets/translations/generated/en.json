@@ -1652,5 +1652,11 @@
   "sms-drafts-created": {"one":"1 draft created", "other":"{count} drafts created"},
   "sms-nothing-new": "Nothing new to import",
   "sms-and-more": "and {count} more",
-  "sms-import-failed": "Couldn't read your messages"
+  "sms-import-failed": "Couldn't read your messages",
+  "cg-old-groups-title": "Old groups on this phone",
+  "cg-legacy-explainer": "These groups were only on this phone, from before Gawa groups went online. They can't be changed any more. Export them to keep a copy.",
+  "cg-legacy-export": "Export as CSV",
+  "cg-legacy-exported": "Old groups exported",
+  "cg-legacy-paid-by": "Paid by {who} · {date}",
+  "cg-legacy-more": "and {count} more"
 }

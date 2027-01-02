@@ -8,8 +8,6 @@ import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
-import 'package:budget/pages/groups/split_expense_sheet.dart';
-import 'package:budget/services/firestore_sync_service.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/sharedBudgetSettings.dart';
 import 'package:budget/pages/transactionsListPage.dart';
@@ -163,7 +161,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   String selectedWalletPk = appStateSettings["selectedWalletPk"];
   bool notesInputFocused = false;
   bool showMoreOptions = false;
-  SplitExpenseDraft? pendingSplitExpense;
 
   /// Set when this transaction is linked to a group (§9.3): its amount then
   /// follows the shared expense.
@@ -210,9 +207,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     setState(() {
       if (selectedCategory != category) selectedSubCategory = null;
       selectedCategory = category;
-      if (category.categoryPk == "0") {
-        pendingSplitExpense = null;
-      }
     });
     return;
   }
@@ -268,9 +262,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   void setSelectedType(String type) {
     setState(() {
       selectedType = transactionTypeDisplayToEnum[type];
-      if (selectedType != null) {
-        pendingSplitExpense = null;
-      }
       if (selectedType == TransactionSpecialType.credit) {
         selectedIncome = false;
       } else if (selectedType == TransactionSpecialType.debt) {
@@ -371,9 +362,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     setState(() {
       selectedIncome = value;
       initiallySettingSelectedIncome = initiallySetting;
-      if (value == true) {
-        pendingSplitExpense = null;
-      }
 
       // Flip credit/debt selection if income/expense changed
       if (selectedType == TransactionSpecialType.credit &&
@@ -421,25 +409,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         cap + _lineItemsTotalEpsilon;
   }
 
-  /// Amount a pending split is expected to match (group-tagged lines or full tx).
-  double _expectedSplitTotalForTransaction(Transaction t) {
-    final items = parseTransactionItemsJson(t.itemsJson);
-    if (items.isEmpty) return t.amount.abs();
-    final groupSum = sumGroupTaggedItemAmounts(items);
-    if (groupSum <= _lineItemsTotalEpsilon) return t.amount.abs();
-    return groupSum;
-  }
-
   String _splitButtonLabel() {
     if (_cloudLink != null) {
       return "cg-shared-chip".tr(namedArgs: {"group": _cloudLink!.groupName});
-    }
-    if (pendingSplitExpense?.removeSplit == true) {
-      return "split-expense-remove-on-save".tr();
-    }
-    if (pendingSplitExpense != null) {
-      return "split-with-group-configured"
-          .tr(namedArgs: {'group': pendingSplitExpense!.groupName});
     }
     return "split-with-group".tr();
   }
@@ -582,22 +554,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
       Transaction createdTransaction = await createTransaction();
 
-      if (pendingSplitExpense != null && !pendingSplitExpense!.removeSplit) {
-        final expectedSplit =
-            _expectedSplitTotalForTransaction(createdTransaction);
-        if ((expectedSplit - pendingSplitExpense!.totalAmount).abs() >
-            0.009) {
-          openSnackbar(SnackbarMessage(
-            title: "split-expense-mismatch-title".tr(),
-            description: "split-expense-mismatch-description".tr(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.warning_amber_outlined
-                : Icons.warning_amber_rounded,
-          ));
-          return false;
-        }
-      }
-
       if (widget.transaction != null) {
         // Only ask if changes were made that will affect other balance correction
         // set in the logic of updateCloselyRelatedBalanceTransfer
@@ -690,58 +646,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             await database.getTransactionFromRowId(rowId);
         print("Transaction just added:");
         print(transactionJustAdded);
-
-        if (pendingSplitExpense != null) {
-          try {
-            if (pendingSplitExpense!.removeSplit) {
-              await FirestoreSyncService.instance.deleteGroupLinkedRemoteIfExists(
-                transactionJustAdded.transactionPk,
-              );
-              await database.deleteSharedExpensesForTransactionPk(
-                  transactionJustAdded.transactionPk);
-            } else {
-              await database.upsertSharedExpenseForTransaction(
-                transactionPk: transactionJustAdded.transactionPk,
-                groupId: pendingSplitExpense!.groupId,
-                payerMemberId: pendingSplitExpense!.payerMemberId,
-                splitsJson: pendingSplitExpense!.splitsJson,
-                totalAmount: pendingSplitExpense!.totalAmount,
-              );
-              final se = await database.getSharedExpenseForTransactionPk(
-                  transactionJustAdded.transactionPk);
-              if (se != null) {
-                final g = await (database.select(database.groups)
-                      ..where((x) => x.id.equals(se.groupId)))
-                    .getSingleOrNull();
-                if (g != null) {
-                  await FirestoreSyncService.instance
-                      .pushExpense(g.groupKey, se);
-                  await FirestoreSyncService.instance.pushTransactionForGroup(
-                    g.groupKey,
-                    transactionJustAdded,
-                  );
-                }
-              }
-            }
-            if (mounted) {
-              setState(() {
-                pendingSplitExpense = null;
-              });
-            }
-          } catch (e) {
-            final isGroupDisabled = e is StateError &&
-                e.message == 'GROUP_SOFT_DISABLED';
-            openSnackbar(SnackbarMessage(
-              title: isGroupDisabled
-                  ? "gawa-group-disabled".tr()
-                  : "split-expense-save-error".tr(),
-              description: isGroupDisabled ? null : e.toString(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.warning_amber_outlined
-                  : Icons.warning_amber_rounded,
-            ));
-          }
-        }
 
         // Do the flash animation only if the date was changed
         if (transactionJustAdded.dateCreated !=

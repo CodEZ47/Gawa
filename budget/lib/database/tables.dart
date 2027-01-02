@@ -8,7 +8,6 @@ import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/services/firestore_sync_service.dart';
 import 'package:budget/struct/shareBudget.dart';
 import 'package:budget/struct/syncClient.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -3638,13 +3637,6 @@ AND EXISTS (
         .getSingle();
   }
 
-  Future<SharedExpense?> getSharedExpenseForTransactionPk(
-      String transactionPk) {
-    return (select(sharedExpenses)
-          ..where((t) => t.transactionId.equals(transactionPk)))
-        .getSingleOrNull();
-  }
-
   Future<int> deleteSharedExpensesForTransactionPk(String transactionPk) {
     return (delete(sharedExpenses)
           ..where((t) => t.transactionId.equals(transactionPk)))
@@ -3659,7 +3651,7 @@ AND EXISTS (
   }
 
   /// One-time data fix: legacy groups used `id` ≠ `groupKey` (owner) while joiners
-  /// used `id` == invite. [Group.groupKey] is the Firestore doc id, so repoint every
+  /// used `id` == invite. [Group.groupKey] was the (now removed) Firestore doc id, so repoint every
   /// FK from old `id` to `group_key` and set `groups.id = group_key`.
   Future<void> migrateGroupRowIdsToMatchGroupKeys() async {
     final rows = await select(groups).get();
@@ -3680,77 +3672,6 @@ AND EXISTS (
             .write(GroupsCompanion(id: Value(newId)));
       }
     });
-  }
-
-  Future<void> upsertSharedExpenseForTransaction({
-    required String transactionPk,
-    required String groupId,
-    required String payerMemberId,
-    required String splitsJson,
-    required double totalAmount,
-  }) async {
-    final g = await (select(groups)..where((x) => x.id.equals(groupId)))
-        .getSingleOrNull();
-    if (g?.disabledAt != null) {
-      throw StateError('GROUP_SOFT_DISABLED');
-    }
-    await deleteSharedExpensesForTransactionPk(transactionPk);
-    await into(sharedExpenses).insert(
-      SharedExpensesCompanion.insert(
-        groupId: groupId,
-        transactionId: transactionPk,
-        payerId: payerMemberId,
-        splitsJson: splitsJson,
-        totalAmount: totalAmount,
-      ),
-    );
-  }
-
-  /// Emits `null` when no row exists for this transaction.
-  Stream<SharedExpense?> watchSharedExpenseForTransactionPk(
-      String transactionPk) {
-    return (select(sharedExpenses)
-          ..where((t) => t.transactionId.equals(transactionPk)))
-        .watch()
-        .map((rows) => rows.isEmpty ? null : rows.first);
-  }
-
-  Stream<List<SharedExpense>> watchSharedExpensesForGroupId(String groupId) {
-    final q = select(sharedExpenses).join([
-      innerJoin(
-        transactions,
-        transactions.transactionPk.equalsExp(sharedExpenses.transactionId),
-      ),
-    ])
-      ..where(sharedExpenses.groupId.equals(groupId))
-      ..orderBy([OrderingTerm.desc(sharedExpenses.dateCreated)]);
-    return q
-        .watch()
-        .map((rows) => rows.map((r) => r.readTable(sharedExpenses)).toList());
-  }
-
-  Future<List<SharedExpense>> getSharedExpensesForGroupId(String groupId) {
-    final q = select(sharedExpenses).join([
-      innerJoin(
-        transactions,
-        transactions.transactionPk.equalsExp(sharedExpenses.transactionId),
-      ),
-    ])
-      ..where(sharedExpenses.groupId.equals(groupId))
-      ..orderBy([OrderingTerm.desc(sharedExpenses.dateCreated)]);
-    return q.map((r) => r.readTable(sharedExpenses)).get();
-  }
-
-  Stream<List<SharedExpense>> watchAllSharedExpenses() {
-    final q = select(sharedExpenses).join([
-      innerJoin(
-        transactions,
-        transactions.transactionPk.equalsExp(sharedExpenses.transactionId),
-      ),
-    ]);
-    return q
-        .watch()
-        .map((rows) => rows.map((r) => r.readTable(sharedExpenses)).toList());
   }
 
   Future<Budget> getBudgetFromRowId(int rowId) {
@@ -3956,36 +3877,6 @@ AND EXISTS (
 
     return into(transactions)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
-  }
-
-  /// Inserts or replaces a [Transaction] row from Firestore group sync without
-  /// running shared-budget paths. If [categoryFk] / [walletFk] are missing
-  /// locally, maps them to safe defaults so FK constraints hold.
-  Future<void> upsertTransactionFromGroupSync(Transaction transaction) async {
-    Transaction tx = transaction;
-    try {
-      await getCategoryInstance(tx.categoryFk);
-    } catch (_) {
-      final cats = await getAllCategories();
-      if (cats.isEmpty) rethrow;
-      TransactionCategory fallback = cats.first;
-      for (final c in cats) {
-        if (c.categoryPk != '0') {
-          fallback = c;
-          break;
-        }
-      }
-      tx = tx.copyWith(categoryFk: fallback.categoryPk);
-    }
-    try {
-      await getWalletInstance(tx.walletFk);
-    } catch (_) {
-      tx = tx.copyWith(walletFk: '0');
-    }
-    await into(transactions).insert(
-      tx.toCompanion(true),
-      mode: InsertMode.insertOrReplace,
-    );
   }
 
   // ************************************************************
@@ -5270,8 +5161,6 @@ AND EXISTS (
         sendTransactionDelete(transactionToDelete, budget);
       }
     }
-    await FirestoreSyncService.instance
-        .deleteGroupLinkedRemoteIfExists(transactionPk);
     await deleteSharedExpensesForTransactionPk(transactionPk);
     await createDeleteLog(DeleteLogType.Transaction, transactionPk);
     return (delete(transactions)
@@ -5295,8 +5184,6 @@ AND EXISTS (
           sendTransactionDelete(transactionToDelete, budget);
         }
       }
-      await FirestoreSyncService.instance
-          .deleteGroupLinkedRemoteIfExists(transactionPk);
     }
 
     if (transactionPks.isNotEmpty) {

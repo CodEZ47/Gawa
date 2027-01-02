@@ -195,12 +195,6 @@ Note: required Android SDK.
 
 Note: requires MacOS.
 
-### Firebase Deployment
-
-- To deploy to firebase, run `firebase deploy`
-
-Note: required Firebase.
-
 ### GitHub release
 
 - Create a tag for the current version specified in `pubspec.yaml`
@@ -214,7 +208,7 @@ Note: required Firebase.
 
 `deploy_and_build_windows.bat`
 
-- Deploy to Firebase and build the apk and appbundle
+- Build the apk and appbundle
 
 `open_release_builds.bat`
 

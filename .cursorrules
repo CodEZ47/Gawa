@@ -2,7 +2,7 @@ This is Gawa, a Flutter expense tracker forked from Cashew.
 We are adding three features:
 1. SMS parsing — read SMS from whitelisted senders, match against user-defined regex rules, create draft transactions, fire a notification to review
 2. Shared expenses — split costs among roommates, track balances
-3. Group cloud sync — mirror shared expense / group data to Firebase Firestore with anonymous auth; real-time listeners merge into local SQLite (no Wi‑Fi Direct / nearby P2P)
+3. Group cloud sync — Supabase (docs/supabase-design.md): local-first outbox, paged pull, Realtime as a ping only; Firebase was removed
 
 Rules:
 - Before finishing a debugging task, read logs under `budget/logs/`: in-app output in `app-latest.log` (desktop debug from `budget/`, or path from `AppFileLogger: writing to ...` on device); full **Flutter CLI** mirror from `flutter run` / `flutter build` in `flutter-run-latest.log` / `flutter-build-latest.log` when using `budget/scripts/flutter-with-logs.ps1` or `budget/scripts/flutter-with-logs.sh` (every line from the tool is copied there).

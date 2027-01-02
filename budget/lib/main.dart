@@ -23,13 +23,10 @@ import 'package:budget/widgets/globalLoadingProgress.dart';
 import 'package:budget/struct/scrollBehaviorOverride.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/struct/initializeNotifications.dart';
-import 'package:budget/firebase_options.dart';
-import 'package:budget/services/firestore_sync_service.dart';
 import 'package:budget/services/sms_service.dart';
 import 'package:budget/services/supabase/auth_service.dart';
 import 'package:budget/services/supabase/gawa_groups.dart';
 import 'package:budget/widgets/navigationFramework.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:budget/widgets/restartApp.dart';
 import 'package:budget/widgets/startupErrorScreen.dart';
 import 'package:budget/struct/startupSteps.dart';
@@ -49,13 +46,6 @@ import 'package:easy_localization/easy_localization.dart';
 bool enableDevicePreview = false && kDebugMode;
 bool allowDebugFlags = true || kIsWeb;
 bool allowDangerousDebugFlags = kDebugMode;
-
-// Legacy Firebase group sync. The Firebase project was deleted and the
-// google-services Gradle plugin was removed (P0), so Firebase isn't started:
-// no requests go to the dead project, and the old group screens show their
-// "not connected" state. Group sync moves to Supabase (docs/supabase-design.md);
-// this flag and the Firebase code are removed in P4.
-const bool kLegacyFirebaseSyncEnabled = false;
 
 void main() async {
   captureLogs(() async {
@@ -140,33 +130,6 @@ Future<void> _initializeApp() async {
       .compareTo((b.mostLikelyCategoryName ?? b.icon)));
   // Not awaited; catches its own errors.
   setHighRefreshRate();
-
-  if (kLegacyFirebaseSyncEnabled &&
-      !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android) {
-    try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-      debugPrint('[GawaSync] Firebase.initializeApp completed (Android)');
-    } catch (e, st) {
-      debugPrint('[GawaSync] Firebase.initializeApp failed: $e\n$st');
-    }
-  }
-  if (kLegacyFirebaseSyncEnabled) {
-    // Not awaited: legacy sync must never delay or block app startup.
-    unawaited(() async {
-      try {
-        await FirestoreSyncService.instance.initialize();
-        await FirestoreSyncService.instance.ensureSubscriptionsForLocalGroups();
-        debugPrint('FirestoreSyncService: ready');
-      } catch (e, st) {
-        debugPrint('[GawaSync] legacy sync startup failed: $e\n$st');
-      }
-    }());
-  } else {
-    debugPrint('[GawaSync] legacy Firebase sync disabled; groups are offline');
-  }
 }
 
 Future<void> _initializeFileLogger() async {

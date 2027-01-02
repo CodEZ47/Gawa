@@ -4,7 +4,6 @@
 
 export 'package:budget/services/linked_transaction_index.dart';
 
-import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/cloud_groups/cg_common.dart';
 import 'package:budget/pages/cloud_groups/expense/addSharedExpensePage.dart';
