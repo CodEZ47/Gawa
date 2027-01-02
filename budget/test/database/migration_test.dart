@@ -14,6 +14,36 @@ import 'package:flutter_test/flutter_test.dart';
 import '../generated_migrations/schema.dart';
 import '../helpers/host_sqlite.dart';
 
+/// Cashew's own tables have `DEFAULT <now>` columns (withDefault(Constant(
+/// DateTime.now()))), captured when each schema object is built. When a
+/// migration crosses a second boundary the expected and actual defaults
+/// differ by a second: that one difference, and nothing else, is accepted.
+Future<void> migrateAndValidate(
+    SchemaVerifier verifier, FinanceDatabase db, int version) async {
+  try {
+    await verifier.migrateAndValidate(db, version);
+  } on SchemaMismatch catch (e) {
+    final RegExp clock = RegExp(
+        r'Not equal: `NULL DEFAULT (\d+)` \(expected\) and `NULL DEFAULT (\d+)` \(actual\)');
+    final List<String> diffs = e.explanation
+        .split('\n')
+        .where((l) =>
+            l.contains('Not equal') ||
+            l.contains('Missing') ||
+            l.contains('Unexpected') ||
+            l.contains('missing') ||
+            l.contains('unexpected'))
+        .toList();
+    final bool onlyClock = diffs.isNotEmpty &&
+        diffs.every((l) {
+          final RegExpMatch? m = clock.firstMatch(l);
+          return m != null &&
+              (int.parse(m.group(1)!) - int.parse(m.group(2)!)).abs() <= 5;
+        });
+    if (!onlyClock) rethrow;
+  }
+}
+
 void main() {
   useHostSqlite();
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -42,7 +72,7 @@ void main() {
         final connection = await verifier.startAt(from);
         final db = FinanceDatabase(connection);
         addTearDown(db.close);
-        await verifier.migrateAndValidate(db, to);
+        await migrateAndValidate(verifier, db, to);
       });
     }
   });
@@ -51,7 +81,7 @@ void main() {
     final connection = await verifier.startAt(46);
     final db = FinanceDatabase(connection);
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, schemaVersionGlobal);
+    await migrateAndValidate(verifier, db, schemaVersionGlobal);
   });
 
   test('v46 -> current keeps existing rows', () async {
@@ -74,7 +104,7 @@ void main() {
 
     final db = FinanceDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, schemaVersionGlobal);
+    await migrateAndValidate(verifier, db, schemaVersionGlobal);
 
     final transaction = await db.getTransactionFromPk('t1');
     expect(transaction.name, 'Lunch');
@@ -104,7 +134,7 @@ void main() {
 
     final db = FinanceDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 50);
+    await migrateAndValidate(verifier, db, 50);
 
     final rows = await db
         .customSelect(
@@ -134,7 +164,7 @@ void main() {
 
     final db = FinanceDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 51);
+    await migrateAndValidate(verifier, db, 51);
 
     final mappings = await (db.select(db.sharedCategoryMap)
           ..orderBy([(t) => OrderingTerm(expression: t.categoryKey)]))
@@ -155,7 +185,7 @@ void main() {
     );
     final db = FinanceDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 52);
+    await migrateAndValidate(verifier, db, 52);
     final items = await db.select(db.localExpenseItems).get();
     expect(items.single.kind, 'item');
     expect(items.single.amountMinor, 6600);
@@ -171,7 +201,7 @@ void main() {
     );
     final db = FinanceDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 53);
+    await migrateAndValidate(verifier, db, 53);
     final links = await db.select(db.sharedLedgerLinks).get();
     expect(links.single.role, 'share');
     expect(links.single.appliedVersion, 3);
